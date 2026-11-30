@@ -1,12 +1,12 @@
 dependencies:
 - name: argo-cd
   repository: https://argoproj.github.io/argo-helm
-  version: 10.20.0
+  version: 10.20.2
 - name: gateway-route
   repository: file://../../../charts/gateway-route
   version: 1.0.0
 - name: bitwarden-secret
   repository: file://../../../charts/bitwarden-secret
   version: 1.0.0
-digest: sha256:6c2fa52b21c20982d7831f29f000356634a0592e57d1ae530c715c5b7ce8dcb8
-generated: "2026-11-25T23:50:46.374942356Z"
+digest: sha256:70b1050d0a1f7c39206f8aede4dd58910371da2314a5ede2bb600350ff19b5d9
+generated: "2026-11-30T20:59:49.035336829Z"
