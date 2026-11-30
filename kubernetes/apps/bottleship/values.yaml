@@ -131,6 +131,14 @@ games:
     year: "2004"
     genre: Shooter
     enabled: true
+  - id: bf1942
+    name: "Battlefield 1942"
+    wgbUrl: /apps/bf1942.wgb
+    coverUrl: /covers/custom/bf1942.jpg
+    description: Large-scale WWII combined-arms combat across land, sea, and air, with LAN multiplayer over the virtual LAN.
+    year: "2002"
+    genre: Shooter
+    enabled: true
 
 oauth2Proxy:
   image:
