@@ -123,6 +123,14 @@ games:
     year: "2003"
     genre: RTS
     enabled: true
+  - id: battlefront
+    name: "Star Wars: Battlefront"
+    wgbUrl: /apps/battlefront.wgb
+    coverUrl: /covers/custom/battlefront.jpg
+    description: Fight across iconic Star Wars battlegrounds as one of four armies, with LAN multiplayer over the virtual LAN.
+    year: "2004"
+    genre: Shooter
+    enabled: true
 
 oauth2Proxy:
   image:
