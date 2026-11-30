@@ -96,8 +96,11 @@ This section covers deploying one.
    server with the new catalog, which ends any game in progress, so check
    nobody's playing first. For cover art, copy the file onto the same volume
    the same way (`kubectl cp <file> "$POD:/apps/covers/<file>"`, no rename
-   needed since it isn't served until a catalog entry points at it) and set
-   `coverUrl: /apps/covers/<file>`.
+   needed since it isn't served until a catalog entry points at it), but set
+   `coverUrl: /covers/custom/<file>`: the server's `/apps/*` route only
+   serves `.wgb` files, so covers are mounted again, read-only, into
+   `/app/dist/covers/custom` and served from there like any other static
+   asset.
 
 Empire Earth and The Art of Conquest are built that way, with the settings
 from BottleShip's compatibility notes: `--os winxp --ram 1536 --width 1024

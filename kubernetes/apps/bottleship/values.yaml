@@ -54,14 +54,14 @@ resources:
 # which lists the upstream demos whose bundles are not hosted here.
 # wgbUrl is /apps/wgb/<file>, served from the bottleship-apps volume.
 # coverUrl is optional: /covers/<file> for a cover in the image, or
-# /apps/covers/<file> for one copied onto the bottleship-apps volume
+# /covers/custom/<file> for one on the bottleship-apps volume
 # (README.md, "Adding a Game").
 games:
   - id: empire-earth-gold
     name: Empire Earth
     subtitle: Gold Edition
     wgbUrl: /apps/wgb/empire-earth-gold.wgb
-    coverUrl: /apps/covers/empire-earth-gold.webp
+    coverUrl: /covers/custom/empire-earth-gold.webp
     description: Lead a civilization from the Stone Age to the Nano Age, with LAN multiplayer over the virtual LAN.
     year: "2001"
     genre: RTS
@@ -71,7 +71,7 @@ games:
     name: "Empire Earth: The Art of Conquest"
     subtitle: Expansion
     wgbUrl: /apps/wgb/empire-earth-aoc.wgb
-    coverUrl: /apps/covers/empire-earth-aoc.jpeg
+    coverUrl: /covers/custom/empire-earth-aoc.jpeg
     description: The expansion's Space Age, heroes and campaigns, on top of the full base game.
     year: "2002"
     genre: RTS
@@ -80,7 +80,7 @@ games:
     name: Empire Earth II
     subtitle: Gold Edition
     wgbUrl: /apps/wgb/empire-earth-2.wgb
-    coverUrl: /apps/covers/empire-earth-2.jpeg
+    coverUrl: /covers/custom/empire-earth-2.jpeg
     description: Fifteen epochs of real-time strategy, from the Stone Age to the Synthetic Age. Single player; LAN joining isn't finished yet.
     year: "2005"
     genre: RTS
@@ -91,7 +91,7 @@ games:
     name: "Empire Earth II: The Art of Supremacy"
     subtitle: Expansion
     wgbUrl: /apps/wgb/empire-earth-2-aos.wgb
-    coverUrl: /apps/covers/empire-earth-2-aos.jpeg
+    coverUrl: /covers/custom/empire-earth-2-aos.jpeg
     description: The expansion's new civilizations and campaigns. Reaches the menus, but gameplay hasn't been tested yet.
     year: "2006"
     genre: RTS
@@ -100,7 +100,7 @@ games:
     name: Rise of Nations
     subtitle: Steam v1.10
     wgbUrl: /apps/wgb/rise-of-nations.wgb
-    coverUrl: /apps/covers/rise-of-nations.webp
+    coverUrl: /covers/custom/rise-of-nations.webp
     description: Real-time strategy spanning eight ages of history. Use Join IP for LAN multiplayer.
     year: "2003"
     genre: RTS
@@ -110,7 +110,7 @@ games:
     name: "Rise of Nations: Thrones and Patriots"
     subtitle: Expansion
     wgbUrl: /apps/wgb/rise-of-nations-thrones-and-patriots.wgb
-    coverUrl: /apps/covers/rise-of-nations-thrones-and-patriots.webp
+    coverUrl: /covers/custom/rise-of-nations-thrones-and-patriots.webp
     description: Play the expansion's campaigns from Conquer the World in the Steam Extended Edition.
     year: "2004"
     genre: RTS
@@ -119,7 +119,7 @@ games:
     name: "Command & Conquer: Generals"
     subtitle: Zero Hour
     wgbUrl: /apps/wgb/generals-zero-hour.wgb
-    coverUrl: /apps/covers/generals-zero-hour.webp
+    coverUrl: /covers/custom/generals-zero-hour.webp
     description: The Generals expansion with three factions and nine generals.
     year: "2003"
     genre: RTS
@@ -127,7 +127,7 @@ games:
   - id: battlefront
     name: "Star Wars: Battlefront"
     wgbUrl: /apps/wgb/battlefront.wgb
-    coverUrl: /apps/covers/battlefront.webp
+    coverUrl: /covers/custom/battlefront.webp
     description: Fight across iconic Star Wars battlegrounds as one of four armies, with LAN multiplayer over the virtual LAN.
     year: "2004"
     genre: Shooter
@@ -135,7 +135,7 @@ games:
   - id: bf1942
     name: "Battlefield 1942"
     wgbUrl: /apps/wgb/bf1942.wgb
-    coverUrl: /apps/covers/bf1942.webp
+    coverUrl: /covers/custom/bf1942.webp
     description: Large-scale WWII combined-arms combat across land, sea, and air, with LAN multiplayer over the virtual LAN.
     year: "2002"
     genre: Shooter

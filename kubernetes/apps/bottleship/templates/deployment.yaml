@@ -75,6 +75,14 @@ spec:
             # server itself only reads it.
             - name: apps
               mountPath: /apps
+            # Same volume again, read-only, mounted into dist so the server's
+            # plain static-file path serves it at /covers/custom/<file>. The
+            # server's /apps/* route refuses anything but .wgb files, so
+            # covers can't be served from there directly.
+            - name: apps
+              mountPath: /app/dist/covers/custom
+              subPath: covers
+              readOnly: true
             - name: catalog
               mountPath: /app/dist/games-catalog.json
               subPath: games-catalog.json
