@@ -55,8 +55,7 @@ resources:
 # wgbUrl is /apps/wgb/<file>, served from the bottleship-apps volume.
 # coverUrl is optional: /covers/<file> for a cover in the image, or
 # /apps/covers/<file> for one copied onto the bottleship-apps volume
-# (README.md, "Adding a Game"). Covers used to be baked into a ConfigMap, but
-# that hit the 1MiB ConfigMap size cap as the library grew.
+# (README.md, "Adding a Game").
 games:
   - id: empire-earth-gold
     name: Empire Earth

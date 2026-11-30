@@ -97,9 +97,7 @@ This section covers deploying one.
    nobody's playing first. For cover art, copy the file onto the same volume
    the same way (`kubectl cp <file> "$POD:/apps/covers/<file>"`, no rename
    needed since it isn't served until a catalog entry points at it) and set
-   `coverUrl: /apps/covers/<file>`. Covers used to be baked into a ConfigMap
-   from `files/covers/` in git, but that hit the 1MiB ConfigMap size cap as
-   the library grew; now they live on the volume beside the bundles.
+   `coverUrl: /apps/covers/<file>`.
 
 Empire Earth and The Art of Conquest are built that way, with the settings
 from BottleShip's compatibility notes: `--os winxp --ram 1536 --width 1024
