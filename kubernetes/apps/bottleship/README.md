@@ -88,14 +88,18 @@ This section covers deploying one.
    never serves a half-copied bundle:
    ```sh
    POD=$(kubectl -n bottleship get pod -l app.kubernetes.io/name=bottleship -o name | cut -d/ -f2)
-   kubectl -n bottleship cp <id>.wgb "$POD:/apps/.<id>.wgb"
-   kubectl -n bottleship exec "$POD" -- mv /apps/.<id>.wgb /apps/<id>.wgb
+   kubectl -n bottleship cp <id>.wgb "$POD:/apps/wgb/.<id>.wgb"
+   kubectl -n bottleship exec "$POD" -- mv /apps/wgb/.<id>.wgb /apps/wgb/<id>.wgb
    ```
 3. Add or enable its entry in `games` in `values.yaml`, with
-   `wgbUrl: /apps/<id>.wgb`, then commit and push. Reloader restarts the
+   `wgbUrl: /apps/wgb/<id>.wgb`, then commit and push. Reloader restarts the
    server with the new catalog, which ends any game in progress, so check
-   nobody's playing first. For cover art, add the file to `files/covers/` and
-   set `coverUrl: /covers/custom/<file>`.
+   nobody's playing first. For cover art, copy the file onto the same volume
+   the same way (`kubectl cp <file> "$POD:/apps/covers/<file>"`, no rename
+   needed since it isn't served until a catalog entry points at it) and set
+   `coverUrl: /apps/covers/<file>`. Covers used to be baked into a ConfigMap
+   from `files/covers/` in git, but that hit the 1MiB ConfigMap size cap as
+   the library grew; now they live on the volume beside the bundles.
 
 Empire Earth and The Art of Conquest are built that way, with the settings
 from BottleShip's compatibility notes: `--os winxp --ram 1536 --width 1024
