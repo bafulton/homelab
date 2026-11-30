@@ -14,8 +14,8 @@
 # renovate: datasource=docker depName=alpine versioning=docker
 FROM alpine:3.24 AS download
 
-ARG GEYSER_RELEASE=2.12.1-1314
-ARG GEYSER_SHA256=13623b9de8b2b7d7c8fa9cc01aae8985c26936b772d9e3059102fe4287679fd5
+ARG GEYSER_RELEASE=2.12.1-1316
+ARG GEYSER_SHA256=2ed7e289ef2cb919147d017271e3dc148ecfa3ad36c30f9044296eb59aff9731
 
 RUN wget -qO /Geyser.jar \
       "https://download.geysermc.org/v2/projects/geyser/versions/${GEYSER_RELEASE%-*}/builds/${GEYSER_RELEASE##*-}/downloads/standalone" \
