@@ -11,5 +11,10 @@ dependencies:
     repository: https://kubernetes-sigs.github.io/node-feature-discovery/charts
   - name: intel-device-plugins-operator
     # renovate: datasource=helm registryUrl=https://intel.github.io/helm-charts
-    version: 0.37.2
+    # Pinned: 0.37.2's GPU plugin DaemonSet runs with `-prefix=/host` but
+    # drops the host sysfs mount (even on a fresh CR, not just upgrades), so
+    # the plugin can never find the GPU and gpu.intel.com/i915 stays at 0.
+    # Tracked upstream: intel/intel-device-plugins-for-kubernetes#2416
+    # (maintainers acknowledged, no patch release yet as of 2026-11-30).
+    version: 0.37.1
     repository: https://intel.github.io/helm-charts

@@ -143,6 +143,13 @@
       ],
       "groupName": "gameplane",
       "automerge": false
+    },
+    {
+      "description": "intel-device-plugins-operator pinned at 0.37.1, never automerged: 0.37.2's GPU plugin DaemonSet runs with -prefix=/host but drops the sysfs mount, breaking gpu.intel.com/i915 discovery (and Jellyfin transcoding). Tracked upstream: intel/intel-device-plugins-for-kubernetes#2416. Bump by hand once a patch release ships",
+      "matchDepNames": [
+        "intel-device-plugins-operator"
+      ],
+      "automerge": false
     }
   ],
   "customDatasources": {
