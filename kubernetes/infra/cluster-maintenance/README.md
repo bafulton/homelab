@@ -58,9 +58,7 @@ pods included.
 When a node goes unreachable, Kubernetes marks its pods for deletion after 5
 minutes. Deployments start replacements immediately, but a StatefulSet waits
 until the old pod is confirmed gone, and only the dead node's kubelet can
-confirm that. On 2026-12-01, OCI stalled `ocifree` for almost four hours, and
-the Tailscale proxies and the ArgoCD application controller (all StatefulSets)
-waited the whole time.
+confirm that.
 
 `node-out-of-service` runs every minute on the control plane. Once a worker
 has been `Ready=Unknown` for `graceSeconds` (300), it adds the
