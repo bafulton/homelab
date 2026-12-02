@@ -23,6 +23,14 @@ replicasetCleanup:
   schedule: "0 */6 * * *"            # every 6 hours
   keepPerDeployment: 3               # keep newest 3 old ReplicaSets per Deployment
 
+# Marks a worker out of service once its kubelet has been silent for
+# graceSeconds, so its pods (StatefulSets included) move to other nodes.
+# Cordoned nodes are skipped as planned maintenance. See README.
+nodeOutOfService:
+  enabled: true
+  schedule: "* * * * *"              # every minute
+  graceSeconds: 300                  # Ready=Unknown this long before acting
+
 # Keeps the two CoreDNS replicas on different nodes. See README.
 corednsSpread:
   enabled: true

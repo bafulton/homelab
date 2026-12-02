@@ -1,0 +1,63 @@
+{{- if .Values.nodeOutOfService.enabled }}
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: node-out-of-service-script
+  namespace: {{ .Release.Namespace }}
+data:
+  node-out-of-service.sh: |
+{{ .Files.Get "files/node-out-of-service.sh" | indent 4 }}
+---
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: node-out-of-service
+  namespace: {{ .Release.Namespace }}
+spec:
+  schedule: {{ .Values.nodeOutOfService.schedule | quote }}
+  concurrencyPolicy: Forbid
+  successfulJobsHistoryLimit: 1
+  failedJobsHistoryLimit: 3
+  jobTemplate:
+    spec:
+      ttlSecondsAfterFinished: 300
+      template:
+        metadata:
+          annotations:
+            checksum/script: {{ .Files.Get "files/node-out-of-service.sh" | sha256sum }}
+        spec:
+          serviceAccountName: cluster-maintenance
+          restartPolicy: OnFailure
+          # Run beside the API server: a job landing on the node it should
+          # mark would never start.
+          nodeSelector:
+            node-role.kubernetes.io/control-plane: ""
+          containers:
+            - name: node-out-of-service
+              image: "{{ .Values.image.repository }}:{{ .Values.image.tag }}"
+              imagePullPolicy: {{ .Values.image.pullPolicy }}
+              command:
+                - /bin/sh
+                - /scripts/node-out-of-service.sh
+              env:
+                - name: GRACE_SECONDS
+                  value: {{ .Values.nodeOutOfService.graceSeconds | quote }}
+              volumeMounts:
+                - name: script
+                  mountPath: /scripts
+                  readOnly: true
+              securityContext:
+                allowPrivilegeEscalation: false
+                readOnlyRootFilesystem: true
+                runAsNonRoot: true
+                runAsUser: 1001
+                capabilities:
+                  drop: ["ALL"]
+          securityContext:
+            seccompProfile:
+              type: RuntimeDefault
+          volumes:
+            - name: script
+              configMap:
+                name: node-out-of-service-script
+{{- end }}

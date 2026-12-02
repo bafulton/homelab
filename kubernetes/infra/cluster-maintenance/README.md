@@ -50,6 +50,44 @@ all Deployments, including those managed by charts we cannot configure.
 - Rechecks Deployment generation, owner UID, and ReplicaSet state before each
   delete so a concurrent rollout or scale change does not delete its revision.
 
+## Node Out-of-Service CronJob
+
+Moves every pod off a worker node that has stopped responding, StatefulSet
+pods included.
+
+When a node goes unreachable, Kubernetes marks its pods for deletion after 5
+minutes. Deployments start replacements immediately, but a StatefulSet waits
+until the old pod is confirmed gone, and only the dead node's kubelet can
+confirm that. On 2026-12-01, OCI stalled `ocifree` for almost four hours, and
+the Tailscale proxies and the ArgoCD application controller (all StatefulSets)
+waited the whole time.
+
+`node-out-of-service` runs every minute on the control plane. Once a worker
+has been `Ready=Unknown` for `graceSeconds` (300), it adds the
+`node.kubernetes.io/out-of-service=nodeshutdown:NoExecute` taint. Kubernetes
+then force-deletes the node's pods and detaches its volumes, so everything
+reschedules elsewhere. When the node is `Ready` again, the job removes the
+taint within a minute.
+
+- **Planned maintenance:** cordon first. The job skips cordoned nodes, and
+  both tuppr's Talos upgrades and `talos/scripts/safe-reboot-node.sh` cordon
+  and drain before rebooting. Kubernetes upgrades restart kubelets without a
+  reboot and finish well inside the grace period.
+- **Only its own taint:** the job records each taint it adds in the
+  `homelab.io/out-of-service-since` annotation and removes only those. An
+  out-of-service taint added by hand stays until you remove it.
+- **No stale writes:** each patch carries the node's `resourceVersion`, so a
+  node that reports back between the job's read and its write isn't tainted.
+- **Partitions:** if an unreachable node is actually still running, its pods
+  run twice until it reconnects, when its kubelet stops the deleted copies.
+
+Check what it did:
+
+```bash
+kubectl logs -n kube-system -l job-name --tail=20 | grep -i 'out of service'
+kubectl get nodes -o custom-columns=NAME:.metadata.name,TAINTS:.spec.taints[*].key
+```
+
 ## CoreDNS Spread CronJob
 
 Keeps the two cluster CoreDNS replicas on different nodes, so one node failing
