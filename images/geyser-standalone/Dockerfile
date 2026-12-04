@@ -12,7 +12,7 @@
 # The download is split out because the Java image has no curl or wget, and
 # this stage's shell takes the version and build apart for the URL.
 # renovate: datasource=docker depName=alpine versioning=docker
-FROM alpine:3.24 AS download
+FROM alpine:3.25 AS download
 
 ARG GEYSER_RELEASE=2.12.1-1318
 ARG GEYSER_SHA256=69dcba8030a479032f68895c13e5c24face21a925d93a0ad792d60a80ab1984f
