@@ -5,7 +5,7 @@
 # had already failed that way (DNS: transient error -> "curl (no such package)").
 #
 # renovate: datasource=docker depName=alpine
-FROM alpine:3.24
+FROM alpine:3.25
 
 # kubectl must stay within one minor of the API server (beelink, control-plane).
 # Value carries the leading "v" so it matches kubernetes/kubernetes release tags
