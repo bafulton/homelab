@@ -140,6 +140,45 @@ games:
     year: "2002"
     genre: Shooter
     enabled: true
+  # Expansions and mods all run the same install tree's rom/BF1942.exe with a
+  # different `+game <ModFolder>` argument, so each gets its own bundle (full
+  # copy of the ROM) and gameId, same reasoning as Empire Earth II's expansion above.
+  - id: bf1942-secret-weapons
+    name: "Battlefield 1942: Secret Weapons of WWII"
+    subtitle: Expansion
+    wgbUrl: /apps/wgb/bf1942-secret-weapons.wgb
+    coverUrl: /covers/custom/bf1942-secret-weapons.png
+    description: The Secret Weapons expansion's late-war prototype aircraft and vehicles, with LAN multiplayer over the virtual LAN.
+    year: "2003"
+    genre: Shooter
+    enabled: true
+  - id: bf1942-road-to-rome
+    name: "Battlefield 1942: The Road to Rome"
+    subtitle: Expansion
+    wgbUrl: /apps/wgb/bf1942-road-to-rome.wgb
+    coverUrl: /covers/custom/bf1942-road-to-rome.jpg
+    description: The Road to Rome expansion's Italian campaign maps and army, with LAN multiplayer over the virtual LAN.
+    year: "2003"
+    genre: Shooter
+    enabled: true
+  - id: bf1942-desert-combat
+    name: "Battlefield 1942: Desert Combat"
+    subtitle: Mod
+    wgbUrl: /apps/wgb/bf1942-desert-combat.wgb
+    coverUrl: /covers/custom/bf1942-desert-combat.jpg
+    description: The Desert Combat mod's modern desert warfare across land, sea, and air, with LAN multiplayer over the virtual LAN.
+    year: "2005"
+    genre: Shooter
+    enabled: true
+  - id: bf1942-galactic-conquest
+    name: "Battlefield 1942: Galactic Conquest"
+    subtitle: Mod
+    wgbUrl: /apps/wgb/bf1942-galactic-conquest.wgb
+    coverUrl: /covers/custom/bf1942.webp
+    description: The Galactic Conquest mod's Star Wars total conversion, with LAN multiplayer over the virtual LAN.
+    year: "2004"
+    genre: Shooter
+    enabled: true
 
 oauth2Proxy:
   image:
