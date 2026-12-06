@@ -118,14 +118,12 @@ signoz:
       limits:
         memory: 4Gi
 
-  # ClickHouse still coordinates through the bundled ZooKeeper. Chart 1.0
-  # defaults to ClickHouse Keeper instead, and switching without the migration
-  # (signoz.io/docs/operate/clickhouse/migrate-zookeeper-to-keeper/) leaves the
-  # replicated tables read-only, so keep ZooKeeper on and Keeper off until then.
-  zookeeper:
+  # ClickHouse coordinates through ClickHouse Keeper, the chart's default from
+  # 1.0. It replaced the bundled ZooKeeper on 2026-12-06: Keeper started
+  # empty and `SYSTEM RESTORE REPLICA` rebuilt each replicated table's
+  # metadata from its local parts, so no data moved.
+  keeper:
     enabled: true
-    replicaCount: 1
-    heapSize: 256
     # Placement: beelink only. Its volume is a single strict-local replica on beelink's
     # NVMe (the `state` class), so Longhorn will attach it nowhere else - and
     # if it could run elsewhere, its replica would stay in use through a beelink
@@ -133,17 +131,20 @@ signoz:
     # and safe-reboot-node.sh run behind it.
     nodeSelector:
       kubernetes.io/hostname: beelink
-    podAnnotations:
-      prometheus.io/scrape: "true"
-      prometheus.io/port: "9141"
+    persistence:
+      size: 2Gi
+    pod:
+      annotations:
+        prometheus.io/scrape: "true"
+        prometheus.io/port: "9141"
     resources:
       requests:
-        memory: 350Mi
+        memory: 256Mi
         cpu: 25m
       limits:
-        memory: 350Mi
+        memory: 512Mi
 
-  keeper:
+  zookeeper:
     enabled: false
 
   altinity-clickhouse-operator:
