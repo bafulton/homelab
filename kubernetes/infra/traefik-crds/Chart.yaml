@@ -16,5 +16,5 @@ dependencies:
   # resource switched off (values.yaml). Keep at the traefik-admin and
   # traefik-apps version: Renovate bumps all three in one PR.
   - name: traefik
-    version: 42.4.3
+    version: 43.1.0
     repository: https://traefik.github.io/charts
