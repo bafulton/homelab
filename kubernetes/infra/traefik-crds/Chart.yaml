@@ -1,13 +1,20 @@
 apiVersion: v2
 name: traefik-crds
 description: >-
-  Traefik and Gateway API CRDs, owned independently of the Traefik controller.
-  The Traefik Helm chart stopped shipping CRDs in v40, so this app holds them to
-  prevent HTTPRoute/Gateway cascade-deletion when the controller is upgraded.
+  Gateway API and Traefik CRDs, owned independently of the Traefik
+  controllers, so upgrading or pruning a controller can never take the CRDs -
+  and every Gateway and HTTPRoute with them - away.
 type: application
 version: 1.0.0
 dependencies:
-  - name: traefik-crds
-    # renovate: datasource=helm registryUrl=https://traefik.github.io/charts
-    version: 1.18.0
+  # Gateway API standard channel, packaged by k3s from the upstream release
+  # (chart 1.7.1 = upstream v1.7.0, chart revision 1).
+  - name: gateway-api-crd
+    version: 1.7.1
+    repository: https://k3s.io/k3s-charts
+  # Traefik's CRDs, from the main chart's crds/ directory with every other
+  # resource switched off (values.yaml). Keep at the traefik-admin and
+  # traefik-apps version: Renovate bumps all three in one PR.
+  - name: traefik
+    version: 42.4.3
     repository: https://traefik.github.io/charts
