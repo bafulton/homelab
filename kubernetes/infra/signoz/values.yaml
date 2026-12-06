@@ -59,10 +59,7 @@ bitwarden-secret:
 signoz:
   clusterName: homelab
 
-  # The migrator Job is an ordinary synced resource, not a hook: the chart only
-  # adds helm.sh/hook when .Release.IsUpgrade is set, and ArgoCD's `helm template`
-  # never sets it. Its only other effect is the sync-options annotation below,
-  # which upgradeHelmHooks: false removes from the chart, so it is set here.
+  # The migrator Job is an ordinary synced resource, not a hook.
   #
   # Replace is what lets a new collector image land, since a Job's pod template
   # is immutable and it uses that image. It recreates the Job on every sync, not
@@ -70,7 +67,6 @@ signoz:
   # needs ClickHouse up (see "Quiescing SigNoz" in the README).
   telemetryStoreMigrator:
     enabled: true
-    upgradeHelmHooks: false
     annotations:
       argocd.argoproj.io/sync-options: Force=true,Replace=true
 
@@ -90,9 +86,10 @@ signoz:
     persistence:
       enabled: true
       size: 50Gi
-    podAnnotations:
-      prometheus.io/scrape: "true"
-      prometheus.io/port: "9363"
+    pod:
+      annotations:
+        prometheus.io/scrape: "true"
+        prometheus.io/port: "9363"
     # Disable ClickHouse system logs to save disk space (~6.5GB)
     # These are internal operational logs, not SigNoz observability data
     # Re-enable query_log temporarily if debugging slow queries
@@ -114,29 +111,6 @@ signoz:
           <backup_log remove="1"/>
           <crash_log remove="1"/>
         </clickhouse>
-    zookeeper:
-      replicaCount: 1
-      heapSize: 256
-      # Placement: beelink only. Its volume is a single strict-local replica on beelink's
-      # NVMe (the `state` class), so Longhorn will attach it nowhere else - and
-      # if it could run elsewhere, its replica would stay in use through a beelink
-      # drain and Longhorn's instance-manager PDB would hang every Talos upgrade
-      # and safe-reboot-node.sh run behind it.
-      nodeSelector:
-        kubernetes.io/hostname: beelink
-      podAnnotations:
-        prometheus.io/scrape: "true"
-        prometheus.io/port: "9141"
-      resources:
-        requests:
-          memory: 350Mi
-          cpu: 25m
-        limits:
-          memory: 350Mi
-    clickhouseOperator:
-      podAnnotations:
-        prometheus.io/scrape: "true"
-        prometheus.io/port: "8888"
     resources:
       requests:
         memory: 3Gi
@@ -144,17 +118,51 @@ signoz:
       limits:
         memory: 4Gi
 
+  # ClickHouse still coordinates through the bundled ZooKeeper. Chart 1.0
+  # defaults to ClickHouse Keeper instead, and switching without the migration
+  # (signoz.io/docs/operate/clickhouse/migrate-zookeeper-to-keeper/) leaves the
+  # replicated tables read-only, so keep ZooKeeper on and Keeper off until then.
+  zookeeper:
+    enabled: true
+    replicaCount: 1
+    heapSize: 256
+    # Placement: beelink only. Its volume is a single strict-local replica on beelink's
+    # NVMe (the `state` class), so Longhorn will attach it nowhere else - and
+    # if it could run elsewhere, its replica would stay in use through a beelink
+    # drain and Longhorn's instance-manager PDB would hang every Talos upgrade
+    # and safe-reboot-node.sh run behind it.
+    nodeSelector:
+      kubernetes.io/hostname: beelink
+    podAnnotations:
+      prometheus.io/scrape: "true"
+      prometheus.io/port: "9141"
+    resources:
+      requests:
+        memory: 350Mi
+        cpu: 25m
+      limits:
+        memory: 350Mi
+
+  keeper:
+    enabled: false
+
+  altinity-clickhouse-operator:
+    podAnnotations:
+      prometheus.io/scrape: "true"
+      prometheus.io/port: "8888"
+
   otelCollector:
     replicaCount: 1
     # Placement: local only — writes to the local ClickHouse; keep it beside the
     # store rather than shipping all telemetry cloud->home.
     nodeSelector:
       homelab.io/location: local
-    podAnnotations:
-      # SigNoz custom collector uses a non-standard telemetry schema; :8888 is
-      # not reachable. Scrape annotation intentionally omitted to avoid
-      # constant scrape failures in the OTel deployment logs.
-      prometheus.io/scrape: "false"
+    pod:
+      annotations:
+        # SigNoz custom collector uses a non-standard telemetry schema; :8888 is
+        # not reachable. Scrape annotation intentionally omitted to avoid
+        # constant scrape failures in the OTel deployment logs.
+        prometheus.io/scrape: "false"
     resources:
       requests:
         memory: 512Mi
