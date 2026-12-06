@@ -140,6 +140,12 @@ gameplane:
         ports: "34197-34202"
         templates: [factorio]
 
+  backups:
+    # An uploaded backup archive is unpacked and checked on a temporary
+    # volume first. The chart defaults to the cluster's default storage
+    # class, and this cluster has none, so name one: a throwaway volume.
+    uploadStagingStorageClass: scratch
+
   web:
     resources:
       requests: { cpu: 10m, memory: 16Mi }
