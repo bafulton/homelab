@@ -10,7 +10,7 @@ image:
   # ReplicaSet cleanup scripting.
   repository: ghcr.io/bafulton/homelab-toolbox
   # renovate: datasource=docker depName=ghcr.io/bafulton/homelab-toolbox
-  tag: "1.0.5"
+  tag: "1.0.6"
   pullPolicy: IfNotPresent
 
 podCleanup:
