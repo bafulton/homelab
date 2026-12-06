@@ -6,15 +6,34 @@ syncPolicy:
   # Gateway/HTTPRoute in the cluster.
   prune: false
 
-traefik-crds:
-  # traefik.io CRDs (IngressRoute, Middleware, etc.) - unused today but kept for
-  # parity with what the main chart shipped pre-v40.
-  traefik: true
-  # Gateway API standard-channel CRDs (v1.5.1 in chart 1.18.0). This is what the
-  # cluster actually routes with.
-  gatewayAPI: true
-  # hub.traefik.io CRDs - Traefik Hub is a commercial add-on we don't use (0 CRs,
-  # Hub disabled). The v39 chart shipped them unconditionally; we don't carry that
-  # cruft forward. The 14 orphaned CRDs can be deleted once, by hand
-  # (see README) - safe, since nothing references them.
-  hub: false
+# Standard channel only. The experimental channel adds alpha API versions, and
+# the bundle's safe-upgrades policy guards the boundary between the two.
+gateway-api-crd:
+  experimental:
+    enabled: false
+
+# Only the chart's crds/ directory: the 10 traefik.io CRDs and 15
+# hub.traefik.io CRDs (Hub is unused, but crds/ can't be filtered). Everything
+# the chart would otherwise render is off - the controllers are the
+# traefik-admin and traefik-apps apps, which set skipCrds: true.
+traefik:
+  deployment:
+    enabled: false
+  service:
+    enabled: false
+  rbac:
+    enabled: false
+  # Naming an existing account stops the chart creating one; nothing runs here.
+  serviceAccount:
+    name: default
+  ingressClass:
+    enabled: false
+  gateway:
+    enabled: false
+  gatewayClass:
+    enabled: false
+  ingressRoute:
+    dashboard:
+      enabled: false
+    healthcheck:
+      enabled: false

@@ -145,6 +145,13 @@
       "automerge": false
     },
     {
+      "description": "Gateway API CRDs (k3s's gateway-api-crd chart, in traefik-crds), never automerged: every Gateway and HTTPRoute depends on them, and a release can tighten validation on existing routes or move an API version. Read the upstream release notes and check the routes first",
+      "matchDepNames": [
+        "gateway-api-crd"
+      ],
+      "automerge": false
+    },
+    {
       "description": "intel-device-plugins-operator pinned at 0.37.1, never automerged: 0.37.2's GPU plugin DaemonSet runs with -prefix=/host but drops the sysfs mount, breaking gpu.intel.com/i915 discovery (and Jellyfin transcoding). Tracked upstream: intel/intel-device-plugins-for-kubernetes#2416. Bump by hand once a patch release ships",
       "matchDepNames": [
         "intel-device-plugins-operator"

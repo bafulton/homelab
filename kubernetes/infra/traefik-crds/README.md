@@ -1,57 +1,57 @@
 # traefik-crds
 
-Owns the **Traefik** and **Gateway API** CRDs as a standalone ArgoCD
-Application, decoupled from the Traefik controller's release cycle.
+Owns the **Gateway API** and **Traefik** CRDs as a standalone ArgoCD
+Application, decoupled from the two Traefik controllers (`traefik-admin`,
+`traefik-apps`).
 
 ## Why this exists
 
-The Traefik Helm chart bundled its CRDs (both `traefik.io` and the Gateway API
-standard channel) through v39. As of chart **v40** it ships **no CRDs at all**
-(see the [upstream note][traefik-v40]). Without a dedicated owner, upgrading the
-controller would leave the CRDs unmanaged — and because the `traefik`
-Application syncs with pruning, an orphaned Gateway API CRD would cascade-delete
-every `Gateway` and `HTTPRoute` in the cluster, taking down all ingress routing.
+Every Gateway and HTTPRoute in the cluster is an instance of a Gateway API
+CRD. If an Application that owned those CRDs pruned them - because a chart
+stopped shipping them, or the app was deleted - Kubernetes would
+cascade-delete every route and take down all ingress. So the CRDs live in an
+app of their own that never prunes, and the controllers set `skipCrds: true`.
 
-This app uses Traefik's official companion chart, `traefik/traefik-crds`, the
-pattern Traefik recommends for v40+.
+## Where the CRDs come from
 
-## What's included
+Two upstream charts, no vendored files:
 
-- `traefik: true` — the `traefik.io` CRDs (IngressRoute, Middleware,
-  TraefikService, …). Unused today (the homelab routes via Gateway API), kept for
-  parity with what the main chart used to ship (they're core Traefik CRDs, cheap
-  to keep, plausibly useful later e.g. Middleware).
-- `gatewayAPI: true` — the Gateway API **standard-channel** CRDs. Chart `1.18.0`
-  ships bundle **v1.5.1** (an upgrade from the v1.4.0 the Traefik v39 chart
-  shipped; adds the now-GA `listenersets` and `tlsroutes`). Backward-compatible:
-  existing standard-channel resources remain valid.
+- **Gateway API** - k3s's `gateway-api-crd` chart (`https://k3s.io/k3s-charts`),
+  which packages the upstream release unchanged: the standard channel CRDs plus
+  the bundle's `safe-upgrades` ValidatingAdmissionPolicy. Its version is the
+  upstream version with a chart revision appended (`1.7.1` is upstream
+  `v1.7.0`, revision 1; `1.6.301` was `v1.6.3`, revision 1). The experimental
+  channel stays off.
+- **Traefik** - the main `traefik` chart, with every resource it would render
+  switched off in `values.yaml`, so only its `crds/` directory is applied: the
+  10 `traefik.io` CRDs, plus 15 `hub.traefik.io` CRDs that Hub would use.
+  Hub isn't used, but `crds/` can't be filtered, so they are carried.
 
-## Excluded: `hub.traefik.io` CRDs (`hub: false`)
+Traefik used to publish these in a `traefik-crds` chart. It was deprecated in
+Traefik chart v38.0.2 and removed in May 2026; its last release, 1.18.0, is
+frozen at Traefik v3.7 and Gateway API v1.5.1. Traefik's README now says to
+install the Gateway API CRDs from the upstream project, which the k3s chart
+does.
 
-Traefik Hub is a commercial add-on we don't use (Hub disabled, 0 Hub CRs). The
-main chart still ships 15 `hub.traefik.io` CRDs in its `crds/` directory; we
-don't carry that cruft forward.
+## Upgrades
 
-Deleting them only sticks once the `traefik` app stops rendering them. v41 did
-**not** stop shipping CRDs - only the `templates/` copies went away, and
-`crds/` is still there - so until `skipCrds: true` was set on that app it
-re-applied all 15 on its next sync, and a hand-deletion would reappear within
-minutes. With `skipCrds` in place nothing declares them, `prune: false` means
-ArgoCD won't touch them either, so they can be removed once by hand (safe: no
-CRs exist):
-
-```bash
-kubectl get crd -o name | grep hub.traefik.io | xargs kubectl delete
-```
+- **Traefik CRDs** follow the controllers: keep this app's `traefik`
+  dependency at the version `traefik-admin` and `traefik-apps` use. Renovate
+  updates all three in one PR, so CRDs and controllers land together.
+- **Gateway API CRDs** get their own Renovate PR and are never automerged
+  (`renovate.json`). A Traefik major can require a newer Gateway API than the
+  cluster has; merge that bump first. Before merging, read the upstream
+  release notes for changes to the standard channel - tighter validation on
+  HTTPRoutes, or an API version leaving `served` - and check the live routes.
+  The `safe-upgrades` policy refuses a downgrade of these CRDs.
 
 ## Ownership
 
-This Application is the sole owner of the Gateway API and Traefik CRDs. The
-controller Applications set `skipCrds: true`, and this Application uses
-`prune: false` so a deletion from Git cannot remove CRDs and cascade-delete
-Gateway resources.
+This Application is the sole owner of the Gateway API and Traefik CRDs:
 
-`serverSideApply: true` is required — the Gateway API CRDs exceed the
-client-side last-applied annotation size limit.
-
-[traefik-v40]: https://github.com/traefik/traefik-helm-chart/releases/tag/v40.0.0
+- `prune: false`, and the k3s chart's `helm.sh/resource-policy: keep`, so a
+  removal from Git can never delete a CRD and cascade-delete its resources.
+- `serverSideApply: true` - the Gateway API CRDs exceed the client-side
+  last-applied annotation size limit.
+- The controller apps set `skipCrds: true`. Two apps applying different
+  copies of a CRD's schema self-heal against each other indefinitely.
