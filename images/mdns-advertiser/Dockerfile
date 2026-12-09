@@ -15,7 +15,7 @@
 FROM python:3.15-alpine AS build
 
 # renovate: datasource=pypi depName=zeroconf
-ARG ZEROCONF_VERSION=0.154.0
+ARG ZEROCONF_VERSION=0.154.1
 # renovate: datasource=pypi depName=kubernetes
 ARG KUBERNETES_VERSION=37.0.3
 
