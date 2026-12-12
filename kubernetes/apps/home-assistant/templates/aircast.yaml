@@ -31,9 +31,13 @@ spec:
           image: "{{ .Values.aircast.image.repository }}:{{ .Values.aircast.image.tag }}"
           imagePullPolicy: {{ .Values.aircast.image.pullPolicy }}
           env:
-            # Only run AirCast (Chromecast), not AirUPnP
-            - name: AIRUPNP_VAR
-              value: ""
+            # Only run AirCast (Chromecast), not AirUPnP: AirUPnP duplicates
+            # devices that already speak AirPlay natively (eg the Frame TV).
+            # The image's AIRUPNP_VAR=kill exits the s6 longrun, which s6
+            # restarts every second; instead drop the service from the user
+            # bundle before s6-rc compiles it, so it never starts.
+            - name: S6_STAGE2_HOOK
+              value: rm -f /etc/s6-overlay/s6-rc.d/user/contents.d/svc-airupnp
           {{- with .Values.aircast.resources }}
           resources:
             {{- toYaml . | nindent 12 }}
