@@ -145,6 +145,13 @@
       "automerge": false
     },
     {
+      "description": "Time Machine, by hand, never automerge: the rollout restarts Samba, and a Mac mid-backup has its sparsebundle cut off under it, which can leave the backup failing verification. Merge when no backup is running (smbstatus -L shows no open .sparsebundle files)",
+      "matchFileNames": [
+        "kubernetes/infra/time-machine/**"
+      ],
+      "automerge": false
+    },
+    {
       "description": "Gateway API CRDs (k3s's gateway-api-crd chart, in traefik-crds), never automerged: every Gateway and HTTPRoute depends on them, and a release can tighten validation on existing routes or move an API version. Read the upstream release notes and check the routes first",
       "matchDepNames": [
         "gateway-api-crd"
