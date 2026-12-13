@@ -160,7 +160,7 @@ aircast:
   image:
     repository: 1activegeek/airconnect
     # renovate: datasource=docker depName=1activegeek/airconnect
-    tag: "1.12.4"
+    tag: "1.12.5"
     pullPolicy: IfNotPresent
   resources:
     requests:
