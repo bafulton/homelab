@@ -47,14 +47,17 @@ data:
     kernel share modes = no
     posix locking = no
 
+    # No multichannel. Samba runs in a pod, so it advertises the pod IP as its
+    # only interface, never the LoadBalancer IP the Mac dialed. After a
+    # reconnect macOS can't match the two ("could not find one of the nics",
+    # "con_entry is null"), drops the session it just re-established, and the
+    # reclaimed durable handles go with it. Single-channel reconnects cleanly.
+    server multi channel support = no
+
     # Logging
     log file = /var/log/samba/log.%m
-    max log size = 0
+    max log size = 1000
     logging = file
-    # TEMPORARY: durable-handle reconnect debugging. Each per-client smbd
-    # re-reads this file on start, so runtime smbcontrol levels never reach
-    # the reconnecting process. Revert after the Wi-Fi-drop test.
-    log level = 3 smb2:10 locking:10
 
     # Performance tuning
     socket options = TCP_NODELAY IPTOS_LOWDELAY
