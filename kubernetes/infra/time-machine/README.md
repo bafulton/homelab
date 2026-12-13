@@ -105,6 +105,13 @@ fruit:aapl = yes
 fruit:model = TimeCapsule8,119
 fruit:time machine = yes
 
+# Durable handles: a Mac that sleeps or drops Wi-Fi mid-backup reconnects
+# and resumes. Samba grants them only with all three set to "no".
+durable handles = yes
+kernel oplocks = no
+kernel share modes = no
+posix locking = no
+
 [ben]
 fruit:time machine max size = 900G
 ```

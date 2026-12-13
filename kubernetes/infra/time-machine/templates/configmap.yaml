@@ -38,6 +38,15 @@ data:
     # Extended attributes support
     ea support = yes
 
+    # Durable handles let a Mac that drops off mid-backup (sleep, Wi-Fi)
+    # reclaim its open sparsebundle bands on reconnect and resume, rather than
+    # having the image yanked out from under it. Samba grants them only when
+    # all three of these are "no"; posix locking defaults to "yes".
+    durable handles = yes
+    kernel oplocks = no
+    kernel share modes = no
+    posix locking = no
+
     # Logging
     log file = /var/log/samba/log.%m
     max log size = 1000
