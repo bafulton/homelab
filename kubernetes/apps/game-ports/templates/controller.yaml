@@ -1,4 +1,4 @@
-# The controller (images/game-ports): writes the gateway's routes from
+# The controller (images/game-ports): serves the gateway's routes from
 # Gameplane's port-pool Services, and runs the canary check.
 apiVersion: apps/v1
 kind: Deployment
@@ -9,7 +9,8 @@ metadata:
     app.kubernetes.io/name: game-ports-controller
 spec:
   replicas: 1
-  # Two controllers would both write the routes ConfigMap at once.
+  # Two controllers would both patch Service statuses, and the gateway could
+  # poll routes from either.
   strategy:
     type: Recreate
   selector:
@@ -45,3 +46,20 @@ spec:
             capabilities:
               drop: [ALL]
           resources: {{- toYaml .Values.controller.resources | nindent 12 }}
+---
+# The gateway polls its routes here (/routes); Prometheus scrapes the pod.
+apiVersion: v1
+kind: Service
+metadata:
+  name: game-ports-controller
+  namespace: {{ .Release.Namespace }}
+  labels:
+    app.kubernetes.io/name: game-ports-controller
+spec:
+  selector:
+    app.kubernetes.io/name: game-ports-controller
+  ports:
+    - name: http
+      port: {{ .Values.controller.metricsPort }}
+      targetPort: metrics
+      protocol: TCP

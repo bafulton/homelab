@@ -7,8 +7,8 @@ hands those out (operator.portPools in the gameplane app, GameplanePanel/
 Gameplane#1001) and labels each pool server's Service
 gameplane.local/port-pool. This controller:
 
-1. Mirrors those Services' ports into the gateway's Traefik config: a
-   ConfigMap this controller writes and Traefik watches
+1. Mirrors those Services' ports into the gateway's Traefik config, which
+   it serves at /routes for Traefik's HTTP provider to poll
    (templates/gateway.yaml), so Traefik itself needs no access to the
    cluster. Routes go to the Service's cluster name, not its pods, so they
    follow Gameplane's wake sentinel while a server sleeps.
@@ -40,8 +40,7 @@ The configuration (GAME_PORTS_CONFIG) is JSON:
   {"namespace": "gameplane-games", "poolLabel": "gameplane.local/port-pool",
    "loadBalancerClass": "homelab.io/game-ports",
    "poolHostnames": {"valheim": "valheim.fultonhuffman.com"},
-   "routeNamespace": "game-ports", "routeConfigMap": "game-ports-routes",
-   "metricsPort": 9100,
+   "routeNamespace": "game-ports", "metricsPort": 9100,
    "canary": {"hostname": "game-ports-canary.fultonhuffman.com", "port": 39999}}
 
 Only UDP ports are routed; the gateway has no TCP entrypoints.
@@ -57,9 +56,7 @@ import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 from kubernetes import client, config
-from kubernetes.client.rest import ApiException
 
-ROUTES_KEY = "routes.yaml"
 POLL_INTERVAL = 10
 CANARY_PAYLOAD = b"game-ports"
 CANARY_REPLY = b"game-ports-canary:" + CANARY_PAYLOAD
@@ -67,6 +64,9 @@ CANARY_REPLY = b"game-ports-canary:" + CANARY_PAYLOAD
 core = None
 warned = set()
 metrics = {"last_success": 0.0, "failing": 0}
+# The gateway's routes, as last rendered. None until the first pass, so a
+# restarted controller answers 503 and Traefik keeps the routes it has.
+routes = None
 
 
 def warn_once(key, message):
@@ -116,7 +116,7 @@ def canary_route(route_ns, port):
 
 
 def render_routes(routers, backends):
-    """The gateway's dynamic config. JSON is YAML, so Traefik reads it as is."""
+    """The gateway's dynamic config, as JSON, which Traefik's HTTP provider reads."""
     if not routers:
         return "{}\n"
     return json.dumps({"udp": {"routers": routers, "services": backends}}, indent=2, sort_keys=True) + "\n"
@@ -154,20 +154,12 @@ def publish_address(svc, ns, lb_class, hostname):
     print(f"{svc.metadata.name}: address {hostname}")
 
 
-def write_routes(route_ns, name, content):
-    """Write the gateway's routes into its ConfigMap, when they changed."""
-    try:
-        current = core.read_namespaced_config_map(name, route_ns)
-    except ApiException as e:
-        if e.status != 404:
-            raise
-        core.create_namespaced_config_map(route_ns, client.V1ConfigMap(
-            metadata=client.V1ObjectMeta(name=name), data={ROUTES_KEY: content}))
-        print("routes: created")
+def set_routes(content):
+    """Serve the gateway's new routes, logging them when they changed."""
+    global routes
+    if content == routes:
         return
-    if (current.data or {}).get(ROUTES_KEY) == content:
-        return
-    core.patch_namespaced_config_map(name, route_ns, {"data": {ROUTES_KEY: content}})
+    routes = content
     routers = json.loads(content).get("udp", {}).get("routers", {})
     print(f"routes: {', '.join(f'{r} on {v['entryPoints'][0]}' for r, v in sorted(routers.items())) or 'none'}")
 
@@ -178,7 +170,7 @@ def reconcile(cfg):
     canary_routers, canary_backends = canary_route(cfg["routeNamespace"], cfg["canary"]["port"])
     routers.update(canary_routers)
     backends.update(canary_backends)
-    write_routes(cfg["routeNamespace"], cfg["routeConfigMap"], render_routes(routers, backends))
+    set_routes(render_routes(routers, backends))
 
     for svc in services:
         pool = (svc.metadata.labels or {}).get(cfg["poolLabel"])
@@ -207,14 +199,29 @@ def render_metrics():
     )
 
 
-class MetricsHandler(BaseHTTPRequestHandler):
+def respond(path):
+    """(status, content type, body) for a request to the controller's server.
+
+    /metrics for Prometheus; /routes for the gateway's Traefik, which keeps
+    its last good routes while this answers anything but 200.
+    """
+    if path == "/metrics":
+        return 200, "text/plain; version=0.0.4", render_metrics().encode()
+    if path == "/routes":
+        if routes is None:
+            return 503, "text/plain", b"no routes yet\n"
+        return 200, "application/json", routes.encode()
+    return 404, "text/plain", b""
+
+
+class Handler(BaseHTTPRequestHandler):
     def do_GET(self):
-        body = render_metrics().encode()
-        self.send_response(200 if self.path == "/metrics" else 404)
-        self.send_header("Content-Type", "text/plain; version=0.0.4")
+        status, content_type, body = respond(self.path)
+        self.send_response(status)
+        self.send_header("Content-Type", content_type)
+        self.send_header("Content-Length", str(len(body)))
         self.end_headers()
-        if self.path == "/metrics":
-            self.wfile.write(body)
+        self.wfile.write(body)
 
     def log_message(self, *args):
         pass
@@ -226,7 +233,7 @@ def main():
     config.load_incluster_config()
     core = client.CoreV1Api()
     signal.signal(signal.SIGTERM, lambda *_: sys.exit(0))
-    server = ThreadingHTTPServer(("", cfg["metricsPort"]), MetricsHandler)
+    server = ThreadingHTTPServer(("", cfg["metricsPort"]), Handler)
     threading.Thread(target=server.serve_forever, daemon=True).start()
     print(f"game-ports: routing {cfg['poolLabel']} Services in {cfg['namespace']}")
     while True:

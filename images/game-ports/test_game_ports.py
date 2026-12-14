@@ -13,13 +13,10 @@ def load_module():
     kubernetes = ModuleType("kubernetes")
     kubernetes.client = ModuleType("kubernetes.client")
     kubernetes.config = ModuleType("kubernetes.config")
-    rest = ModuleType("kubernetes.client.rest")
-    rest.ApiException = type("ApiException", (Exception,), {})
     sys.modules.update({
         "kubernetes": kubernetes,
         "kubernetes.client": kubernetes.client,
         "kubernetes.config": kubernetes.config,
-        "kubernetes.client.rest": rest,
     })
     spec = importlib.util.spec_from_file_location("game_ports", Path(__file__).with_name("game_ports.py"))
     module = importlib.util.module_from_spec(spec)
@@ -115,6 +112,28 @@ class MetricsTest(unittest.TestCase):
         gp.metrics.update(last_success=200.0, failing=0)
         self.assertIn("game_ports_checks_last_success_timestamp_seconds 200.0", gp.render_metrics())
         self.assertIn("game_ports_checks_failing 0", gp.render_metrics())
+
+
+class RespondTest(unittest.TestCase):
+    def setUp(self):
+        gp.routes = None
+
+    def test_routes_are_unavailable_until_the_first_pass(self):
+        status, _, _ = gp.respond("/routes")
+        self.assertEqual(status, 503)
+
+    def test_routes_serve_the_latest_render_after_each_change(self):
+        gp.set_routes(gp.render_routes(*gp.pool_routes([service("frosty")])))
+        status, content_type, body = gp.respond("/routes")
+        self.assertEqual((status, content_type), (200, "application/json"))
+        self.assertIn("frosty-2459", json.loads(body)["udp"]["routers"])
+        # A second change is served too.
+        gp.set_routes(gp.render_routes(*gp.pool_routes([service("frosty"), service("ashlands", ports=((2462, "UDP"),))])))
+        self.assertIn("ashlands-2462", json.loads(gp.respond("/routes")[2])["udp"]["routers"])
+
+    def test_metrics_and_unknown_paths(self):
+        self.assertEqual(gp.respond("/metrics")[0], 200)
+        self.assertEqual(gp.respond("/nope")[0], 404)
 
 
 if __name__ == "__main__":
