@@ -20,6 +20,10 @@ spec:
         app.kubernetes.io/name: game-ports-gateway
     spec:
       automountServiceAccountToken: false
+      # TEMPORARY (CAT-105 test): run on ocifree so gateway->Valheim crosses
+      # Tailscale, the path that used to fail. Revert after the test.
+      nodeSelector:
+        kubernetes.io/hostname: ocifree
       securityContext:
         runAsNonRoot: true
         runAsUser: 65532
