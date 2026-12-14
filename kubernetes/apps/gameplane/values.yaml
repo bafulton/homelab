@@ -119,6 +119,12 @@ gameplane:
     resources:
       requests: { cpu: 100m, memory: 64Mi }
       limits: { cpu: null, memory: 256Mi }
+    # A backup worker mounts the server's world volume, which attaches to one
+    # node at a time, so it must run where the game does. The default only
+    # prefers that node: when it's full (ocifree often is) the worker lands
+    # elsewhere and waits on the volume until it times out. Required, a worker
+    # that doesn't fit stays Pending, which says what's wrong.
+    backupHardSameNode: true
     # Worlds are replicated Longhorn volumes, so game servers can run on any
     # node, ocifree included.
     gameDataStorage:
