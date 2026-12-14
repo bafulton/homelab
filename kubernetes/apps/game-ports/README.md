@@ -44,12 +44,13 @@ flowchart TD
    hostname into each one's load-balancer status, so Gameplane shows it
    with the Service's port as the server's address
    (GameplanePanel/Gameplane#999): `valheim.fultonhuffman.com:2459`.
-4. **The controller** also writes the gateway's routes, one per port, to
-   the `game-ports-routes` ConfigMap. The gateway's Traefik watches it, so
-   it needs no Kubernetes access of its own. Routes go to the Service's
-   cluster name, so they follow Gameplane's wake sentinel while a server
-   sleeps. A new route reaches the gateway within a minute or two, as the
-   kubelet refreshes the ConfigMap.
+4. **The controller** also serves the gateway's routes, one per port, at
+   `/routes`. The gateway's Traefik polls them every 5 seconds, so it needs
+   no Kubernetes access of its own. Routes go to the Service's cluster
+   name, so they follow Gameplane's wake sentinel while a server sleeps. A
+   new route reaches the gateway within about 15 seconds: one controller
+   pass and one poll. While the controller is down, the gateway keeps the
+   routes it has.
 
 Deleting a server frees its block within Gameplane and removes its routes
 here.

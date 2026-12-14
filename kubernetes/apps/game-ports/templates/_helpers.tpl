@@ -19,5 +19,5 @@ gateway's entrypoints and the Tailscale Service's ports both come from this.
 {{- range .Values.pools }}
 {{- $_ := set $hostnames .name .hostname }}
 {{- end }}
-{{- dict "namespace" .Values.gamesNamespace "poolLabel" .Values.poolLabel "loadBalancerClass" .Values.loadBalancerClass "poolHostnames" $hostnames "routeNamespace" .Release.Namespace "routeConfigMap" "game-ports-routes" "metricsPort" .Values.controller.metricsPort "canary" $canary | toJson }}
+{{- dict "namespace" .Values.gamesNamespace "poolLabel" .Values.poolLabel "loadBalancerClass" .Values.loadBalancerClass "poolHostnames" $hostnames "routeNamespace" .Release.Namespace "metricsPort" .Values.controller.metricsPort "canary" $canary | toJson }}
 {{- end }}
