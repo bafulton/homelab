@@ -36,9 +36,7 @@ spec:
             - --log.level=INFO
             - --ping=true
             - --entryPoints.traefik.address=:8080/tcp
-            # Polled, not a watched ConfigMap file: the kubelet updates a
-            # ConfigMap mount by swapping symlinks, and Traefik's file watch
-            # caught only the first update after a start (CAT-115).
+            # Routes from the controller, polled every 5 seconds.
             - --providers.http.endpoint=http://game-ports-controller.{{ .Release.Namespace }}.svc.cluster.local:{{ .Values.controller.metricsPort }}/routes
             - --providers.http.pollInterval=5s
             {{- range $port := include "game-ports.ports" . | trim | splitList "\n" }}

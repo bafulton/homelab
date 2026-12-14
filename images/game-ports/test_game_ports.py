@@ -127,8 +127,7 @@ class RespondTest(unittest.TestCase):
         status, content_type, body = gp.respond("/routes")
         self.assertEqual((status, content_type), (200, "application/json"))
         self.assertIn("frosty-2459", json.loads(body)["udp"]["routers"])
-        # A second change is served too: the gateway's old file watch missed
-        # every change after the first (CAT-115).
+        # A second change is served too.
         gp.set_routes(gp.render_routes(*gp.pool_routes([service("frosty"), service("ashlands", ports=((2462, "UDP"),))])))
         self.assertIn("ashlands-2462", json.loads(gp.respond("/routes")[2])["udp"]["routers"])
 
