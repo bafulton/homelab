@@ -143,9 +143,11 @@ password on each: the ports are open to the internet.
 
 ## Storage and backups
 
-- **Worlds** are `config` Longhorn volumes, replicated, so servers can run on
-  any node. Deleting a server deletes its world: Gameplane's world volume
-  belongs to the `GameServer`.
+- **Worlds** are `game-data` Longhorn volumes, replicated, so servers can run
+  on any node. Deleting a server deletes its world and frees its storage
+  straight away: Gameplane's volumes belong to the `GameServer`, and
+  `game-data` is `reclaimPolicy: Delete`. The world's backups stay in Garage,
+  so it can be restored onto a new server from the **Backups** tab.
 - **World backups:** restic snapshots in Garage's `gameplane-backups` bucket,
   on rpi5. `templates/default-backups.yaml` gives each new server a daily
   schedule (`defaultBackups` in values.yaml), keeping the last 3; owners

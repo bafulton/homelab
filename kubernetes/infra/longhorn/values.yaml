@@ -92,11 +92,12 @@ storageClasses:
 # Moving EXISTING replicas is a separate operation - see "Migrating replicas
 # between disks" in README.md.
 #
-# reclaimPolicy: Retain on all three. A deleted PVC then leaves its PV and
-# Longhorn volume behind rather than destroying the data, which is what makes a
-# class migration a relabel instead of a copy, and what stops a mistaken PVC
-# deletion being unrecoverable. The cost is orphaned volumes to clean up by
-# hand.
+# reclaimPolicy: Retain on every class but `game-data`. A deleted PVC then
+# leaves its PV and Longhorn volume behind rather than destroying the data,
+# which is what makes a class migration a relabel instead of a copy, and what
+# stops a mistaken PVC deletion being unrecoverable. The cost is orphaned
+# volumes to clean up by hand, which is fine for PVCs deleted by people and
+# not for PVCs an operator deletes as part of normal use (see `game-data`).
 #
 # StorageClass parameters (and reclaimPolicy) are immutable, so ArgoCD cannot
 # apply a change to them: the sync fails until the class is deleted by hand,
@@ -113,6 +114,17 @@ storageClasses:
     replicas: 2
     dataLocality: disabled
     reclaimPolicy: Retain
+
+  # Game worlds, created and deleted by Gameplane as friends make and remove
+  # servers. Replicated like `config`, so servers can run on any node, but
+  # Delete: under Retain every deleted server leaked a Released PV and two
+  # replicas (CAT-119). Daily restic backups to Garage are the safety net,
+  # and outlive the server.
+  - name: game-data
+    diskSelector: durable
+    replicas: 2
+    dataLocality: disabled
+    reclaimPolicy: Delete
 
   # Operational state that is either rebuildable or too large to back up
   # (observability stores). Single replica on beelink's NVMe, pinned there by

@@ -136,9 +136,10 @@ gameplane:
     # that doesn't fit stays Pending, which says what's wrong.
     backupHardSameNode: true
     # Worlds are replicated Longhorn volumes, so game servers can run on any
-    # node, ocifree included.
+    # node, ocifree included. `game-data` is `config` with reclaimPolicy
+    # Delete, so deleting a server frees its storage (CAT-119).
     gameDataStorage:
-      storageClassName: config
+      storageClassName: game-data
     # LAN servers can ask for a LoadBalancer address from MetalLB.
     addressManager: metallb
     metalLBNamespace: metallb

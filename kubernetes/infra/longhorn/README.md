@@ -40,6 +40,7 @@ Classes are named for what the data **is**, not which drive it sits on.
 | StorageClass | Meaning | Replicas | Workload runs on | Backed up |
 |--------------|---------|----------|------------------|-----------|
 | `config` | Small, precious application config | 2 (beelink NVMe + rpi5 USB) | Any node | Yes, via per-app RecurringJobs |
+| `game-data` | Game worlds Gameplane creates and deletes | 2, like `config` | Any node | Yes, restic to Garage (gameplane app) |
 | `state` | Operational state - rebuildable, or too large to back up | 1, `strict-local` | beelink only | No |
 | `scratch` | Disposable; losing it costs a slower next run | 1, `strict-local` | beelink only | No |
 
@@ -48,10 +49,16 @@ is immutable, such a name becomes a lie the moment the data moves, and cannot
 be corrected without recreating the PVC. A purpose name stays true no matter
 which drive the replica lands on.
 
-All three classes are `reclaimPolicy: Retain`, so a deleted PVC leaves its PV
-and Longhorn volume behind instead of destroying the data. That is what makes a
-class migration a relabel rather than a copy (below), and it means a mistaken
-PVC deletion is recoverable. The cost is orphaned PVs to clean up by hand.
+`config`, `state` and `scratch` are `reclaimPolicy: Retain`, so a deleted PVC
+leaves its PV and Longhorn volume behind instead of destroying the data. That
+is what makes a class migration a relabel rather than a copy (below), and it
+means a mistaken PVC deletion is recoverable. The cost is orphaned PVs to clean
+up by hand.
+
+`game-data` is `Delete`: Gameplane deletes a server's PVCs with the server, and
+the PV and Longhorn volume go with them. Its backups are restic snapshots in
+Garage, which outlive the server, so a deleted world can still be restored onto
+a new one.
 `reclaimPolicy` is immutable on a StorageClass, so changing it means deleting
 and recreating the class.
 
@@ -72,7 +79,7 @@ one is in use elsewhere.)
 
 The rule is enforced three ways:
 
-- **`config`** keeps two replicas on different nodes (`durable` disks, hard
+- **`config` and `game-data`** keep two replicas on different nodes (`durable` disks, hard
   replica anti-affinity), so draining either node leaves a live copy and the
   app keeps running.
 - **`state` and `scratch`** are `dataLocality: strict-local`, so Longhorn
@@ -83,7 +90,8 @@ The rule is enforced three ways:
   volume is neither replicated nor strict-local, so a violation shows up as a
   waiting upgrade with a `HealthChecksFailed` event rather than a hung drain.
 
-Choosing a class for a new volume: `config` if the app must survive a beelink
+Choosing a class for a new volume: `game-data` only for Gameplane worlds;
+`config` if the app must survive a beelink
 reboot and its data is small and lightly written; `state` if it is large,
 write-heavy or rebuildable - and then pin its workload to beelink.
 
