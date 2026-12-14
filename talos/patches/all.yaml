@@ -55,7 +55,9 @@ machine:
 cluster:
   # Cluster networking lives in the KubeNetworkConfig document below, and
   # flannel's in KubeFlannelCNIConfig (controlplane.yaml). Talos rejects
-  # either one while this section exists.
+  # either one while this section exists, and gen config's v1.13 layout writes
+  # it with default subnets, so this delete stays until configLayout moves to
+  # v1.14 (whose gen config writes KubeNetworkConfig instead).
   network:
     $patch: delete
 ---
