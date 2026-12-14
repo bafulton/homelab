@@ -44,8 +44,8 @@
     //
     // The whole cluster pod space (10.244.0.0/16, KubeNetworkConfig podSubnets
     // in talos/patches/all.yaml) stands in for the per-node /24s, so adding a
-    // node needs no ACL edit - only
-    // its own Talos config (advertise its /24). All these CIDRs are internal.
+    // node needs no ACL edit - only its own Talos config (advertise its /24).
+    // All these CIDRs are internal.
     //
     // 192.168.1.0/24 is the home LAN: the home nodes also advertise their own
     // node /32 so the remote node can reach the apiserver (the kubernetes
