@@ -1,0 +1,50 @@
+# Gives each new game server a backup schedule, so every world is backed up
+# without anyone remembering to set it: daily, to the restic repository in
+# Garage (the gameplane-backups destination, see values.yaml), keeping the
+# last few. Owners change or remove the schedule on the server's Backups tab.
+#
+# Only on create, and only for a server created without a backup policy, so
+# an owner's choice, including none, sticks through later updates.
+{{- with .Values.defaultBackups }}
+apiVersion: admissionregistration.k8s.io/v1
+kind: MutatingAdmissionPolicy
+metadata:
+  name: gameplane-default-backups
+spec:
+  matchConstraints:
+    namespaceSelector:
+      matchLabels:
+        kubernetes.io/metadata.name: {{ $.Values.gameplane.gamesNamespace | default "gameplane-games" }}
+    resourceRules:
+      - apiGroups: [gameplane.local]
+        apiVersions: [v1alpha1]
+        operations: [CREATE]
+        resources: [gameservers]
+  matchConditions:
+    - name: no-backup-policy
+      expression: "!has(object.spec.backupPolicy)"
+  # A server without a schedule still works, so an error here mustn't block
+  # creating one.
+  failurePolicy: Ignore
+  reinvocationPolicy: Never
+  mutations:
+    - patchType: JSONPatch
+      jsonPatch:
+        expression: >-
+          [
+            JSONPatch{op: "add", path: "/spec/backupPolicy", value: {}},
+            JSONPatch{op: "add", path: "/spec/backupPolicy/schedule", value: {{ .schedule | quote }}},
+            JSONPatch{op: "add", path: "/spec/backupPolicy/repoRef", value: {}},
+            JSONPatch{op: "add", path: "/spec/backupPolicy/repoRef/name", value: {{ .destination | quote }}},
+            JSONPatch{op: "add", path: "/spec/backupPolicy/repoRef/key", value: "repo"},
+            JSONPatch{op: "add", path: "/spec/backupPolicy/retention", value: {}},
+            JSONPatch{op: "add", path: "/spec/backupPolicy/retention/keepLast", value: {{ int .keepLast }}}
+          ]
+---
+apiVersion: admissionregistration.k8s.io/v1
+kind: MutatingAdmissionPolicyBinding
+metadata:
+  name: gameplane-default-backups
+spec:
+  policyName: gameplane-default-backups
+{{- end }}

@@ -30,8 +30,18 @@ amd64OnlyGames:
 # when a player joins (templates/idle-sleep.yaml). Owners change this per
 # server in Settings -> Lifecycle.
 idleSleep:
-  afterMinutes: 30
+  afterMinutes: 10
   wakeOnConnect: true
+
+# New servers are backed up on this schedule (templates/default-backups.yaml),
+# to the gameplane-backups destination below, keeping the last keepLast
+# backups. Owners change or remove it per server on the Backups tab. The
+# schedule is in UTC: 09:00 is 4 AM Eastern, when servers are usually asleep,
+# so a backup worker can mount the world from any node.
+defaultBackups:
+  schedule: "0 9 * * *"
+  destination: gameplane-backups
+  keepLast: 3
 
 # Minecraft servers get public names, <server>.<domain>, routed by mc-router
 # (templates/minecraft-names.yaml). Only Minecraft gets this: a Minecraft

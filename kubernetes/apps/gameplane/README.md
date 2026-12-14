@@ -73,7 +73,7 @@ own pods have theirs removed.
 
 ## Idle sleep
 
-New servers sleep after 30 minutes without players, and wake when a player
+New servers sleep after 10 minutes without players, and wake when a player
 joins: `templates/idle-sleep.yaml` sets `spec.idle` on each server as it is
 created, from `idleSleep` in values.yaml. While a server sleeps, Gameplane's
 sentinel pod holds its ports in place of the game, and a player joining
@@ -146,6 +146,12 @@ password on each: the ports are open to the internet.
 - **Worlds** are `config` Longhorn volumes, replicated, so servers can run on
   any node. Deleting a server deletes its world: Gameplane's world volume
   belongs to the `GameServer`.
+- **World backups:** restic snapshots in Garage's `gameplane-backups` bucket,
+  on rpi5. `templates/default-backups.yaml` gives each new server a daily
+  schedule (`defaultBackups` in values.yaml), keeping the last 3; owners
+  change it on the server's **Backups** tab, and restore from there too. The
+  destination Secret and Garage key are in values.yaml; the restic password
+  is in Bitwarden, and nothing can read the backups without it.
 - **The API's database** (accounts, roles, settings) is `gameplane-api-data`,
   with nightly snapshots and an off-node backup.
 
