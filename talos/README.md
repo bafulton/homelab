@@ -66,6 +66,28 @@ into one mesh. Full analysis in `~/Desktop/oci-node-plan.md`.
 
 ## Cross-node pod networking
 
+```text
+                     Home LAN
+       +------------------------------------+
+       |   beelink <---------------> rpi5   |
+       |      |      Flannel over LAN  |    |
+       +------|------------------------|----+
+              |                        |
+              +-----------+------------+
+                          |
+                Tailscale subnet routes
+                          |
+              +-----------+------------+
+              |                        |
+           ocifree                  physics
+             OCI              University (planned)
+```
+
+Read the lines as paths between pods. The Tailscale branch represents
+routes between sites. For example, traffic between two remote workers
+doesn't need a home node as a gateway. The [route-steering DaemonSet](../kubernetes/infra/subnet-route-steering/)
+keeps traffic between home nodes on the LAN.
+
 Pod-to-pod traffic *between locations* (home ↔ the cloud node) rides Tailscale
 **subnet routes**, not a separate overlay. Every node runs `--accept-routes
 --snat-subnet-routes=false` and advertises its own pod `/24` via
