@@ -53,6 +53,18 @@ machine:
     net.core.netdev_max_backlog: "4096"
 
 cluster:
+  # Cluster networking lives in the KubeNetworkConfig document below, and
+  # flannel's in KubeFlannelCNIConfig (controlplane.yaml). Talos rejects
+  # either one while this section exists.
   network:
-    cni:
-      name: flannel
+    $patch: delete
+---
+# Same values the v1alpha1 cluster.network section held. Changing a subnet on
+# a running cluster breaks it; these must stay as they are.
+apiVersion: v1alpha1
+kind: KubeNetworkConfig
+dnsDomain: cluster.local
+podSubnets:
+  - 10.244.0.0/16
+serviceSubnets:
+  - 10.96.0.0/12

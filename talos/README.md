@@ -106,6 +106,16 @@ the `main` table, where flannel's LAN route wins. Remote `/24`s have no such rul
 so they ride Tailscale. During an outage Tailscale drops its routes and table 52
 empties, so local↔local falls back to flannel on its own.
 
+**Pod MTU is 1280 on every node**, the MTU of `tailscale0`. Flannel would size
+it from each node's own NIC: 8950 on ocifree (OCI jumbo frames), 1450 at home.
+Either is too big for the Tailscale hop between sites, so a large packet bounced
+back to the sender as "message too long". TCP recovers on its own, but a
+connected UDP socket gets the error, and Traefik's UDP proxy ended the session
+on it, dropping game players (CAT-105). With pods at 1280, the sender splits
+large packets itself. `backendMTU: 1330` in `patches/controlplane.yaml` sets it
+(flannel subtracts VXLAN's 50 bytes). A new MTU reaches a node's `flannel.1`,
+`cni0` and pods only when the node reboots (`scripts/safe-reboot-node.sh`).
+
 ## Local vs remote node profile
 
 Nodes fall into two profiles. The split is deliberate — a remote cloud node has a
@@ -347,6 +357,13 @@ dedicated documents (`KubeletConfig`, `KubeNodeConfig`, `ResolverConfig`,
   stricter `KubeAuthenticationConfig`, an explicit control-plane `NoSchedule`
   taint, and flannel on VXLAN port 4789. Each would need pinning back to current
   behavior.
+
+One exception: cluster networking already uses the new documents
+(`KubeNetworkConfig` in `patches/all.yaml`, `KubeFlannelCNIConfig` in
+`patches/controlplane.yaml`), because only `KubeFlannelCNIConfig` can set the
+pod MTU. Talos rejects either document alongside v1alpha1's `cluster.network`,
+so `all.yaml` deletes that section. `KubeFlannelCNIConfig` is allowed only on
+control-plane nodes; workers carry just `KubeNetworkConfig`.
 
 Revisit when Talos announces a removal date for the old fields, or when the new
 documents cover kubelet extra mounts. The migration then means translating every
