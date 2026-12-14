@@ -113,8 +113,20 @@ back to the sender as "message too long". TCP recovers on its own, but a
 connected UDP socket gets the error, and Traefik's UDP proxy ended the session
 on it, dropping game players (CAT-105). With pods at 1280, the sender splits
 large packets itself. `backendMTU: 1330` in `patches/controlplane.yaml` sets it
-(flannel subtracts VXLAN's 50 bytes). A new MTU reaches a node's `flannel.1`,
-`cni0` and pods only when the node reboots (`scripts/safe-reboot-node.sh`).
+(flannel subtracts VXLAN's 50 bytes).
+
+To change it: apply the new configs, then run `talosctl upgrade-k8s` with
+`--from` and `--to` both set to the running Kubernetes version (dry-run first).
+Talos never updates a manifest that already exists, so this is what pushes the
+new `kube-flannel-cfg` ConfigMap. Then reboot each node in turn with
+`scripts/safe-reboot-node.sh`, which recreates its `flannel.1`, `cni0` and pods
+at the new size.
+
+A pod that uses QUIC to the internet needs the far end to send packets that fit
+1280 bytes. Cloudflare's tunnel edge doesn't: its handshake packets are 1308
+bytes and it ignores "packet too big", so cloudflared connects with
+`--protocol http2` (`kubernetes/infra/cloudflared`). TCP fits itself to the path,
+so HTTP/2 and everything else over TCP works at 1280.
 
 ## Local vs remote node profile
 
