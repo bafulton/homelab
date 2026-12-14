@@ -111,6 +111,9 @@ durable handles = yes
 kernel oplocks = no
 kernel share modes = no
 posix locking = no
+# No multichannel: from a pod Samba advertises the pod IP, not the
+# LoadBalancer IP, and macOS drops every reconnect over the mismatch.
+server multi channel support = no
 
 [ben]
 fruit:time machine max size = 900G

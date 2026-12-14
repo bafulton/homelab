@@ -119,6 +119,12 @@ gameplane:
     resources:
       requests: { cpu: 100m, memory: 64Mi }
       limits: { cpu: null, memory: 256Mi }
+    # A backup worker mounts the server's world volume, which attaches to one
+    # node at a time, so it must run where the game does. The default only
+    # prefers that node: when it's full (ocifree often is) the worker lands
+    # elsewhere and waits on the volume until it times out. Required, a worker
+    # that doesn't fit stays Pending, which says what's wrong.
+    backupHardSameNode: true
     # Worlds are replicated Longhorn volumes, so game servers can run on any
     # node, ocifree included.
     gameDataStorage:
@@ -139,6 +145,18 @@ gameplane:
       - name: factorio
         ports: "34197-34202"
         templates: [factorio]
+
+  networkPolicies:
+    # Backup and restore Jobs reach their restic repository through this
+    # allowance. Garage's S3 API is plain HTTP on 3900, which the chart's
+    # default ports (443, 22) don't cover. Flannel doesn't enforce
+    # NetworkPolicies today, so this keeps the policy accurate for a CNI that
+    # does.
+    backupEgress:
+      ports:
+        - { protocol: TCP, port: 443 }
+        - { protocol: TCP, port: 22 }
+        - { protocol: TCP, port: 3900 }
 
   backups:
     # An uploaded backup archive is unpacked and checked on a temporary
@@ -196,3 +214,21 @@ bitwarden-secret:
       decodingStrategy: Base64
       data:
         key.pem: "c86f4a8d-6e40-41d2-af7f-b5010158c59e"
+    # Where game worlds are backed up: a restic repository in Garage's
+    # gameplane-backups bucket, on rpi5. The label makes it a backup
+    # destination in the panel, where server owners pick it for a schedule.
+    # The key is Gameplane's own, limited to that bucket (see the garage app).
+    # Without the restic password the backups can't be read: it lives in
+    # Bitwarden, off the cluster.
+    - name: gameplane-backups
+      namespace: gameplane-games
+      target:
+        labels:
+          gameplane.local/backup-destination: "true"
+      data:
+        repo: "s3:http://garage.garage.svc.cluster.local:3900/gameplane-backups"
+        password: "b0e9a062-1d9d-46bf-a72a-b520001e913f"
+        AWS_ACCESS_KEY_ID: "GK31ce3d15834107ff2082d3a8"
+        AWS_SECRET_ACCESS_KEY: "aa811f9d-f721-4e4d-8a1a-b520001e1770"
+        # Garage's configured S3 region.
+        AWS_DEFAULT_REGION: "us-east-1"
