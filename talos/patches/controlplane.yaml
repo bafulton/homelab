@@ -75,3 +75,17 @@ cluster:
   # cluster-maintenance (inline manifest approach conflicts with upgrade-k8s
   # manifest reconciliation because partial Deployment specs fail Kubernetes
   # validation)
+---
+# Flannel, which the control plane deploys for the whole cluster. Deleting this
+# document removes flannel (the switch to Cilium, CAT-76).
+apiVersion: v1alpha1
+kind: KubeFlannelCNIConfig
+backendType: vxlan
+backendPort: 4789
+# Pods get this minus VXLAN's 50 bytes: 1280, the MTU of Tailscale, which
+# carries pod traffic between home and ocifree. Left to detect it, flannel
+# gave ocifree's pods 8950 (OCI's jumbo frames) and home pods 1450, so packets
+# between sites over 1280 bytes failed with "message too long" instead of
+# being split by the sender, which ended game sessions in Traefik's UDP proxy
+# (CAT-105). Home-to-home traffic pays a little for the smaller packets.
+backendMTU: 1330
