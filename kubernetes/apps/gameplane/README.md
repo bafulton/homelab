@@ -71,6 +71,12 @@ nodes. Valheim and Terraria are amd64 only; Minecraft and Factorio run
 anywhere. Game servers keep their templates' CPU limits; only Gameplane's
 own pods have theirs removed.
 
+Until the Factorio module ships a current Stable channel (CAT-116,
+GameplanePanel/module#92), `templates/factorio-stable-image.yaml` sets
+`spec.image` to `factorioStableImage` on each new Factorio server that picks
+the Stable channel. Once the fixed module is installed, remove both and clear
+`spec.image` on Factorio servers created in the meantime.
+
 ## Idle sleep
 
 New servers sleep after 10 minutes without players, and wake when a player

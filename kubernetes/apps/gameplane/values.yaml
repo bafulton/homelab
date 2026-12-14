@@ -26,6 +26,12 @@ amd64OnlyGames:
   - valheim
   - terraria
 
+# Temporary (CAT-116): new Factorio servers on the default Stable channel run
+# this image (templates/factorio-stable-image.yaml), because module factorio
+# 1.1.2 pins that channel to 2.0.77. Remove once GameplanePanel/module#92 is
+# released and installed, then clear spec.image on servers created meanwhile.
+factorioStableImage: factoriotools/factorio:2.1.25@sha256:edf9f40a4b5fbd549a577448ad4fc9f44a0b0c01087bfd090a327ab9e8b08384
+
 # New game servers sleep after this many minutes without players, and wake
 # when a player joins (templates/idle-sleep.yaml). Owners change this per
 # server in Settings -> Lifecycle.
