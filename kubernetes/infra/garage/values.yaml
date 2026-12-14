@@ -22,6 +22,11 @@ namespace: garage
 # Both secrets are consumed by the garage subchart:
 #   garage-secret         -> garage.secret.name (rpcSecret + adminToken)
 #   garage-s3-credentials -> clusterConfig.keys.longhorn-backup.secretName
+#   garage-gameplane-s3-credentials -> clusterConfig.keys.gameplane-backup.secretName
+#
+# Gameplane's backups get a key of their own, limited to their bucket: its
+# credentials also live in gameplane-games, next to friends' game servers, so
+# they must not reach the Longhorn, VolSync or etcd backups.
 #
 # AWS_ACCESS_KEY_ID is a literal: Garage key IDs are public identifiers (like a
 # username), and the bitwarden-secret chart only resolves UUID-shaped values.
@@ -35,6 +40,10 @@ bitwarden-secret:
       data:
         AWS_ACCESS_KEY_ID: "GK692f81c1982632383b08d5ff"
         AWS_SECRET_ACCESS_KEY: "154f9f3f-ec4f-40d8-8ae1-b4e701515074"
+    - name: garage-gameplane-s3-credentials
+      data:
+        AWS_ACCESS_KEY_ID: "GK31ce3d15834107ff2082d3a8"
+        AWS_SECRET_ACCESS_KEY: "aa811f9d-f721-4e4d-8a1a-b520001e1770"
 
 garage:
   # Garage's own configuration (renders to garage.toml)
@@ -109,6 +118,7 @@ garage:
       - name: longhorn-backups
       - name: volsync-backups
       - name: etcd-backups
+      - name: gameplane-backups
     keys:
       longhorn-backup:
         secretName: garage-s3-credentials
@@ -118,6 +128,12 @@ garage:
           - longhorn-backups
           - volsync-backups
           - etcd-backups
+      gameplane-backup:
+        secretName: garage-gameplane-s3-credentials
+        keyId: AWS_ACCESS_KEY_ID
+        secretKey: AWS_SECRET_ACCESS_KEY
+        buckets:
+          - gameplane-backups
 
   # Bucket/key/usage browser, behind the dedicated admin ingress and
   # administrator-only Tailscale grant. Chart-level basic auth remains off.
