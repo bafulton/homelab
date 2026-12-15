@@ -1,6 +1,12 @@
 namespace: volsync-system
 
 volsync:
+  # The controller serves /metrics over HTTPS on volsync-metrics:8443. Turning
+  # off its RBAC check lets SigNoz's collector scrape it without a token (see
+  # the volsync job in infra/signoz-k8s-infra). The endpoint exposes only
+  # backup object names and sync state.
+  metrics:
+    disableAuth: true
   resources:
     requests:
       memory: 32Mi

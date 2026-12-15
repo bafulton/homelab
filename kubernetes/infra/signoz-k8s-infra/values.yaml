@@ -112,6 +112,16 @@ k8s-infra:
             credentials_file: /secrets/home-assistant/token
           static_configs:
             - targets: ["home-assistant.home-assistant.svc.cluster.local:80"]
+        # VolSync serves metrics over HTTPS with a self-signed certificate the
+        # controller generates at startup, so annotations can't describe it.
+        # Feeds the "VolSync Backup Out Of Sync" alert.
+        - job_name: volsync
+          scrape_interval: 60s
+          scheme: https
+          tls_config:
+            insecure_skip_verify: true
+          static_configs:
+            - targets: ["volsync-metrics.volsync-system.svc.cluster.local:8443"]
 
   otelAgent:
     resources:

@@ -231,6 +231,7 @@ Infrastructure alerts are defined in `alerts/*.json`:
 | High Disk Usage | warning | >85% | longhorn_disk_usage_bytes / capacity |
 | Node Not Ready | critical | != Ready | k8s.node.condition |
 | Certificate Expiring Soon | warning | <7 days | certmanager_certificate_expiration_timestamp_seconds |
+| VolSync Backup Out Of Sync | warning | out of sync for 1h, or no data for 1h | volsync_volume_out_of_sync |
 
 GitOps-managed alerts have the label `source: gitops`.
 

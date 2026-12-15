@@ -59,6 +59,15 @@ kubectl describe replicationsource jellyfin-media -n jellyfin
 
 A successful backup shows `.status.lastSyncTime` updated and `.status.conditions` with `Synchronizing: False`.
 
+SigNoz scrapes the controller's metrics (`volsync-metrics:8443`, HTTPS, auth
+disabled in `values.yaml`) through the `volsync` job in
+`infra/signoz-k8s-infra`. The **VolSync Backup Out Of Sync** alert fires when
+`volsync_volume_out_of_sync` is 1 for a ReplicationSource, which VolSync sets
+when a source has never completed a backup or when a scheduled run comes due
+before the previous one finished. A failing backup is therefore reported by the
+next scheduled run at the latest: within a week for weekly schedules. The alert
+also fires if the metric stops arriving.
+
 ## Current Consumers
 
 | App | Volume | Schedule | Retention |
