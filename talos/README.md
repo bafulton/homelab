@@ -106,27 +106,39 @@ the `main` table, where flannel's LAN route wins. Remote `/24`s have no such rul
 so they ride Tailscale. During an outage Tailscale drops its routes and table 52
 empties, so local↔local falls back to flannel on its own.
 
-**Pod MTU is 1280 on every node**, the MTU of `tailscale0`. Flannel would size
-it from each node's own NIC: 8950 on ocifree (OCI jumbo frames), 1450 at home.
-Either is too big for the Tailscale hop between sites, so a large packet bounced
-back to the sender as "message too long". TCP recovers on its own, but a
-connected UDP socket gets the error, and Traefik's UDP proxy ended the session
-on it, dropping game players (CAT-105). With pods at 1280, the sender splits
-large packets itself. `backendMTU: 1330` in `patches/controlplane.yaml` sets it
-(flannel subtracts VXLAN's 50 bytes).
+**Pod interfaces use 1450 bytes. Pod and Service routes use 1280.**
+`backendMTU: 1500` in `patches/controlplane.yaml` leaves 1450 bytes after
+Flannel's VXLAN overhead, including on OCI where auto-detection would choose
+8950. This fits the outer WireGuard packets reaching Tailscale proxy pods
+and the 1308-byte Cloudflare QUIC handshake packets that failed at 1280.
 
-To change it: apply the new configs, then run `talosctl upgrade-k8s` with
-`--from` and `--to` both set to the running Kubernetes version (dry-run first).
-Talos never updates a manifest that already exists, so this is what pushes the
-new `kube-flannel-cfg` ConfigMap. Then reboot each node in turn with
-`scripts/safe-reboot-node.sh`, which recreates its `flannel.1`, `cni0` and pods
-at the new size.
+The [route-mtu plugin](../kubernetes/infra/route-mtu/README.md) sets the MTU
+for `10.244.0.0/16` and `10.96.0.0/12` to match the cross-site Tailscale
+link. Linux can fragment ordinary UDP at the sender before Traefik gets a
+“message too long” error that would end a player's session (CAT-105).
+Flannel's more specific connected /24 still uses the interface MTU.
+Home-to-home traffic keeps its LAN path.
 
-A pod that uses QUIC to the internet needs the far end to send packets that fit
-1280 bytes. Cloudflare's tunnel edge doesn't: its handshake packets are 1308
-bytes and it ignores "packet too big", so cloudflared connects with
-`--protocol http2` (`kubernetes/infra/cloudflared`). TCP fits itself to the path,
-so HTTP/2 and everything else over TCP works at 1280.
+### Changing the pod MTU
+
+1. Check the smallest link on each path. If a destination needs a smaller
+   MTU than the proposed pod interface, install its route first. Follow the
+   [route-mtu guide](../kubernetes/infra/route-mtu/README.md) to verify the
+   explicit routes in a new pod on every node. Keep each route MTU at or
+   below the interface MTU throughout the rollout.
+2. For Flannel VXLAN, set `backendMTU` in `patches/controlplane.yaml` to the
+   desired pod MTU plus 50 bytes. Generate and apply the Talos configuration.
+3. Run `talosctl upgrade-k8s` with `--from` and `--to` both set to the running
+   Kubernetes version (dry-run first). Talos leaves existing manifests alone
+   on config apply. Confirm `kube-flannel-cfg` has the intended backend MTU.
+4. Use `scripts/safe-reboot-node.sh` one node at a time. Verify the node is
+   Ready and check `flannel.1`, `cni0`, pod interfaces and route MTUs before
+   moving on. Test cross-site TCP and connected UDP via pod and Service IPs,
+   local LAN routing and external traffic at the new packet sizes.
+
+For rollback, restore the previous backend MTU and repeat the manifest
+refresh and safe rolling reboot. Keep any route needed by either interface
+size until all nodes have converged.
 
 ## Local vs remote node profile
 
