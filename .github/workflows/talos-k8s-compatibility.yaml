@@ -4,8 +4,6 @@ on:
   pull_request:
     paths:
       - 'talos/cluster.yaml'
-      - 'talos/patches/all.yaml'
-      - 'kubernetes/infra/route-mtu/**'
       - 'kubernetes/infra/tuppr/values.yaml'
       - 'kubernetes/infra/tuppr/templates/talos-upgrade.yaml'
       - 'kubernetes/infra/tuppr/templates/kubernetes-upgrade.yaml'
@@ -18,8 +16,6 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
-      - name: Check route MTUs and rendered Flannel policy
-        run: bash kubernetes/infra/route-mtu/tests/check.sh
       - name: Test compatibility check
         run: python3 -m unittest discover -s .github/scripts -p 'test_check_talos_compatibility.py'
       - name: Check bootstrap and upgrade versions

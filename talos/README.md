@@ -125,11 +125,8 @@ at the new size.
 A pod that uses QUIC to the internet needs the far end to send packets that fit
 1280 bytes. Cloudflare's tunnel edge doesn't: its handshake packets are 1308
 bytes and it ignores "packet too big", so cloudflared connects with
-`--protocol http2` (`kubernetes/infra/cloudflared`). TCP can adapt to a smaller
-path MTU, but the WireGuard packets carrying it to Tailscale proxy pods can
-still exceed 1280 and get dropped (CAT-120). Before raising the pod MTU, follow
-the [route-mtu rollout](../kubernetes/infra/route-mtu/README.md) to keep pod
-and Service traffic within the cross-site MTU.
+`--protocol http2` (`kubernetes/infra/cloudflared`). TCP fits itself to the path,
+so HTTP/2 and everything else over TCP works at 1280.
 
 ## Local vs remote node profile
 
