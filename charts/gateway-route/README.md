@@ -95,7 +95,7 @@ part of the app-facing values interface.
 ## Gateway mapping
 
 `admin` maps to `traefik-admin/traefik-admin` on its `admin` listener. Its Tailscale
-Service is tagged `tag:k8s-admin`; only `group:homelab-admins` can connect on TCP
+Service is tagged `tag:k8s-admin`; only `group:admins` can connect on TCP
 443. `apps` maps to `traefik-apps/traefik-apps` on `web`. The apps Gateway serves
 the LAN VIP and Cloudflare Tunnel upstream; its shared `edge` listener is reserved
 for OCI-forwarded public hostnames. `gateway-route` generates each HTTPRoute's

@@ -6,4 +6,4 @@ Node-to-node connectivity and latency probes.
 
 The graph at `https://goldpinger.catfish-mountain.com` uses the shared
 [admin gateway](../traefik-admin/README.md) and requires the Tailscale
-`group:homelab-admins` grant. Its internal peer probes/metrics remain unchanged.
+`group:admins` grant. Its internal peer probes/metrics remain unchanged.

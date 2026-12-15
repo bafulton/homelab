@@ -1,0 +1,57 @@
+# Tailnet resolver for slurm.fultonhuffman.com, exposed as
+# research-dns.catfish-mountain.ts.net (tag:k8s-research-dns). It serves that one
+# name and refuses every other query, so researchers can be granted DNS without
+# reaching the shared cluster-dns resolver. See README.md.
+
+coredns:
+  resources:
+    requests:
+      memory: 32Mi
+      cpu: 5m
+    limits:
+      memory: 64Mi
+
+  # The chart always renders a ClusterIP Service as well; nothing uses it.
+  serviceType: ClusterIP
+  isClusterService: false
+
+  # No kubernetes plugin, so no API access.
+  rbac:
+    create: false
+  serviceAccount:
+    create: false
+    name: default
+
+  # A single server block: queries outside slurm.fultonhuffman.com get REFUSED.
+  servers:
+    - zones:
+        - zone: slurm.fultonhuffman.com
+          use_tcp: true
+      port: 53
+      plugins:
+        - name: errors
+        - name: log
+        # /health on :8080 and /ready on :8181 back the chart's probes.
+        - name: health
+          configBlock: |-
+            lameduck 5s
+        - name: ready
+        - name: file
+          parameters: /etc/coredns/slurm.fultonhuffman.com.db
+        - name: reload
+
+  # Point the apex at the Slurm login proxy's Tailscale IPv4 address
+  # (slurm.catfish-mountain.ts.net, tag:k8s-research). The zone holds no address
+  # until that proxy exists, so the name returns no answer rather than a wrong one.
+  zoneFiles:
+    - filename: slurm.fultonhuffman.com.db
+      domain: slurm.fultonhuffman.com
+      contents: |
+        $ORIGIN slurm.fultonhuffman.com.
+        @       3600 IN SOA sns.dns.icann.org. noc.dns.icann.org. (
+                                2026121401 ; serial
+                                7200       ; refresh (2 hours)
+                                3600       ; retry (1 hour)
+                                1209600    ; expire (2 weeks)
+                                3600       ; minimum (1 hour)
+                                )

@@ -2,32 +2,71 @@
 
 Tailscale ACLs are managed via GitOps. The web editor is locked.
 
-## Ingress access model
+## Access model
 
-Two shared gateway proxies serve ingress; individual dashboards do not become
-tailnet machines. Their `*.catfish-mountain.com` names resolve to the admin
-proxy or apps proxy through split DNS. Only the proxies use
-`*.catfish-mountain.ts.net` machine names.
+People are authorized by group and endpoints are identified by tag. Group
+membership is independent of Tailscale admin-console roles, and a tailnet member
+who is in no group reaches only their own devices.
+
+| Group | Members | Purpose |
+| --- | --- | --- |
+| `group:admins` | Ben | Operate the cluster |
+| `group:household` | Ben, Emilie | Household apps and one another's devices |
+| `group:researchers` | Emilie | SSH to the Slurm login node |
 
 | Source | Destination | Permission |
 | --- | --- | --- |
-| `group:homelab-admins` (initially `fulton.benjamin@gmail.com`) | `tag:k8s-admin` | TCP 443 |
-| tailnet members | `tag:k8s-apps` | TCP 80 |
-| tailnet members and cluster nodes | CoreDNS's existing `tag:k8s` | TCP/UDP 53 |
+| every member | their own devices (`autogroup:self`) | all |
+| `group:household` | `group:household` devices | all |
+| `group:admins` | `tag:k8s-admin` | TCP 443 |
+| `group:admins` | nodes, operator, CoreDNS's `tag:k8s`, edge, games, research proxies | operations access |
+| `group:household` | `tag:k8s-apps` | TCP 80 |
+| `group:household`, cluster nodes | CoreDNS's existing `tag:k8s` | TCP/UDP 53 |
+| `group:researchers` | `tag:k8s-research` (Slurm login proxy) | TCP 22 |
+| `group:household`, `group:researchers` | `tag:k8s-research-dns` | TCP/UDP 53 |
 | `tag:edge` | `tag:k8s-apps` | TCP 8443 |
-| homelab administrators | nodes/operator/edge and CoreDNS's existing `tag:k8s` endpoint | operations access |
+| `tag:edge` | `tag:k8s-games` | the forwarded game ports |
 
-Node/pod subnet grants remain separate from human authorization. The former broad
-member/cluster mutual-access grant is removed. Group membership authorizes people;
-proxy tags identify endpoints. The operator owns the new tags for provisioning,
-which does not grant it dashboard access. Do not also tag the admin proxy
-`tag:k8s`: grants are additive and broader access would bypass the restriction.
+Node and pod subnet grants stay separate from human authorization. The operator
+owns every proxy tag so it can provision them; ownership grants it no access. Do
+not also tag a restricted proxy `tag:k8s`: grants are additive, and the broader
+tag would bypass the restriction.
 
-`tag:edge` can reach only `tag:k8s-apps` on TCP 8443. CoreDNS keeps its
-existing identity/tag. Private DNS is convenience, not an access-control rule.
-Only `group:homelab-admins` has a grant to `tag:k8s-admin` on TCP 443. A tailnet
-member outside that group has no ACL grant to the admin proxy. Network access
-does not replace application authentication.
+`tag:edge` reaches only the apps gateway's TCP 8443 and the game ports. Private
+DNS is convenience, not access control: only `group:admins` has a grant to
+`tag:k8s-admin`, so any other member has no path to the admin proxy whatever
+names they resolve. Network access does not replace application authentication.
+
+To add someone, invite them as a member and add them to the narrowest group that
+fits. A new group member's access is exactly that group's grants. Add an
+`accept`/`deny` test for them before inviting, so CI proves the boundary first.
+
+## Research access
+
+Researchers get one network path into the cluster: ordinary OpenSSH on TCP 22 to
+the Slurm login Service, exposed by the operator as
+`slurm.catfish-mountain.ts.net` under `tag:k8s-research`. Slurm daemon ports,
+Talos and Kubernetes APIs, dashboards, the household gateway and game servers
+stay unreachable from that group, and there is no public SSH listener, tunnel or
+edge forwarding. Tailnet grants stop at the proxy; isolating shell and job
+traffic inside the cluster is a network-policy concern (CAT-6).
+
+`slurm.fultonhuffman.com` is a private name for the same proxy:
+
+- **Split DNS.** The tailnet's DNS settings send exactly `slurm.fultonhuffman.com`
+  to `research-dns.catfish-mountain.ts.net`, a resolver that answers for that one
+  name and refuses everything else (see
+  [research-dns](../kubernetes/infra/research-dns/README.md)). Researchers get
+  port 53 to that resolver only, never to the shared `cluster-dns`.
+- **SSH alias.** Works without DNS, for SSH, scp and rsync:
+
+  ```sshconfig
+  Host slurm slurm.fultonhuffman.com
+      HostName slurm.catfish-mountain.ts.net
+  ```
+
+The public `*.fultonhuffman.com` wildcard sends `slurm.fultonhuffman.com` to
+Cloudflare, which proxies only HTTP(S), so the public name never reaches SSH.
 
 ## How it works
 

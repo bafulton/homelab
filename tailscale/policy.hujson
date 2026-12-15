@@ -1,39 +1,78 @@
 {
+  // People are authorized by group; endpoints are identified by tag. Group
+  // membership is independent of Tailscale admin-console roles. A new tailnet
+  // member is in no group and so reaches only their own devices.
   "groups": {
-    "group:homelab-admins": ["fulton.benjamin@gmail.com"],
+    // Operate the cluster: dashboards, nodes, the operator, DNS and the edge.
+    "group:admins": ["fulton.benjamin@gmail.com"],
+    // Use household apps and reach one another's devices.
+    "group:household": ["fulton.benjamin@gmail.com", "emilie.s.huffman@gmail.com"],
+    // SSH to the Slurm login node (slurm.fultonhuffman.com).
+    "group:researchers": ["emilie.s.huffman@gmail.com"],
   },
 
   // Define grants that govern access for users, groups, autogroups, tags,
   // Tailscale IP addresses, and subnet ranges.
   "grants": [
-    // User devices retain access to one another. Cluster access is explicit below.
+    // Every member reaches their own devices.
     {
       "src": ["autogroup:member"],
-      "dst": ["autogroup:member"],
+      "dst": ["autogroup:self"],
+      "ip": ["*"],
+    },
+    // Household devices reach one another. Cluster access is explicit below.
+    {
+      "src": ["group:household"],
+      "dst": ["group:household"],
       "ip": ["*"],
     },
     // Wholly administrative web interfaces share one dedicated proxy identity.
     {
-      "src": ["group:homelab-admins"],
+      "src": ["group:admins"],
       "dst": ["tag:k8s-admin"],
       "ip": ["tcp:443"],
     },
-    // Human operations for cluster nodes, the operator, CoreDNS, and the edge.
+    // Human operations for cluster nodes, the operator, CoreDNS, the edge and
+    // the research endpoints.
     {
-      "src": ["group:homelab-admins"],
-      "dst": ["tag:k8s-node", "tag:k8s-operator", "tag:k8s", "tag:edge", "tag:k8s-games"],
+      "src": ["group:admins"],
+      "dst": [
+        "tag:k8s-node",
+        "tag:k8s-operator",
+        "tag:k8s",
+        "tag:edge",
+        "tag:k8s-games",
+        "tag:k8s-research",
+        "tag:k8s-research-dns",
+      ],
       "ip": ["*"],
     },
-    // Household app ingress and split DNS are available to tailnet members.
+    // Household app ingress.
     {
-      "src": ["autogroup:member"],
+      "src": ["group:household"],
       "dst": ["tag:k8s-apps"],
       "ip": ["tcp:80"],
     },
-    // Existing CoreDNS proxy keeps tag:k8s to avoid in-place proxy retagging.
+    // catfish-mountain.com split DNS. The existing CoreDNS proxy keeps tag:k8s
+    // to avoid in-place proxy retagging.
     {
-      "src": ["autogroup:member", "tag:k8s-node"],
+      "src": ["group:household", "tag:k8s-node"],
       "dst": ["tag:k8s"],
+      "ip": ["udp:53", "tcp:53"],
+    },
+    // Researchers: ordinary OpenSSH to the Slurm login proxy, and nothing else
+    // in the cluster. Slurm daemon ports stay unreachable over the tailnet.
+    {
+      "src": ["group:researchers"],
+      "dst": ["tag:k8s-research"],
+      "ip": ["tcp:22"],
+    },
+    // slurm.fultonhuffman.com split DNS. Split DNS applies tailnet-wide, so
+    // everyone who may use the name can query its resolver, which answers for
+    // that one name only (kubernetes/infra/research-dns).
+    {
+      "src": ["group:household", "group:researchers"],
+      "dst": ["tag:k8s-research-dns"],
       "ip": ["udp:53", "tcp:53"],
     },
     // Cross-node pod networking over Tailscale subnet routes. Each node is the
@@ -103,19 +142,85 @@
 
   // Guard the new network boundary. No grants are inferred from DNS/Host names.
   "tests": [
+    // Administrator: dashboards, node APIs, and every household and research path.
     {
       "src": "fulton.benjamin@gmail.com",
-      "accept": ["tag:k8s-admin:443", "tag:k8s-apps:80", "tag:k8s-node:6443", "tag:k8s:53"],
+      "accept": [
+        "tag:k8s-admin:443",
+        "tag:k8s-apps:80",
+        "tag:k8s-node:6443",
+        "tag:k8s-node:50000",
+        "tag:k8s:53",
+        "tag:k8s-research:22",
+        "tag:k8s-research-dns:53",
+        "emilie.s.huffman@gmail.com:22",
+      ],
       "deny": ["tag:k8s-admin:80", "tag:k8s-admin:8080", "tag:k8s-admin:8443", "tag:k8s-apps:443"],
+    },
+    // Household member and researcher: apps, both split-DNS resolvers, Slurm
+    // SSH and household devices. No dashboards, node or Talos APIs, operator,
+    // edge, game servers, or Slurm daemon ports.
+    {
+      "src": "emilie.s.huffman@gmail.com",
+      "accept": [
+        "tag:k8s-apps:80",
+        "tag:k8s:53",
+        "tag:k8s-research:22",
+        "tag:k8s-research-dns:53",
+        "fulton.benjamin@gmail.com:22",
+      ],
+      "deny": [
+        "tag:k8s-admin:443",
+        "tag:k8s-node:22",
+        "tag:k8s-node:6443",
+        "tag:k8s-node:50000",
+        "tag:k8s-operator:443",
+        "tag:k8s:80",
+        "tag:edge:22",
+        "tag:k8s-games:25565",
+        "tag:k8s-research:80",
+        "tag:k8s-research:6817",
+        "tag:k8s-research:6818",
+        "tag:k8s-research-dns:22",
+      ],
+    },
+    // Paths every researcher has and lacks, whatever their other groups.
+    {
+      "src": "group:researchers",
+      "accept": ["tag:k8s-research:22", "tag:k8s-research-dns:53"],
+      "deny": ["tag:k8s-admin:443", "tag:k8s-node:50000", "tag:k8s-research:6817"],
     },
     {
       "src": "tag:edge",
       "accept": ["tag:k8s-apps:8443", "tag:k8s-games:25565"],
-      "deny": ["tag:k8s:8443", "tag:k8s-admin:443", "tag:k8s-apps:443", "tag:k8s-node:6443", "tag:k8s-games:22", "tag:k8s-games:8443"],
+      "deny": [
+        "tag:k8s:8443",
+        "tag:k8s-admin:443",
+        "tag:k8s-apps:443",
+        "tag:k8s-node:6443",
+        "tag:k8s-games:22",
+        "tag:k8s-games:8443",
+        "tag:k8s-research:22",
+        "tag:k8s-research-dns:53",
+      ],
     },
     {
       "src": "tag:k8s-node",
-      "deny": ["tag:k8s-admin:443"],
+      "deny": ["tag:k8s-admin:443", "tag:k8s-research:22"],
+    },
+  ],
+
+  // Tailscale SSH: administrators operate nodes; nobody else does.
+  "sshTests": [
+    {
+      "src": "fulton.benjamin@gmail.com",
+      "dst": ["tag:k8s-node", "tag:edge"],
+      "accept": ["root"],
+    },
+    {
+      "src": "emilie.s.huffman@gmail.com",
+      "dst": ["tag:k8s-node", "tag:edge"],
+      "deny": ["root"],
     },
   ],
 
@@ -145,7 +250,7 @@
     // Only homelab administrators may operate nodes through Tailscale SSH.
     {
       "action": "accept",
-      "src": ["group:homelab-admins"],
+      "src": ["group:admins"],
       "dst": ["tag:k8s-node"],
       "users": ["autogroup:nonroot", "root"],
     },
@@ -153,7 +258,7 @@
     // the OCI serial console.
     {
       "action": "accept",
-      "src": ["group:homelab-admins"],
+      "src": ["group:admins"],
       "dst": ["tag:edge"],
       "users": ["autogroup:nonroot", "root"],
     },
@@ -167,6 +272,9 @@
     "tag:k8s-admin": ["tag:k8s-operator"],
     "tag:k8s-apps": ["tag:k8s-operator"],
     "tag:k8s-games": ["tag:k8s-operator"],
+    // Slurm login SSH proxy, and the resolver for slurm.fultonhuffman.com
+    "tag:k8s-research": ["tag:k8s-operator"],
+    "tag:k8s-research-dns": ["tag:k8s-operator"],
     // Applied to cluster nodes during bootstrap
     "tag:k8s-node": [],
     // OCI edge forwarder for public hostnames outside cloudflare (eg, jellyfin)
