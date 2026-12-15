@@ -24,7 +24,7 @@ func runCNI() {
 }
 
 func configure(a *skel.CmdArgs, check bool) error {
-	c, nets, err := parse(a.StdinData)
+	c, desired, err := parse(a.StdinData)
 	if err != nil {
 		return err
 	}
@@ -51,7 +51,19 @@ func configure(a *skel.CmdArgs, check bool) error {
 		if err != nil {
 			return err
 		}
-		return apply(routes, link.Attrs(), nets, c.MTU, check)
+		changes, err := plan(routes, link.Attrs(), desired)
+		if err != nil {
+			return err
+		}
+		for _, r := range changes {
+			if check {
+				return fmt.Errorf("missing route to %s via %s with MTU %d", r.Dst, r.Gw, r.MTU)
+			}
+			if err := netlink.RouteReplace(&r); err != nil {
+				return fmt.Errorf("setting route to %s: %w", r.Dst, err)
+			}
+		}
+		return nil
 	})
 	if err != nil {
 		return err
@@ -63,40 +75,41 @@ func configure(a *skel.CmdArgs, check bool) error {
 	return err
 }
 
-func apply(routes []netlink.Route, link *netlink.LinkAttrs, nets []*net.IPNet, mtu int, check bool) error {
+// Validate every destination before changing any routes. ADD and CHECK use
+// the same comparison, including each prefix's own MTU.
+func plan(routes []netlink.Route, link *netlink.LinkAttrs, desired []netlink.Route) ([]netlink.Route, error) {
 	var gw net.IP
 	for _, r := range routes {
 		if r.Dst == nil || r.Dst.String() == "0.0.0.0/0" {
 			if gw != nil {
-				return fmt.Errorf("ambiguous IPv4 default on %s", link.Name)
+				return nil, fmt.Errorf("ambiguous IPv4 default on %s", link.Name)
 			}
 			gw = r.Gw.To4()
 		}
 	}
-	if gw == nil || mtu > link.MTU {
-		return fmt.Errorf("cannot set MTU %d on %s (MTU %d, gateway %v)", mtu, link.Name, link.MTU, gw)
+	if gw == nil {
+		return nil, fmt.Errorf("missing IPv4 gateway on %s", link.Name)
 	}
-	for _, dst := range nets {
+	var changes []netlink.Route
+	for _, want := range desired {
+		if want.MTU > link.MTU {
+			return nil, fmt.Errorf("route to %s requires MTU %d, above %s MTU %d", want.Dst, want.MTU, link.Name, link.MTU)
+		}
 		found := false
 		for _, r := range routes {
-			if r.Dst == nil || r.Dst.String() != dst.String() {
+			if r.Dst == nil || r.Dst.String() != want.Dst.String() {
 				continue
 			}
 			if !r.Gw.Equal(gw) || r.Priority != 0 {
-				return fmt.Errorf("conflicting route to %s", dst)
+				return nil, fmt.Errorf("conflicting route to %s", want.Dst)
 			}
-			found = r.MTU == mtu
+			found = r.MTU == want.MTU
 		}
-		if found {
-			continue
-		}
-		if check {
-			return fmt.Errorf("missing route to %s via %s with MTU %d", dst, gw, mtu)
-		}
-		r := netlink.Route{Dst: dst, Gw: gw, LinkIndex: link.Index, MTU: mtu}
-		if err := netlink.RouteReplace(&r); err != nil {
-			return fmt.Errorf("setting route to %s: %w", dst, err)
+		if !found {
+			want.Gw = gw
+			want.LinkIndex = link.Index
+			changes = append(changes, want)
 		}
 	}
-	return nil
+	return changes, nil
 }
