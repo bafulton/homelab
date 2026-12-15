@@ -1,4 +1,4 @@
-# Slinky's CRDs, apart from the slurm-operator app (CAT-110).
+# Slinky's CRDs, apart from the slurm-operator app.
 
 # CRDs are cluster-scoped; this only stops Argo CD creating a namespace named
 # after the app.
