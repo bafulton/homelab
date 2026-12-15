@@ -119,29 +119,26 @@ link. Linux can fragment ordinary UDP at the sender before Traefik gets a
 Flannel's more specific connected /24 still uses the interface MTU.
 Home-to-home traffic keeps its LAN path.
 
-### Rolling out the MTU change (CAT-120)
+### Changing the pod MTU
 
-1. With `backendMTU: 1330` still live, follow the plugin installation guide.
-   Verify both explicit route MTUs on every node in fresh pods. Existing pods
-   retain their network configuration until recreated.
-2. Apply the Talos change from the rollout branch **before merging**. Merging
-   also lets Argo CD switch cloudflared back to QUIC and release the temporary
-   ocifree gateway pin. Keep HTTP/2 and the pin live during testing.
+1. Check the smallest link on each path. If a destination needs a smaller
+   MTU than the proposed pod interface, install its route first. Follow the
+   [route-mtu guide](../kubernetes/infra/route-mtu/README.md) to verify the
+   explicit routes in a new pod on every node. Keep each route MTU at or
+   below the interface MTU throughout the rollout.
+2. For Flannel VXLAN, set `backendMTU` in `patches/controlplane.yaml` to the
+   desired pod MTU plus 50 bytes. Generate and apply the Talos configuration.
 3. Run `talosctl upgrade-k8s` with `--from` and `--to` both set to the running
    Kubernetes version (dry-run first). Talos leaves existing manifests alone
-   on config apply. Check that `kube-flannel-cfg` now specifies MTU 1500.
-4. Use `scripts/safe-reboot-node.sh` one node at a time to recreate
-   `flannel.1`, `cni0` and the pods. After each node recovers, check the 1450
-   interface and both 1280 routes before continuing.
-5. Verify cross-site UDP and TCP, LAN routing, the public canary, Jellyfin,
-   QUIC registration on every node and Valheim with the gateway on ocifree
-   and the server on beelink. Only then merge and check the public tunnel
-   and gateway again. Remove the temporary test GameServer after testing.
+   on config apply. Confirm `kube-flannel-cfg` has the intended backend MTU.
+4. Use `scripts/safe-reboot-node.sh` one node at a time. Verify the node is
+   Ready and check `flannel.1`, `cni0`, pod interfaces and route MTUs before
+   moving on. Test cross-site TCP and connected UDP via pod and Service IPs,
+   local LAN routing and external traffic at the new packet sizes.
 
-If a check fails, keep HTTP/2 and the gateway pin in place. To roll back the
-MTU, restore `backendMTU: 1330`, refresh the manifest and perform the same safe
-rolling reboot with the plugin still installed. If QUIC fails after merge,
-restore cloudflared's `--protocol http2` immediately through GitOps.
+For rollback, restore the previous backend MTU and repeat the manifest
+refresh and safe rolling reboot. Keep any route needed by either interface
+size until all nodes have converged.
 
 ## Local vs remote node profile
 
