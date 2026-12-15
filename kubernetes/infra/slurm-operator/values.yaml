@@ -1,4 +1,4 @@
-# Slinky slurm-operator (CAT-110). It reconciles the Slurm cluster defined in
+# Slinky slurm-operator. It reconciles the Slurm cluster defined in
 # kubernetes/apps/slurm. The CRDs belong to the slurm-operator-crds app.
 
 namespace: slinky
