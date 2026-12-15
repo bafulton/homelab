@@ -1,0 +1,29 @@
+# Slinky slurm-operator (CAT-110). It reconciles the Slurm cluster defined in
+# kubernetes/apps/slurm. The CRDs belong to the slurm-operator-crds app.
+
+namespace: slinky
+
+syncPolicy:
+  serverSideApply: true
+
+slurm-operator:
+  crds:
+    enabled: false
+
+  # The operator and its webhook run on the home nodes; only the Slurm cluster
+  # itself is pinned to the research worker. The webhook's serving
+  # certificate comes from cert-manager (chart-managed Issuer/Certificate).
+  operator:
+    resources:
+      requests:
+        cpu: 10m
+        memory: 64Mi
+      limits:
+        memory: 256Mi
+  webhook:
+    resources:
+      requests:
+        cpu: 10m
+        memory: 32Mi
+      limits:
+        memory: 128Mi

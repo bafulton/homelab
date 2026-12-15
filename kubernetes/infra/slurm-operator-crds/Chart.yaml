@@ -1,0 +1,14 @@
+apiVersion: v2
+name: slurm-operator-crds
+description: >-
+  Slinky's CRDs (Controller, LoginSet, NodeSet, Accounting, RestApi, Token),
+  owned apart from the operator so the operator app can prune and upgrade
+  without risking the Slurm cluster's resources.
+type: application
+version: 1.0.0
+dependencies:
+  # Keep at the slurm-operator dependency's version in
+  # ../slurm-operator/Chart.yaml; Renovate bumps the two together.
+  - name: slurm-operator-crds
+    version: 1.3.0
+    repository: oci://ghcr.io/slinkyproject/charts
