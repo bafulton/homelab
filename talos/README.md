@@ -79,7 +79,7 @@ into one mesh. Full analysis in `~/Desktop/oci-node-plan.md`.
                           |
               +-----------+------------+
               |                        |
-           ocifree                  physics
+           ocifree                 research
              OCI                 University
 ```
 
@@ -151,7 +151,7 @@ import — live in a per-provider OpenTofu module such as `opentofu/oci-node/`.
 | Setting | Local node (home LAN) | Remote node (cloud) |
 |---|---|---|
 | `homelab.io/location` label | `local` | `remote` |
-| Tailscale registration | **non-ephemeral** (`?ephemeral=false`) | **ephemeral** for a cloud node (default — drop the suffix); **non-ephemeral** for a fixed machine such as physics |
+| Tailscale registration | **non-ephemeral** (`?ephemeral=false`) | **ephemeral** for a cloud node (default — drop the suffix); **non-ephemeral** for a fixed machine such as the research worker |
 | kubelet `nodeIP.validSubnets` | LAN `192.168.1.0/24` + Tailscale `100.64.0.0/10` | Tailscale `100.64.0.0/10` only |
 | Cross-node pod overlay | advertises its pod `/24` as a Tailscale subnet route (`--advertise-routes`, `--snat-subnet-routes=false`, `--accept-routes`), plus the `subnet-route-steering` DaemonSet to keep local↔local on the LAN (see [Cross-node pod networking](#cross-node-pod-networking)) | same TS args, but no steering DaemonSet (no local peer to protect) |
 | `iscsi-tools` extension | yes (Longhorn storage node) | only if the node must mount Longhorn PVCs (open-iscsi is needed on any node that attaches a volume) |
@@ -173,7 +173,7 @@ to ephemeral). Home nodes keep the suffix. Note: ephemeral vs non-ephemeral is f
 at **registration**, so flipping it only takes effect on the node's next (re)join.
 
 **Fixed remote machines stay permanent.** The ephemeral choice is about how a
-node is replaced, not where it is. physics (the research workstation at the
+node is replaced, not where it is. The `research` worker (the workstation at the
 university) is a physical machine: when it is offline it is rebooting or its
 network is down, and the same machine comes back. So it keeps
 `?ephemeral=false` like the home nodes, while taking the rest of the remote

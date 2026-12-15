@@ -1,12 +1,12 @@
-# physics: HP Z4 G4 research workstation (i7-7820X, Quadro P400), a worker at
+# research: HP Z4 G4 research workstation (i7-7820X, Quadro P400), a worker at
 # the university. Joins via the beelink endpoint over Tailscale. Remote-node
 # profile with a permanent tailnet identity: it is a fixed machine, not a
 # reprovisioned cloud instance (see talos/README.md "Local vs remote node
 # profile"). ${VARS} are filled from .env.
 machine:
-  # certSAN so talosctl can reach physics by its tailnet name.
+  # certSAN so talosctl can reach research by its tailnet name.
   certSANs:
-    - physics.catfish-mountain.ts.net
+    - research.catfish-mountain.ts.net
 
   nodeLabels:
     homelab.io/location: "remote"
@@ -89,7 +89,8 @@ filesystem:
   type: xfs
 ---
 # 860 EVO (931 GiB), matched by transport, model and size. slurm-state is
-# separate so a job that fills research can never stop slurmctld saving state.
+# separate so a job that fills the research volume can never stop slurmctld
+# saving state.
 # research starts at 500 GiB and leaves the rest unallocated: volumes can grow
 # but never shrink, and Garage (the backup target) has limited room.
 apiVersion: v1alpha1
@@ -119,11 +120,11 @@ filesystem:
 apiVersion: v1alpha1
 kind: HostnameConfig
 auto: off
-hostname: physics
+hostname: research
 ---
 # Permanent tailnet identity (?ephemeral=false): a reboot or a long outage must
-# not let Tailscale reap the node, or it would come back as physics-1 and break
-# physics.catfish-mountain.ts.net, which is its node IP. No --accept-dns (see
+# not let Tailscale reap the node, or it would come back as research-1 and break
+# research.catfish-mountain.ts.net, which is its node IP. No --accept-dns (see
 # beelink.yaml). Advertises only its pod /24: it has no LAN IP in the cluster.
 apiVersion: v1alpha1
 kind: ExtensionServiceConfig
@@ -131,4 +132,4 @@ name: tailscale
 environment:
   - TS_CLIENT_ID=${TS_CLIENT_ID}
   - TS_CLIENT_SECRET=${TS_CLIENT_SECRET}?ephemeral=false
-  - TS_EXTRA_ARGS=--accept-routes --ssh --advertise-tags=tag:k8s-node --advertise-routes=10.244.2.0/24 --snat-subnet-routes=false
+  - TS_EXTRA_ARGS=--accept-routes --ssh --advertise-tags=tag:k8s-node --advertise-routes=10.244.3.0/24 --snat-subnet-routes=false

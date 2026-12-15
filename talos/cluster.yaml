@@ -42,7 +42,7 @@ nodes:
     # by opentofu/oci-node/build-oci-image.sh.
     schematic: 708747e350d604ae9e57227d8dcf274091453ddb1097b765d4ea8884f1992c1f
 
-  - name: physics
+  - name: research
     role: worker
     # HP Z4 G4 research workstation at the university. The PM981 NVMe is the
     # only NVMe device; the 860 EVO is selected by its own volume configs.
