@@ -9,6 +9,7 @@ Images built from this repo and published to GHCR by
 | `mdns-advertiser` | python + `zeroconf`, `kubernetes` + `advertiser.py` | mdns-advertiser |
 | `geyser-standalone` | Java 25 JRE + a pinned Geyser Standalone build | minecraft-gateway |
 | `game-ports` | python + `kubernetes` + `game_ports.py` | game-ports |
+| `route-mtu` | static Go CNI plugin and installer | Talos Flannel init container |
 
 ## Why These Exist
 
