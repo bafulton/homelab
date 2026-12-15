@@ -178,6 +178,8 @@ university) is a physical machine: when it is offline it is rebooting or its
 network is down, and the same machine comes back. So it keeps
 `?ephemeral=false` like the home nodes, while taking the rest of the remote
 profile (location label, Tailscale-only node IP, pod `/24` advertisement).
+Its disk layout and backup rules are in
+[docs/research-node-storage.md](../docs/research-node-storage.md).
 
 **Why remote nodes strip the provider DNS search domain.** A cloud provider's DHCP
 hands the node a VCN search domain (OCI: `<vcn-dns-label>.oraclevcn.com`). Its internal

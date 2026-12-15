@@ -27,3 +27,9 @@ Researchers can also connect by the MagicDNS name directly, for example with:
 Host slurm slurm.fultonhuffman.com
     HostName slurm.catfish-mountain.ts.net
 ```
+
+## Storage
+
+The research node's volumes (home, results, controller state and scratch),
+what is backed up and how scratch is cleaned up are described in
+[docs/research-node-storage.md](../../../docs/research-node-storage.md).

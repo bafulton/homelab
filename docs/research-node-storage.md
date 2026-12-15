@@ -1,0 +1,66 @@
+# Research node storage
+
+The `research` worker (HP Z4 G4 at the university) keeps its data on two local
+SSDs. One rule decides where everything goes:
+
+**The NVMe holds only data that can be thrown away. Everything that must
+survive lives on the 860 EVO and is backed up.**
+
+So a Talos reinstall, reset or repair, which always happens on the system disk
+(the NVMe), can never touch durable data. The volumes are defined in
+[`talos/patches/nodes/research.yaml`](../talos/patches/nodes/research.yaml).
+
+| Volume | Disk | Size | Mount | Holds | Backed up |
+|---|---|---|---|---|---|
+| EPHEMERAL | NVMe | 100 GiB | `/var` | Container images, kubelet and pod data | No |
+| scratch | NVMe | rest of the NVMe (~135 GiB) | `/var/mnt/scratch` | Job working files | No |
+| slurm-state | 860 EVO | 10 GiB | `/var/mnt/slurm-state` | Slurm controller state | Yes |
+| research | 860 EVO | 500 GiB | `/var/mnt/research` | `home/`, `results/` | Yes |
+
+About 420 GiB of the 860 EVO is unallocated. Volumes can grow but never shrink,
+so `research` grows into that space when it needs to (raise its `minSize` and
+`maxSize`), rather than starting large. The backup target, Garage, has limited
+room, which is the other reason to grow it only as needed.
+
+The research archive is not on this node; it lives on separate drives.
+
+## Scratch
+
+Scratch is the fast disk for files a job needs only while it runs:
+intermediate output, unpacked inputs, temporary checkpoints.
+
+- **Not backed up, by design.** Anything worth keeping is copied to
+  `results/` on the `research` volume before the job ends.
+- **Nothing is deleted automatically.** Jobs work in their own directory under
+  `/var/mnt/scratch` and remove it when they finish. Leftovers are cleaned up
+  by hand.
+- **Full-disk warning.** The SigNoz alert "Data Drive Almost Full" fires when
+  any `/var/mnt/*` volume, scratch included, stays above 90%.
+
+To see what is using scratch, run `du -sh /var/mnt/scratch/* | sort -h` in any
+pod on the node that mounts it.
+
+## Backups
+
+Backups are per volume: a volume is either backed up in full or not at all.
+
+| Volume | Why |
+|---|---|
+| `research` | Home directories and results. The only copy of finished work outside the archive. |
+| `slurm-state` | Small, and losing it loses the job queue and job history. |
+| `scratch`, EPHEMERAL | Excluded. Both hold only data that can be recreated or rerun. |
+
+Inside a backed-up volume everything is included. VolSync's restic mover can
+exclude only directories marked as caches (a `CACHEDIR.TAG` file), and the
+`local-storage` chart does not pass that option through. So large data that
+can be downloaded or regenerated belongs in scratch, not in `home/`.
+
+Backups use the cluster's standard path for node-local data: a `local-storage`
+PersistentVolume over each mount, backed up by VolSync with restic to Garage on
+rpi5 (see [`charts/local-storage`](../charts/local-storage/README.md)). Garage
+is at home, so the backup is off-site from the university. The
+"VolSync Backup Out Of Sync" alert fires when a backup fails or falls behind.
+
+**Status:** the `research` and `slurm-state` backups are not configured yet.
+They are set up with the Slurm deployment, once the directories and their
+owners exist; until then nothing on this node is backed up.
