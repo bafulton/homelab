@@ -17,12 +17,9 @@ proxy, `slurm.catfish-mountain.ts.net` (`tag:k8s-research`). It is an A record
 rather than a CNAME because clients resolve [CNAMEs into MagicDNS](https://github.com/tailscale/tailscale/issues/7650)
 inconsistently.
 
-To set it, read the address from the login Service's status, add it to the zone
-in `values.yaml`, bump the serial, and commit:
-
-```text
-        @       60 IN A 100.x.y.z
-```
+The address comes from the `slurm/slurm-login-tailscale` Service's status
+(`kubectl -n slurm get svc slurm-login-tailscale -o jsonpath='{.status.loadBalancer.ingress[*].ip}'`).
+To change it, edit the A record in `values.yaml`, bump the serial, and commit.
 
 The proxy keeps its address while its Service exists, including across pod
 restarts. Recreating the Service creates a new tailnet device with a new
