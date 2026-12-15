@@ -1,9 +1,11 @@
 image:
   repository: ghcr.io/bafulton/route-mtu
-  # Public multi-platform index for route-mtu 1.0.0. Empty omits the policy.
-  digest: "sha256:beffb4125551568033c96678d578e76490028fc87a709ae5c5a4eb04015bf8d2"
-mtu: 1280
-# Keep in sync with KubeNetworkConfig in talos/patches/all.yaml.
-destinations:
-  - 10.244.0.0/16
-  - 10.96.0.0/12
+  # Public multi-platform index for route-mtu 1.1.0. Empty omits the policy.
+  digest: "sha256:6a64c48425c898fdd36c3807898e579dcb0f4bee12a725c500b6eb8437397e75"
+# Both Talos cluster ranges can traverse Tailscale. Additional networks
+# can have their own path limits. See images/route-mtu/README.md.
+routes:
+  - cidr: 10.244.0.0/16
+    mtu: 1280
+  - cidr: 10.96.0.0/12
+    mtu: 1280

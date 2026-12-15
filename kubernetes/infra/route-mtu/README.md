@@ -11,6 +11,17 @@ both lead to remote backends. Adding nodes within the pod CIDR needs no
 change. Flannel's more specific local subnet takes precedence. Node routing
 still selects the LAN or Tailscale path. Host-network pods bypass CNI.
 
+## Route configuration
+
+Each entry in `values.yaml` pairs an IPv4 `cidr` with its `mtu`. Keep the pod
+and Service ranges aligned with `KubeNetworkConfig`. For another network,
+add an entry with the smallest MTU supported on its paths from all nodes.
+A route cannot exceed the pod interface MTU. See the [plugin configuration
+example](../../../images/route-mtu/README.md) for mixed MTUs.
+
+The `routes` format requires version 1.1 or later. If reverting to 1.0,
+restore the previous chart configuration and digest together.
+
 ## How it works
 
 A MutatingAdmissionPolicy prepends an installer to new Flannel pods. The

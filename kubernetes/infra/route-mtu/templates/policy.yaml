@@ -3,7 +3,7 @@
 {{- fail "route-mtu requires a published multi-architecture image.digest (sha256:...)" }}
 {{- end }}
 {{- $image := printf "%s@%s" .Values.image.repository .Values.image.digest }}
-{{- $config := dict "type" "route-mtu" "mtu" .Values.mtu "destinations" .Values.destinations }}
+{{- $config := dict "type" "route-mtu" "routes" (required "route-mtu requires at least one route" .Values.routes) }}
 apiVersion: admissionregistration.k8s.io/v1
 kind: MutatingAdmissionPolicy
 metadata:
