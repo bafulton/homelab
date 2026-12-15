@@ -18,6 +18,12 @@ kubernetesVersion: v1.37.3
 talos:
   upgradeEnabled: true
   suspend: false
+  # Nodes the Talos upgrade skips, by hostname. For a newly joined node until
+  # it has been validated, so its first days aren't interrupted by a rollout
+  # and an upgrade never lands on hardware nobody has checked yet.
+  # physics: research worker joining under CAT-109.
+  excludeNodes:
+    - physics
 
 kubernetes:
   upgradeEnabled: true

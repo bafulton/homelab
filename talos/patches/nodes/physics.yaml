@@ -1,0 +1,134 @@
+# physics: HP Z4 G4 research workstation (i7-7820X, Quadro P400), a worker at
+# the university. Joins via the beelink endpoint over Tailscale. Remote-node
+# profile with a permanent tailnet identity: it is a fixed machine, not a
+# reprovisioned cloud instance (see talos/README.md "Local vs remote node
+# profile"). ${VARS} are filled from .env.
+machine:
+  # certSAN so talosctl can reach physics by its tailnet name.
+  certSANs:
+    - physics.catfish-mountain.ts.net
+
+  nodeLabels:
+    homelab.io/location: "remote"
+    homelab.io/workload: "research"
+
+  # Proprietary NVIDIA driver from the nonfree-kmod-nvidia-lts extension (the
+  # R580 branch still supports the Pascal P400). Talos's NVIDIA guide also
+  # asks for bpf_jit_harden=1 with this driver.
+  kernel:
+    modules:
+      - name: nvidia
+      - name: nvidia_uvm
+      - name: nvidia_drm
+      - name: nvidia_modeset
+  sysctls:
+    net.core.bpf_jit_harden: "1"
+
+  kubelet:
+    # Tailscale address only: the node IP must not change when the machine
+    # moves between networks.
+    nodeIP:
+      validSubnets:
+        - 100.64.0.0/10
+    # Taints set at registration, because NodeRestriction stops a kubelet (and
+    # so Talos's machine.nodeTaints, applied with the kubelet's credentials)
+    # from changing them on a worker afterwards. They persist on the Node
+    # object across reboots.
+    #   - dedicated=research keeps everything but research workloads (and the
+    #     infrastructure DaemonSets that tolerate every taint) off this node.
+    #   - uninitialized holds regular workloads off until the post-join
+    #     verification passes, as on ocifree; it is removed by hand then.
+    extraConfig:
+      registerWithTaints:
+        - key: dedicated
+          value: research
+          effect: NoSchedule
+        - key: node.homelab.io/uninitialized
+          value: "true"
+          effect: NoSchedule
+    # Local volumes provisioned below, reachable by pods through hostPath.
+    extraMounts:
+      - destination: /var/mnt/scratch
+        type: bind
+        source: /var/mnt/scratch
+        options: [bind, rshared, rw]
+      - destination: /var/mnt/research
+        type: bind
+        source: /var/mnt/research
+        options: [bind, rshared, rw]
+      - destination: /var/mnt/slurm-state
+        type: bind
+        source: /var/mnt/slurm-state
+        options: [bind, rshared, rw]
+---
+# Storage rule: the NVMe (system disk) holds only data that can be thrown away;
+# everything durable lives on the 860 EVO and is backed up.
+#
+# NVMe (PM981, 238 GiB): EPHEMERAL capped at 100 GiB for images and kubelet
+# data (beelink's busiest use is ~30 GiB; CUDA images are 5-15 GB each), the
+# rest is scratch.
+apiVersion: v1alpha1
+kind: VolumeConfig
+name: EPHEMERAL
+provisioning:
+  diskSelector:
+    match: system_disk
+  minSize: 100GiB
+  maxSize: 100GiB
+  grow: false
+---
+apiVersion: v1alpha1
+kind: UserVolumeConfig
+name: scratch
+provisioning:
+  diskSelector:
+    match: system_disk
+  minSize: 100GiB
+  grow: true
+filesystem:
+  type: xfs
+---
+# 860 EVO (931 GiB), matched by transport, model and size. slurm-state is
+# separate so a job that fills research can never stop slurmctld saving state.
+# research starts at 500 GiB and leaves the rest unallocated: volumes can grow
+# but never shrink, and Garage (the backup target) has limited room.
+apiVersion: v1alpha1
+kind: UserVolumeConfig
+name: slurm-state
+provisioning:
+  diskSelector:
+    match: "disk.transport == 'sata' && disk.model == 'Samsung SSD 860' && disk.size > 900u * GiB"
+  minSize: 10GiB
+  maxSize: 10GiB
+  grow: false
+filesystem:
+  type: xfs
+---
+apiVersion: v1alpha1
+kind: UserVolumeConfig
+name: research
+provisioning:
+  diskSelector:
+    match: "disk.transport == 'sata' && disk.model == 'Samsung SSD 860' && disk.size > 900u * GiB"
+  minSize: 500GiB
+  maxSize: 500GiB
+  grow: false
+filesystem:
+  type: xfs
+---
+apiVersion: v1alpha1
+kind: HostnameConfig
+auto: off
+hostname: physics
+---
+# Permanent tailnet identity (?ephemeral=false): a reboot or a long outage must
+# not let Tailscale reap the node, or it would come back as physics-1 and break
+# physics.catfish-mountain.ts.net, which is its node IP. No --accept-dns (see
+# beelink.yaml). Advertises only its pod /24: it has no LAN IP in the cluster.
+apiVersion: v1alpha1
+kind: ExtensionServiceConfig
+name: tailscale
+environment:
+  - TS_CLIENT_ID=${TS_CLIENT_ID}
+  - TS_CLIENT_SECRET=${TS_CLIENT_SECRET}?ephemeral=false
+  - TS_EXTRA_ARGS=--accept-routes --ssh --advertise-tags=tag:k8s-node --advertise-routes=10.244.2.0/24 --snat-subnet-routes=false

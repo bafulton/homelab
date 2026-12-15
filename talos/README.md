@@ -80,7 +80,7 @@ into one mesh. Full analysis in `~/Desktop/oci-node-plan.md`.
               +-----------+------------+
               |                        |
            ocifree                  physics
-             OCI              University (planned)
+             OCI                 University
 ```
 
 Read the lines as paths between pods. The Tailscale branch represents
@@ -151,14 +151,14 @@ import — live in a per-provider OpenTofu module such as `opentofu/oci-node/`.
 | Setting | Local node (home LAN) | Remote node (cloud) |
 |---|---|---|
 | `homelab.io/location` label | `local` | `remote` |
-| Tailscale registration | **non-ephemeral** (`?ephemeral=false`) | **ephemeral** (default — drop the suffix) |
+| Tailscale registration | **non-ephemeral** (`?ephemeral=false`) | **ephemeral** for a cloud node (default — drop the suffix); **non-ephemeral** for a fixed machine such as physics |
 | kubelet `nodeIP.validSubnets` | LAN `192.168.1.0/24` + Tailscale `100.64.0.0/10` | Tailscale `100.64.0.0/10` only |
 | Cross-node pod overlay | advertises its pod `/24` as a Tailscale subnet route (`--advertise-routes`, `--snat-subnet-routes=false`, `--accept-routes`), plus the `subnet-route-steering` DaemonSet to keep local↔local on the LAN (see [Cross-node pod networking](#cross-node-pod-networking)) | same TS args, but no steering DaemonSet (no local peer to protect) |
 | `iscsi-tools` extension | yes (Longhorn storage node) | only if the node must mount Longhorn PVCs (open-iscsi is needed on any node that attaches a volume) |
 | Longhorn node `allowScheduling` | `true` (holds replicas) | `false` — no replicas on an ephemeral node, set in `infra/longhorn` `nodeConfig`; `longhorn-manager` + `iscsi-tools` still run so pods here can mount PVCs whose replicas live at home |
 | Provider DNS search domain | keep (home router's domain NXDOMAINs cleanly) | **strip it** at the provider — a cloud VCN search domain can SERVFAIL and break libc resolution (see below) |
 
-**Why remote nodes are ephemeral.** A home node's disconnect is almost always a
+**Why cloud nodes are ephemeral.** A home node's disconnect is almost always a
 reboot or power blip — the same machine returns, so its tailnet identity should
 survive (non-ephemeral). A remote node offline for more than ~30–60 min has almost
 certainly been terminated or reclaimed by the provider, and the fix is to
@@ -171,6 +171,13 @@ cleanly. Set per remote node by overriding the all-nodes tailscale
 `ExtensionServiceConfig` to drop the `?ephemeral=false` suffix (OAuth clients default
 to ephemeral). Home nodes keep the suffix. Note: ephemeral vs non-ephemeral is fixed
 at **registration**, so flipping it only takes effect on the node's next (re)join.
+
+**Fixed remote machines stay permanent.** The ephemeral choice is about how a
+node is replaced, not where it is. physics (the research workstation at the
+university) is a physical machine: when it is offline it is rebooting or its
+network is down, and the same machine comes back. So it keeps
+`?ephemeral=false` like the home nodes, while taking the rest of the remote
+profile (location label, Tailscale-only node IP, pod `/24` advertisement).
 
 **Why remote nodes strip the provider DNS search domain.** A cloud provider's DHCP
 hands the node a VCN search domain (OCI: `<vcn-dns-label>.oraclevcn.com`). Its internal

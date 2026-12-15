@@ -41,3 +41,15 @@ nodes:
     # Oracle arm64 schematic (iscsi-tools, tailscale, util-linux-tools), built
     # by opentofu/oci-node/build-oci-image.sh.
     schematic: 708747e350d604ae9e57227d8dcf274091453ddb1097b765d4ea8884f1992c1f
+
+  - name: physics
+    role: worker
+    # HP Z4 G4 research workstation at the university. The PM981 NVMe is the
+    # only NVMe device; the 860 EVO is selected by its own volume configs.
+    installDisk: /dev/nvme0n1
+    # intel-ucode, iscsi-tools, nonfree-kmod-nvidia-lts,
+    # nvidia-container-toolkit-lts, tailscale, util-linux-tools. The NVIDIA
+    # pair is the R580 LTS branch, the last to support the Pascal P400:
+    # check NVIDIA's supported-chips list for the new driver whenever
+    # talosVersion changes.
+    schematic: 8ac1ff40971c2e9af72afd05d27fe909cdbfc1dcf206bc7b0b023c50a0cc4438

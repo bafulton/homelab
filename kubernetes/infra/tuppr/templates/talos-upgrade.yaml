@@ -12,6 +12,14 @@ metadata:
 spec:
   talos:
     version: {{ .Values.talosVersion }}
+  {{- with .Values.talos.excludeNodes }}
+  nodeSelector:
+    matchExpressions:
+      - key: kubernetes.io/hostname
+        operator: NotIn
+        values:
+          {{- toYaml . | nindent 10 }}
+  {{- end }}
   policy:
     # talosctl drains the node itself (tuppr runs it with the control plane as
     # its endpoint, which is where it fetches the kubeconfig). Its drain retries
