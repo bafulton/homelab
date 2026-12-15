@@ -1,0 +1,25 @@
+# The Slurm login node's tailnet Service. It is defined here rather than through
+# the LoginSet's own Service so that its tailnet device, and the address
+# research-dns publishes, stay the same across Slurm chart upgrades.
+apiVersion: v1
+kind: Service
+metadata:
+  name: slurm-login-tailscale
+  namespace: {{ .Release.Namespace }}
+  annotations:
+    tailscale.com/hostname: {{ .Values.login.tailscale.hostname }}
+    tailscale.com/tags: {{ .Values.login.tailscale.tags }}
+spec:
+  type: LoadBalancer
+  loadBalancerClass: tailscale
+  allocateLoadBalancerNodePorts: false
+  ports:
+    - name: ssh
+      port: 22
+      protocol: TCP
+      # The login container's named SSH port.
+      targetPort: login
+  # The Slurm operator's selector labels for login pods.
+  selector:
+    app.kubernetes.io/name: login
+    app.kubernetes.io/instance: {{ .Values.login.loginSetName }}

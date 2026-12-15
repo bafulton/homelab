@@ -1,0 +1,13 @@
+# Slurm for the research node (CAT-106). Researchers reach the login node with
+# ordinary OpenSSH at slurm.fultonhuffman.com. See README.md.
+
+login:
+  # The tailnet entry point: slurm.catfish-mountain.ts.net. The tag is the
+  # target of tailscale/policy.hujson's group:researchers TCP 22 grant, and
+  # research-dns points slurm.fultonhuffman.com at this proxy's address.
+  tailscale:
+    hostname: slurm
+    tags: tag:k8s-research
+  # The LoginSet whose pods serve SSH. The slurm chart names it
+  # <release>-login-<loginsets key>, so this is the "main" LoginSet.
+  loginSetName: slurm-login-main

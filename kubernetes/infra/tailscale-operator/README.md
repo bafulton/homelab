@@ -12,7 +12,7 @@ share Traefik gateways rather than having individual Tailscale machines.
 | `cluster-apps` | `traefik-apps/traefik-apps-tailscale` | `tag:k8s-apps` only |
 | `cluster-dns` | `coredns/coredns-tailscale` | existing `tag:k8s` |
 | `research-dns` | `research-dns/research-dns-tailscale` | `tag:k8s-research-dns` only |
-| `slurm` | the Slurm login Service | `tag:k8s-research` only |
+| `slurm` | `slurm/slurm-login-tailscale` | `tag:k8s-research` only |
 
 All hostnames are under `catfish-mountain.ts.net`. Individual admin service names
 use split DNS under `catfish-mountain.com` and resolve to `cluster-admin`; Traefik
