@@ -4,7 +4,7 @@ GitOps continuous delivery for Kubernetes. Watches this repo and automatically s
 
 ## Access
 
-`https://argocd.catfish-mountain.com` (requires the Tailscale `group:homelab-admins` grant through
+`https://argocd.catfish-mountain.com` (requires the Tailscale `group:admins` grant through
 [traefik-admin](../traefik-admin/README.md))
 
 ## Credentials

@@ -18,9 +18,9 @@ address and only edits the local values file. Explicit A records avoid client
 portability problems with [CNAMEs into MagicDNS](https://github.com/tailscale/tailscale/issues/7650).
 
 DNS is not authorization. The admin proxy has only `tag:k8s-admin` and accepts
-TCP 443 from `group:homelab-admins`; ordinary LAN clients cannot use the apps VIP
+TCP 443 from `group:admins`; ordinary LAN clients cannot use the apps VIP
 with an admin hostname. The DNS proxy retains `tag:k8s`, with TCP/UDP 53 grants
-for tailnet members and cluster nodes. It does not acquire the admin tag. Keep
+for `group:household` and cluster nodes. It does not acquire the admin tag. Keep
 the DNS proxy's identity and exposure separate from the admin proxy.
 
 ## Proxy PodSecurity

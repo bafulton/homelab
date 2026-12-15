@@ -127,7 +127,7 @@ kubectl exec -n garage garage-0 -- /garage key info longhorn-backup
 The web console (`garage-webui`) is served at
 **https://garage.catfish-mountain.com** for browsing buckets, keys and usage.
 Access uses the shared [admin gateway](../traefik-admin/README.md) and requires
-the `group:homelab-admins` Tailscale grant. Private DNS alone is not the access
+the `group:admins` Tailscale grant. Private DNS alone is not the access
 boundary. Chart-level basic auth (`webui.auth`) remains off; enabling it requires an
 `existingSecret` holding a `webuiAuthUserPass` bcrypt hash, because this chart
 sets `garage.secret.create: false`.

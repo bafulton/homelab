@@ -49,13 +49,13 @@ flowchart LR
     internet --> edge[OCI edge forwarder]
     cf --> apps
     edge -->|Tailscale port 8443| apps
-    members[Tailnet members] -->|80/443| apps
+    members[Household tailnet members] -->|80/443| apps
     apps --> services[Household/public backends]
 ```
 
 Private DNS names alone do not authorize access. Administrative names resolve to
 the separate `cluster-admin` proxy, tagged `tag:k8s-admin`; only
-`group:homelab-admins` may connect. Household/public applications use
+`group:admins` may connect. Household/public applications use
 `traefik-apps` and retain existing application authentication. Home Assistant,
 Jellyfin and Pocket ID retain mixed-use capabilities and application roles.
 
@@ -69,6 +69,10 @@ A records target the assigned `cluster-admin` Tailscale IP; the apex/wildcard
 target the assigned `cluster-apps` IP. The DNS helper keeps these records aligned
 with their assigned proxy addresses. Both are shared gateway proxies, not
 individual application machines. See [CoreDNS](coredns/README.md).
+
+Routes exactly `slurm.fultonhuffman.com` to `research-dns`, a separate resolver
+that answers only that name, so researchers need no access to `cluster-dns`. See
+[research-dns](research-dns/README.md).
 Ordinary LAN clients cannot reach administrative interfaces through the apps VIP,
 even when supplying their hostnames.
 

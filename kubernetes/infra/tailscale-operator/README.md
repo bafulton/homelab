@@ -11,6 +11,8 @@ share Traefik gateways rather than having individual Tailscale machines.
 | `cluster-admin` | `traefik-admin/traefik-admin` | `tag:k8s-admin` only |
 | `cluster-apps` | `traefik-apps/traefik-apps-tailscale` | `tag:k8s-apps` only |
 | `cluster-dns` | `coredns/coredns-tailscale` | existing `tag:k8s` |
+| `research-dns` | `research-dns/research-dns-tailscale` | `tag:k8s-research-dns` only |
+| `slurm` | the Slurm login Service | `tag:k8s-research` only |
 
 All hostnames are under `catfish-mountain.ts.net`. Individual admin service names
 use split DNS under `catfish-mountain.com` and resolve to `cluster-admin`; Traefik
@@ -34,9 +36,11 @@ spec:
   allocateLoadBalancerNodePorts: false
 ```
 
-Only the homelab administrator group can reach admin TCP 443. Tailnet members may
-use household apps on 80/443 and DNS on TCP/UDP 53; the OCI edge gets apps TCP 8443
-only. Do not add `tag:k8s` to the admin proxy. Proxy tags are set at provisioning;
+Only `group:admins` can reach admin TCP 443. `group:household` may use household
+apps on TCP 80 and DNS on TCP/UDP 53. `group:researchers` may reach only the
+Slurm login proxy on TCP 22 and the research resolver on TCP/UDP 53. The OCI edge
+gets apps TCP 8443 and the forwarded game ports only. See
+[the tailnet README](../../../tailscale/README.md). Do not add `tag:k8s` to the admin proxy. Proxy tags are set at provisioning;
 changing an existing Service annotation does not reliably retag an existing
 identity—see [upstream tag documentation](https://tailscale.com/docs/kubernetes-operator/reference/tags).
 ## Credentials and lifecycle
