@@ -51,7 +51,7 @@ the interface and its routes on DEL.
      work=$(mktemp -d)
      export DOCKER_CONFIG="$work"
      image=ghcr.io/bafulton/route-mtu
-     digest=$(crane digest "$image:$(cat images/route-mtu/VERSION)")
+     digest=$(crane digest "${image}:$(cat images/route-mtu/VERSION)")
      for arch in amd64 arm64; do
        crane pull --platform "linux/$arch" "$image@$digest" "$work/$arch.tar"
      done
