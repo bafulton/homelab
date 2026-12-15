@@ -42,16 +42,18 @@ coredns:
 
   # Point the apex at the Slurm login proxy's Tailscale IPv4 address
   # (slurm.catfish-mountain.ts.net, tag:k8s-research). The zone holds no address
-  # until that proxy exists, so the name returns no answer rather than a wrong one.
+  # until that proxy exists, so the name returns NXDOMAIN rather than a wrong
+  # address. The short negative TTL lets clients pick up the record within a
+  # minute of it being added.
   zoneFiles:
     - filename: slurm.fultonhuffman.com.db
       domain: slurm.fultonhuffman.com
       contents: |
         $ORIGIN slurm.fultonhuffman.com.
         @       3600 IN SOA sns.dns.icann.org. noc.dns.icann.org. (
-                                2026121401 ; serial
+                                2026121402 ; serial
                                 7200       ; refresh (2 hours)
                                 3600       ; retry (1 hour)
                                 1209600    ; expire (2 weeks)
-                                3600       ; minimum (1 hour)
+                                60         ; minimum (negative-answer TTL)
                                 )
