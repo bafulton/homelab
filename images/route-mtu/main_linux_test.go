@@ -13,7 +13,9 @@ import (
 	"github.com/vishvananda/netlink"
 )
 
-const settings = `{"type":"route-mtu","mtu":1280,"destinations":["10.244.0.0/16","10.96.0.0/12"]}`
+const settings = `{"type":"route-mtu","routes":[{"cidr":"10.244.0.0/16","mtu":1280},{"cidr":"10.96.0.0/12","mtu":1280},{"cidr":"192.0.2.0/24","mtu":1380}]}`
+
+const legacy = `{"type":"route-mtu","mtu":1280,"destinations":["10.244.0.0/16","10.96.0.0/12"]}`
 
 func TestInstall(t *testing.T) {
 	bin := t.TempDir()
@@ -72,28 +74,63 @@ func TestRejectInvalidConfig(t *testing.T) {
 	}
 }
 
-func TestCheck(t *testing.T) {
-	c, nets, err := parse([]byte(settings))
+func TestInvalidRoutes(t *testing.T) {
+	for _, bad := range []string{
+		`"routes":[]`,
+		`"routes":[{"cidr":"10.0.0.0/8"}]`,
+		`"routes":[{"cidr":"10.0.0.0/8","mtu":1279}]`,
+		`"routes":[{"cidr":"10.0.0.0/8","mtu":65536}]`,
+		`"routes":[{"cidr":"10.0.0.0/8","mtu":1280},{"cidr":"10.0.0.0/8","mtu":1380}]`,
+		`"routes":[{"cidr":"10.0.0.0/8","mtu":1280}],"mtu":1380,"destinations":["192.0.2.0/24"]`,
+		`"destinations":["192.0.2.0/24"]`,
+	} {
+		if _, _, err := parse([]byte(`{"type":"route-mtu",` + bad + `}`)); err == nil {
+			t.Errorf("accepted %s", bad)
+		}
+	}
+}
+
+func TestPlan(t *testing.T) {
+	_, want, err := parse([]byte(settings))
 	if err != nil {
 		t.Fatal(err)
 	}
-	link := &netlink.LinkAttrs{Name: "eth0", MTU: 1450}
+	link := &netlink.LinkAttrs{Name: "eth0", Index: 7, MTU: 1450}
 	gw := net.IPv4(10, 244, 0, 1)
-	routes := []netlink.Route{{Gw: gw}, {Dst: nets[0], Gw: gw, MTU: 1280}, {Dst: nets[1], Gw: gw, MTU: 1280}}
-	if err := apply(routes, link, nets, c.MTU, true); err != nil {
-		t.Fatal(err)
+	initial := []netlink.Route{{Gw: gw}}
+	changes, err := plan(initial, link, want)
+	if err != nil || len(changes) != 3 {
+		t.Fatalf("initial plan %v: %v", changes, err)
 	}
-	for _, bad := range [][]netlink.Route{routes[:2], routes[1:], append(routes, routes[0])} {
-		if err := apply(bad, link, nets, c.MTU, true); err == nil {
-			t.Errorf("accepted %v", bad)
+	for i, mtu := range []int{1280, 1280, 1380} {
+		r := changes[i]
+		if r.MTU != mtu || r.LinkIndex != 7 || !r.Gw.Equal(gw) {
+			t.Errorf("unexpected route %v", r)
 		}
 	}
-	routes[2].MTU = 1450
-	if err := apply(routes, link, nets, c.MTU, true); err == nil {
-		t.Fatal("missed MTU drift")
+	current := append(initial, changes...)
+	if diff, err := plan(current, link, want); err != nil || len(diff) != 0 {
+		t.Fatalf("repeated plan %v: %v", diff, err)
 	}
-	routes[1].Gw = nil
-	if err := apply(routes, link, nets, c.MTU, false); err == nil {
-		t.Fatal("overwrote connected route")
+	_, old, err := parse([]byte(legacy))
+	if err != nil || len(old) != 2 {
+		t.Fatalf("legacy config %v: %v", old, err)
+	}
+	if diff, err := plan(current[:3], link, old); err != nil || len(diff) != 0 {
+		t.Fatalf("legacy plan %v: %v", diff, err)
+	}
+	current[3].MTU = 1280
+	diff, err := plan(current, link, want)
+	if err != nil || len(diff) != 1 || diff[0].Dst.String() != "192.0.2.0/24" || diff[0].MTU != 1380 {
+		t.Fatalf("drift plan %v: %v", diff, err)
+	}
+	for _, bad := range [][]netlink.Route{current[1:], append(current, current[0]), {{Gw: gw}, {Dst: want[2].Dst}}} {
+		if diff, err := plan(bad, link, want); err == nil || len(diff) > 0 {
+			t.Errorf("accepted conflicting routes %v", bad)
+		}
+	}
+	link.MTU = 1300
+	if diff, err := plan(initial, link, want); err == nil || len(diff) > 0 {
+		t.Errorf("accepted oversized route %v", diff)
 	}
 }
