@@ -22,6 +22,7 @@ This directory contains Helm charts for cluster infrastructure, deployed via Arg
 | [mosquitto](./mosquitto) | MQTT message broker for IoT devices | MetalLB |
 | [node-exporter](./node-exporter) | Node hardware metrics (CPU, memory, disk, temperature) | - |
 | [node-health](./node-health) | Cluster health monitoring via healthchecks.io | - |
+| [research-dns](./research-dns) | Split DNS for slurm.fultonhuffman.com via Tailscale | *.ts.net |
 | [reloader](./reloader) | Auto-restarts pods when ConfigMaps/Secrets change | - |
 | [signoz](./signoz) | Observability platform (metrics, logs, traces) | *.catfish-mountain.com |
 | [signoz-k8s-infra](./signoz-k8s-infra) | Kubernetes metrics collection for SigNoz | - |
