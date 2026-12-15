@@ -11,18 +11,18 @@ machine:
   nodeLabels:
     homelab.io/location: "remote"
     homelab.io/workload: "research"
+    # NVIDIA's own "this node has a GPU" label: the device plugin chart's
+    # default node affinity selects it (kubernetes/infra/nvidia-device-plugin).
+    nvidia.com/gpu.present: "true"
 
   # Proprietary NVIDIA driver from the nonfree-kmod-nvidia-lts extension (the
-  # R580 branch still supports the Pascal P400). Talos's NVIDIA guide also
-  # asks for bpf_jit_harden=1 with this driver.
+  # R580 branch still supports the Pascal P400).
   kernel:
     modules:
       - name: nvidia
       - name: nvidia_uvm
       - name: nvidia_drm
       - name: nvidia_modeset
-  sysctls:
-    net.core.bpf_jit_harden: "1"
 
   kubelet:
     # Tailscale address only: the node IP must not change when the machine

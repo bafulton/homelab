@@ -1,0 +1,11 @@
+apiVersion: v2
+name: nvidia-device-plugin
+description: NVIDIA device plugin, advertising nvidia.com/gpu on GPU nodes
+type: application
+version: 1.0.0
+appVersion: "0.20.2"
+dependencies:
+  - name: nvidia-device-plugin
+    # renovate: datasource=helm registryUrl=https://nvidia.github.io/k8s-device-plugin
+    version: 0.20.2
+    repository: https://nvidia.github.io/k8s-device-plugin
