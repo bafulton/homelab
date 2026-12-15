@@ -34,11 +34,8 @@ spec:
             - tunnel
             - --metrics
             - 0.0.0.0:2000
-            # HTTP/2 over TCP, not QUIC: Cloudflare's edge sends QUIC packets
-            # bigger than the cluster's 1280-byte pod MTU (talos/README.md), so
-            # the QUIC handshake never completes. TCP sizes its segments to fit.
             - --protocol
-            - http2
+            - quic
             - run
             - --token
             - $(TUNNEL_TOKEN)

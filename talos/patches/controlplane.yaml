@@ -82,10 +82,7 @@ apiVersion: v1alpha1
 kind: KubeFlannelCNIConfig
 backendType: vxlan
 backendPort: 4789
-# Pods get this minus VXLAN's 50 bytes: 1280, the MTU of Tailscale, which
-# carries pod traffic between home and ocifree. Left to detect it, flannel
-# gave ocifree's pods 8950 (OCI's jumbo frames) and home pods 1450, so packets
-# between sites over 1280 bytes failed with "message too long" instead of
-# being split by the sender, which ended game sessions in Traefik's UDP proxy
-# (CAT-105). Home-to-home traffic pays a little for the smaller packets.
-backendMTU: 1330
+# VXLAN subtracts 50 bytes. A 1450-byte pod interface fits the Tailscale
+# proxies' outer packets and Cloudflare QUIC. The route-mtu plugin must be
+# installed first to keep pod and Service routes at 1280 across sites (CAT-120).
+backendMTU: 1500
