@@ -1,0 +1,75 @@
+{{- if .Values.image.digest }}
+{{- if not (regexMatch "^sha256:[a-f0-9]{64}$" .Values.image.digest) }}
+{{- fail "route-mtu requires a published multi-architecture image.digest (sha256:...)" }}
+{{- end }}
+{{- $image := printf "%s@%s" .Values.image.repository .Values.image.digest }}
+{{- $config := dict "type" "route-mtu" "mtu" .Values.mtu "destinations" .Values.destinations }}
+apiVersion: admissionregistration.k8s.io/v1
+kind: MutatingAdmissionPolicy
+metadata:
+  name: flannel-route-mtu
+spec:
+  failurePolicy: Fail
+  reinvocationPolicy: Never
+  matchConstraints:
+    namespaceSelector:
+      matchLabels:
+        kubernetes.io/metadata.name: kube-system
+    objectSelector:
+      matchLabels:
+        k8s-app: flannel
+    resourceRules:
+      - apiGroups: [""]
+        apiVersions: ["v1"]
+        operations: ["CREATE"]
+        resources: ["pods"]
+  matchConditions:
+    - name: talos-flannel
+      expression: >-
+        object.spec.serviceAccountName == "flannel" &&
+        has(object.metadata.ownerReferences) &&
+        object.metadata.ownerReferences.exists(o,
+          o.kind == "DaemonSet" && o.name == "kube-flannel" && has(o.controller) && o.controller)
+    - name: not-yet-installed
+      expression: >-
+        !has(object.spec.initContainers) ||
+        !object.spec.initContainers.exists(c, c.name == "install-route-mtu")
+  # Fresh Talos installs omit the legacy cni-plugin volume. Supply our own.
+  # Leave the hostPath type unset since kubelet cannot stat the host's /opt.
+  # Run before install-config writes the conflist and triggers a CNI reload.
+  mutations:
+    - patchType: JSONPatch
+      jsonPatch:
+        expression: |
+          [JSONPatch{
+            op: "add", path: "/spec/volumes/-",
+            value: Object.spec.volumes{
+              name: "route-mtu-bin",
+              hostPath: Object.spec.volumes.hostPath{path: "/opt/cni/bin"}
+            }
+          }, JSONPatch{
+            op: "add", path: "/spec/initContainers/0",
+            value: Object.spec.initContainers{
+              name: "install-route-mtu",
+              image: {{ $image | toJson }},
+              imagePullPolicy: "IfNotPresent",
+              command: ["/route-mtu", "install", {{ $config | toJson | toJson }}],
+              securityContext: Object.spec.initContainers.securityContext{
+                allowPrivilegeEscalation: false,
+                readOnlyRootFilesystem: true,
+                capabilities: Object.spec.initContainers.securityContext.capabilities{drop: ["ALL"]}
+              },
+              volumeMounts: [
+                Object.spec.initContainers.volumeMounts{name: "route-mtu-bin", mountPath: "/host/bin"},
+                Object.spec.initContainers.volumeMounts{name: "cni", mountPath: "/host/net.d"}
+              ]
+            }
+          }]
+---
+apiVersion: admissionregistration.k8s.io/v1
+kind: MutatingAdmissionPolicyBinding
+metadata:
+  name: flannel-route-mtu
+spec:
+  policyName: flannel-route-mtu
+{{- end }}
