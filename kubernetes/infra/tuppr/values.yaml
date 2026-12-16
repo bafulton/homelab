@@ -1,7 +1,7 @@
 namespace: tuppr
 
 # Talos/Kubernetes versions for upgrades - Renovate updates these alongside talos/cluster.yaml
-talosVersion: v1.14.7
+talosVersion: v1.14.8
 kubernetesVersion: v1.37.3
 
 # Each gate renders one upgrade resource (templates/) at the version above.
