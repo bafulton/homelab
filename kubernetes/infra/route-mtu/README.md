@@ -20,7 +20,7 @@ A route cannot exceed the pod interface MTU. See the [plugin configuration
 example](../../../images/route-mtu/README.md) for mixed MTUs.
 
 The `routes` format requires version 1.1 or later. If reverting to 1.0,
-restore the previous chart configuration and digest together.
+restore the previous chart configuration and `image.tag` together.
 
 ## How it works
 
@@ -38,9 +38,12 @@ each boot because `/etc/cni` is tmpfs.
 
 ## Install or upgrade
 
-1. Verify [image availability](../../../images/README.md) before changing the
-   digest. From the repository root, resolve the tag once and check anonymous
-   pulls for both architectures.
+Renovate opens the upgrade PR, which changes `image.tag` (version and
+digest together). It is never automerged. Before merging it:
+
+1. Verify [image availability](../../../images/README.md). From the
+   repository root, resolve the tag once and check anonymous pulls for both
+   architectures.
 
    ```sh
    (
@@ -56,8 +59,9 @@ each boot because `/etc/cni` is tmpfs.
    )
    ```
 
-2. Pin the multi-platform index in `image.digest`. Pre-pull that exact image
-   into the CRI namespace on each node. A cache miss during a registry
+2. Check that the PR's digest matches the one printed above, the
+   multi-platform index. Pre-pull that exact image into the CRI namespace on
+   each node. A cache miss during a registry
    outage can block Flannel startup.
 3. Sync the chart through GitOps and verify the policy and binding exist.
    Admission runs on pod creation. Recreate existing Flannel pods one node
@@ -89,10 +93,10 @@ Verify required routes on every node before increasing the interface MTU.
 
 ## Recovery
 
-For a regression, restore the previous compatible image digest and settings
+For a regression, restore the previous compatible `image.tag` and settings
 together. Recreate Flannel pods one node at a time and repeat the checks.
 
-If the installer blocks Flannel startup, an empty digest omits the policy
+If the installer blocks Flannel startup, an empty `image.tag` omits the policy
 and binding. Verify removal after GitOps sync because Argo CD may refuse to
 prune an entire application. Recreate the affected Flannel pod without the
 installer. A previously written drop-in remains active until removed or the

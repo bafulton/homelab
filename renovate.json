@@ -183,6 +183,13 @@
         "ghcr.io/pocket-id/pocket-id"
       ],
       "versioning": "regex:^v(?<major>\\d+)\\.(?<minor>\\d+)\\.(?<patch>\\d+)(?:-distroless)?$"
+    },
+    {
+      "description": "route-mtu, by hand, never automerge: it installs into every Flannel pod, so the image is pre-pulled on each node and Flannel is recreated one node at a time (kubernetes/infra/route-mtu/README.md, \"Install or upgrade\")",
+      "matchPackageNames": [
+        "ghcr.io/bafulton/route-mtu"
+      ],
+      "automerge": false
     }
   ],
   "customDatasources": {

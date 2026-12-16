@@ -1,7 +1,9 @@
 image:
   repository: ghcr.io/bafulton/route-mtu
-  # Public multi-platform index for route-mtu 1.1.0. Empty omits the policy.
-  digest: "sha256:6a64c48425c898fdd36c3807898e579dcb0f4bee12a725c500b6eb8437397e75"
+  # Version and multi-platform index digest, as `<version>@sha256:<digest>`.
+  # The digest is what runs; Renovate keeps both parts current. Empty omits
+  # the policy.
+  tag: "1.1.0@sha256:6a64c48425c898fdd36c3807898e579dcb0f4bee12a725c500b6eb8437397e75"
 # Both Talos cluster ranges can traverse Tailscale. Additional networks
 # can have their own path limits. See images/route-mtu/README.md.
 routes:
