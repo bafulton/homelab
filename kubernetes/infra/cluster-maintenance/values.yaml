@@ -86,7 +86,7 @@ etcdBackup:
     tag: v1.14.4
   rcloneImage:
     repository: rclone/rclone
-    tag: "1.75.2"
+    tag: "1.76.1"
 
 # Garage S3 key for the etcd-backups bucket: the same key Longhorn and VolSync
 # use (see kubernetes/infra/garage/values.yaml). The key ID is a literal; the
