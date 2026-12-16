@@ -3,6 +3,7 @@
   "extends": [
     "config:recommended"
   ],
+  "prConcurrentLimit": 25,
   "gitIgnoredAuthors": [
     "homelab-version-bot@users.noreply.github.com"
   ],
