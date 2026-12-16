@@ -109,9 +109,10 @@
       "automerge": false
     },
     {
-      "description": "Talos in its own PR, never automerge. Merging it makes tuppr roll the new version onto every node, so it must land before the matching Kubernetes bump. One PR per minor: Talos only supports upgrading one minor at a time and tuppr does not check",
+      "description": "Talos, and the talosctl image the etcd backup runs, in its own PR, never automerge. Merging it makes tuppr roll the new version onto every node, so it must land before the matching Kubernetes bump. One PR per minor: Talos only supports upgrading one minor at a time and tuppr does not check",
       "matchPackageNames": [
-        "siderolabs/talos"
+        "siderolabs/talos",
+        "ghcr.io/siderolabs/talosctl"
       ],
       "groupName": "talos",
       "separateMultipleMinor": true,
@@ -152,6 +153,16 @@
       "automerge": false
     },
     {
+      "description": "Time Machine's image has one dated tag per day (smb-YYYYMMDD). Read the date as the version, and propose the newest once a month rather than daily",
+      "matchPackageNames": [
+        "mbentley/timemachine"
+      ],
+      "versioning": "regex:^smb-(?<major>\\d{8})$",
+      "schedule": [
+        "* * 1 * *"
+      ]
+    },
+    {
       "description": "Gateway API CRDs (k3s's gateway-api-crd chart, in traefik-crds), never automerged: every Gateway and HTTPRoute depends on them, and a release can tighten validation on existing routes or move an API version. Read the upstream release notes and check the routes first",
       "matchDepNames": [
         "gateway-api-crd"
@@ -164,6 +175,13 @@
         "intel-device-plugins-operator"
       ],
       "automerge": false
+    },
+    {
+      "description": "Pocket ID: treat v2's -distroless tags and v3's plain tags as one series. v3 made distroless the default image and stopped publishing -distroless tags, so without this Renovate offers no v3 update. Remove once the tag has no suffix",
+      "matchPackageNames": [
+        "ghcr.io/pocket-id/pocket-id"
+      ],
+      "versioning": "regex:^v(?<major>\\d+)\\.(?<minor>\\d+)\\.(?<patch>\\d+)(?:-distroless)?$"
     }
   ],
   "customDatasources": {

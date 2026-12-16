@@ -81,13 +81,12 @@ etcdBackup:
     path: /var/mnt/usb      # rpi5's USB SSD; files go in etcd-backups/
     keepDays: 7
   # Keep in step with the cluster's Talos version (talos/cluster.yaml).
-  talosctl:
+  # Renovate reads a repository/tag pair only under a key ending in "image".
+  talosctlImage:
     repository: ghcr.io/siderolabs/talosctl
-    # renovate: datasource=docker depName=ghcr.io/siderolabs/talosctl
     tag: v1.14.4
-  rclone:
+  rcloneImage:
     repository: rclone/rclone
-    # renovate: datasource=docker depName=rclone/rclone
     tag: "1.75.2"
 
 # Garage S3 key for the etcd-backups bucket: the same key Longhorn and VolSync

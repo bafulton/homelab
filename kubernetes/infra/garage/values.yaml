@@ -158,3 +158,10 @@ gateway-route:
       service:
         name: garage-webui
         port: 3909
+
+# Image for templates/permissions-fix.yaml. Kept here, not in the template,
+# because Renovate reads values.yaml but not templates/.
+permissionsFix:
+  image:
+    repository: busybox
+    tag: "1.36.1"
