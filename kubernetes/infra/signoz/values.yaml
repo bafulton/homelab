@@ -7,7 +7,7 @@ dashboardSync:
     # start, which made every run depend on Alpine's CDN and pulled an unpinned
     # kubectl that could drift from the API server.
     repository: ghcr.io/bafulton/homelab-toolbox
-    tag: "1.0.6"
+    tag: "1.0.7"
     pullPolicy: IfNotPresent
 
 # The StatefulSet created signoz-db-signoz-0 on the state class. Its storage
