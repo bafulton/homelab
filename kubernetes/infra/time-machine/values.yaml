@@ -46,7 +46,7 @@ image:
   repository: mbentley/timemachine
   # A dated build of the smb variant. Upstream publishes one daily; Renovate
   # proposes the newest once a month.
-  tag: smb-20261105
+  tag: smb-20261216
   pullPolicy: IfNotPresent
 
 # Bitwarden secrets for SMB password
