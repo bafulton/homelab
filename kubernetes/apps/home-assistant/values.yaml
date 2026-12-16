@@ -80,6 +80,10 @@ home-assistant:
   configuration:
     enabled: true
     forceInit: false
+    # The chart defaults to the floating `mikefarah/yq:4`. Pinned so Renovate
+    # tracks it; 4.54.1 is the build the cluster was already running.
+    initContainer:
+      image: mikefarah/yq:4.54.1
     templateConfig: |
       default_config:
 
