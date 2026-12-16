@@ -55,6 +55,10 @@ spec:
             # Renovate tracks releases; the in-app banner would only repeat it.
             - name: VERSION_CHECK_DISABLED
               value: "true"
+            # The .local entrances are plain HTTP, so their apps' callbacks are
+            # too (home.local, media.local). Every other callback is HTTPS.
+            - name: ALLOW_INSECURE_CALLBACK_URLS
+              value: "true"
             - name: ENCRYPTION_KEY
               valueFrom:
                 secretKeyRef:
@@ -66,6 +70,15 @@ spec:
             capabilities:
               drop:
                 - ALL
+          # Pocket ID answers 503 until its database migrations finish; a
+          # major-version upgrade can take a while, so give it up to 10 minutes
+          # before the liveness probe takes over.
+          startupProbe:
+            httpGet:
+              path: /healthz
+              port: http
+            periodSeconds: 10
+            failureThreshold: 60
           readinessProbe:
             httpGet:
               path: /healthz
@@ -75,7 +88,6 @@ spec:
             httpGet:
               path: /healthz
               port: http
-            initialDelaySeconds: 10
             periodSeconds: 30
           {{- with .Values.resources }}
           resources:
@@ -86,11 +98,18 @@ spec:
           volumeMounts:
             - name: data
               mountPath: /app/data
+            # GeoLite database and default profile pictures, rebuilt on demand,
+            # and where Pocket ID runs its database upgrade tool from, so it
+            # must be writable and allow executing programs.
+            - name: cache
+              mountPath: /app/cache
             - name: tmp
               mountPath: /tmp
       volumes:
         - name: data
           persistentVolumeClaim:
             claimName: pocket-id-data
+        - name: cache
+          emptyDir: {}
         - name: tmp
           emptyDir: {}

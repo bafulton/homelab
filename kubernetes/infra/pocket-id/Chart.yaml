@@ -3,7 +3,7 @@ name: pocket-id
 description: Pocket ID - passkey OIDC provider holding the shared accounts for public services
 type: application
 version: 1.0.0
-appVersion: "2.19.1"
+appVersion: "3.1.0"
 dependencies:
   - name: gateway-route
     version: 1.0.0
