@@ -3,7 +3,7 @@ image:
   # Version and multi-platform index digest, as `<version>@sha256:<digest>`.
   # The digest is what runs; Renovate keeps both parts current. Empty omits
   # the policy.
-  tag: "1.1.0@sha256:6a64c48425c898fdd36c3807898e579dcb0f4bee12a725c500b6eb8437397e75"
+  tag: "1.1.1@sha256:5dd6f83eaa6bb1060adeec781636abbc2d96bf9b0c9fe95eb5a8fd4d1ce444d2"
 # Both Talos cluster ranges can traverse Tailscale. Additional networks
 # can have their own path limits. See images/route-mtu/README.md.
 routes:
