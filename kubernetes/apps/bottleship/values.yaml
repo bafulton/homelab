@@ -318,3 +318,10 @@ signoz-alerts:
       op: "<"
       threshold: 1
       for: 10m0s
+
+# Image for templates/permissions-fix.yaml. Kept here, not in the template,
+# because Renovate reads values.yaml but not templates/.
+permissionsFix:
+  image:
+    repository: busybox
+    tag: "1.36.1"

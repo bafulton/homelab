@@ -15,25 +15,28 @@ jq -e --argjson net "$network" '
     [.[] | select(.mtu == 1280) | .cidr] | length == 0)
 ' <<<"$routes" >/dev/null || { echo "Check route MTUs and CIDRs against Talos and Tailscale" >&2; exit 1; }
 
-if helm template route-mtu "$chart" --include-crds --set image.digest=bad >/dev/null 2>&1; then
-  echo "Accepted an unpinned installer image" >&2
-  exit 1
-fi
-digest=$(yq -r .image.digest "$chart/values.yaml")
+# A tag without a digest, or a malformed digest, must not render.
+for unpinned in 1.1.0 "1.1.0@sha256:bad"; do
+  if helm template route-mtu "$chart" --include-crds --set image.tag="$unpinned" >/dev/null 2>&1; then
+    echo "Accepted an unpinned installer image: $unpinned" >&2
+    exit 1
+  fi
+done
+tag=$(yq -r '.image.tag // ""' "$chart/values.yaml")
 # Keep the active render covered even when the policy is disabled for rollback.
-digest=${digest:-sha256:$(printf '%064d' 0)}
+tag=${tag:-0.0.0@sha256:$(printf '%064d' 0)}
 check_render() {
   local expected=$1
   shift
-  helm template route-mtu "$chart" --include-crds --set image.digest="$digest" "$@" |
-    yq -o=json '.' | jq -es --arg digest "$digest" --argjson expected "$expected" '
+  helm template route-mtu "$chart" --include-crds --set image.tag="$tag" "$@" |
+    yq -o=json '.' | jq -es --arg tag "$tag" --argjson expected "$expected" '
       .[0].spec.mutations[0].jsonPatch.expression as $patch |
       ($patch | capture("command: (?<args>.*),") | .args | fromjson) as $cmd |
       length == 2 and
       .[0].kind == "MutatingAdmissionPolicy" and
       .[1].kind == "MutatingAdmissionPolicyBinding" and
       .[0].metadata.name == .[1].spec.policyName and
-      ($patch | contains($digest)) and
+      ($patch | contains($tag)) and
       $cmd[:2] == ["/route-mtu", "install"] and
       ($cmd[2] | fromjson) == {type:"route-mtu", routes:$expected}
     ' >/dev/null

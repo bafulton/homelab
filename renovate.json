@@ -109,9 +109,10 @@
       "automerge": false
     },
     {
-      "description": "Talos in its own PR, never automerge. Merging it makes tuppr roll the new version onto every node, so it must land before the matching Kubernetes bump. One PR per minor: Talos only supports upgrading one minor at a time and tuppr does not check",
+      "description": "Talos, and the talosctl image the etcd backup runs, in its own PR, never automerge. Merging it makes tuppr roll the new version onto every node, so it must land before the matching Kubernetes bump. One PR per minor: Talos only supports upgrading one minor at a time and tuppr does not check",
       "matchPackageNames": [
-        "siderolabs/talos"
+        "siderolabs/talos",
+        "ghcr.io/siderolabs/talosctl"
       ],
       "groupName": "talos",
       "separateMultipleMinor": true,
@@ -152,6 +153,17 @@
       "automerge": false
     },
     {
+      "description": "Time Machine's image has one dated tag per day (smb-YYYYMMDD). Read the date as the version, propose the newest once a month rather than daily, and never automerge any update: merge by hand when no Mac is backing up",
+      "matchPackageNames": [
+        "mbentley/timemachine"
+      ],
+      "versioning": "regex:^smb-(?<major>\\d{8})$",
+      "schedule": [
+        "* * 1 * *"
+      ],
+      "automerge": false
+    },
+    {
       "description": "Gateway API CRDs (k3s's gateway-api-crd chart, in traefik-crds), never automerged: every Gateway and HTTPRoute depends on them, and a release can tighten validation on existing routes or move an API version. Read the upstream release notes and check the routes first",
       "matchDepNames": [
         "gateway-api-crd"
@@ -162,6 +174,20 @@
       "description": "intel-device-plugins-operator pinned at 0.37.1, never automerged: 0.37.2's GPU plugin DaemonSet runs with -prefix=/host but drops the sysfs mount, breaking gpu.intel.com/i915 discovery (and Jellyfin transcoding). Tracked upstream: intel/intel-device-plugins-for-kubernetes#2416. Bump by hand once a patch release ships",
       "matchDepNames": [
         "intel-device-plugins-operator"
+      ],
+      "automerge": false
+    },
+    {
+      "description": "Pocket ID: treat v2's -distroless tags and v3's plain tags as one series. v3 made distroless the default image and stopped publishing -distroless tags, so without this Renovate offers no v3 update. Remove once the tag has no suffix",
+      "matchPackageNames": [
+        "ghcr.io/pocket-id/pocket-id"
+      ],
+      "versioning": "regex:^v(?<major>\\d+)\\.(?<minor>\\d+)\\.(?<patch>\\d+)(?:-distroless)?$"
+    },
+    {
+      "description": "route-mtu, by hand, never automerge: it installs into every Flannel pod, so the image is pre-pulled on each node and Flannel is recreated one node at a time (kubernetes/infra/route-mtu/README.md, \"Install or upgrade\")",
+      "matchPackageNames": [
+        "ghcr.io/bafulton/route-mtu"
       ],
       "automerge": false
     }

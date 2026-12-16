@@ -108,6 +108,16 @@ garage:
   # post-upgrade hook and is idempotent (every garage command is `|| true`).
   clusterConfig:
     enabled: true
+    # The configure Job's busybox images, pinned so Renovate tracks them (the
+    # chart defaults to the floating `musl` and `latest` tags). The tools
+    # image's busybox is copied into the garage container, so it must stay
+    # the static musl build.
+    toolsImage:
+      repository: busybox
+      tag: 1.38.0-musl
+    configureImage:
+      repository: busybox
+      tag: 1.38.0
     layout:
       enabled: true
       zone: rpi5
@@ -158,3 +168,10 @@ gateway-route:
       service:
         name: garage-webui
         port: 3909
+
+# Image for templates/permissions-fix.yaml. Kept here, not in the template,
+# because Renovate reads values.yaml but not templates/.
+permissionsFix:
+  image:
+    repository: busybox
+    tag: "1.36.1"

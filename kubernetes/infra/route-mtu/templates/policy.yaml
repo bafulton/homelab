@@ -1,8 +1,8 @@
-{{- if .Values.image.digest }}
-{{- if not (regexMatch "^sha256:[a-f0-9]{64}$" .Values.image.digest) }}
-{{- fail "route-mtu requires a published multi-architecture image.digest (sha256:...)" }}
+{{- if .Values.image.tag }}
+{{- if not (regexMatch "^[A-Za-z0-9_][A-Za-z0-9_.-]*@sha256:[a-f0-9]{64}$" .Values.image.tag) }}
+{{- fail "route-mtu requires image.tag as <version>@sha256:<multi-architecture index digest>" }}
 {{- end }}
-{{- $image := printf "%s@%s" .Values.image.repository .Values.image.digest }}
+{{- $image := printf "%s:%s" .Values.image.repository .Values.image.tag }}
 {{- $config := dict "type" "route-mtu" "routes" (required "route-mtu requires at least one route" .Values.routes) }}
 apiVersion: admissionregistration.k8s.io/v1
 kind: MutatingAdmissionPolicy

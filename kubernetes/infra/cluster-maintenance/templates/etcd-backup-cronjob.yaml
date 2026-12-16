@@ -37,7 +37,7 @@ spec:
             # The talosconfig's endpoint is the talos service in the default
             # namespace; the node to snapshot is still named explicitly.
             - name: snapshot
-              image: "{{ .Values.etcdBackup.talosctl.repository }}:{{ .Values.etcdBackup.talosctl.tag }}"
+              image: "{{ .Values.etcdBackup.talosctlImage.repository }}:{{ .Values.etcdBackup.talosctlImage.tag }}"
               args: ["--nodes", {{ .Values.etcdBackup.node | quote }}, "etcd", "snapshot", "/backup/etcd.snapshot"]
               env:
                 - name: TALOSCONFIG
@@ -50,7 +50,7 @@ spec:
                   mountPath: /backup
           containers:
             - name: upload
-              image: "{{ .Values.etcdBackup.rclone.repository }}:{{ .Values.etcdBackup.rclone.tag }}"
+              image: "{{ .Values.etcdBackup.rcloneImage.repository }}:{{ .Values.etcdBackup.rcloneImage.tag }}"
               command:
                 - /bin/sh
                 - -c

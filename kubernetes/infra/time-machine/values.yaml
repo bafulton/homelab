@@ -44,8 +44,9 @@ timemachine:
 # Samba image configuration
 image:
   repository: mbentley/timemachine
-  # renovate: datasource=docker depName=mbentley/timemachine
-  tag: smb
+  # A dated build of the smb variant. Upstream publishes one daily; Renovate
+  # proposes the newest once a month.
+  tag: smb-20261105
   pullPolicy: IfNotPresent
 
 # Bitwarden secrets for SMB password

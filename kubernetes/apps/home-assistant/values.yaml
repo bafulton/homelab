@@ -80,6 +80,10 @@ home-assistant:
   configuration:
     enabled: true
     forceInit: false
+    # The chart defaults to the floating `mikefarah/yq:4`. Pinned so Renovate
+    # tracks it; 4.54.1 is the build the cluster was already running.
+    initContainer:
+      image: mikefarah/yq:4.54.1
     templateConfig: |
       default_config:
 
@@ -159,7 +163,6 @@ aircast:
   enabled: true
   image:
     repository: 1activegeek/airconnect
-    # renovate: datasource=docker depName=1activegeek/airconnect
     tag: "1.12.5"
     pullPolicy: IfNotPresent
   resources:
@@ -177,7 +180,6 @@ matterServer:
   image:
     # Image moved from home-assistant-libs to matter-js org
     repository: ghcr.io/matter-js/python-matter-server
-    # renovate: datasource=docker depName=ghcr.io/matter-js/python-matter-server
     tag: "8.1.2"
     pullPolicy: IfNotPresent
   persistence:
