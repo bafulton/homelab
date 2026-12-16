@@ -4,6 +4,7 @@
     "config:recommended"
   ],
   "prConcurrentLimit": 25,
+  "rebaseWhen": "conflicted",
   "gitIgnoredAuthors": [
     "homelab-version-bot@users.noreply.github.com"
   ],

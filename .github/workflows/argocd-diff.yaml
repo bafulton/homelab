@@ -6,6 +6,9 @@ on:
     paths:
       - 'kubernetes/**'
       - 'charts/**'
+      # Run on changes to this workflow too, so a diff-preview image bump is
+      # tested (and can automerge) like any other change.
+      - '.github/workflows/argocd-diff.yaml'
 
 jobs:
   diff:
