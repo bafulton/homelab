@@ -7,10 +7,28 @@ GitOps continuous delivery for Kubernetes. Watches this repo and automatically s
 `https://argocd.catfish-mountain.com` (requires the Tailscale `group:admins` grant through
 [traefik-admin](../traefik-admin/README.md))
 
-## Credentials
+## Sign-in
+
+**Log in via Pocket ID** signs in members of the Pocket ID `admins` group as
+Argo CD admins. Pocket ID refuses everyone else.
+
+The local `admin` account is the break-glass login for when Pocket ID is down:
 
 - **Username**: `admin`
 - **Password**: Set during cluster bootstrap (stored in `argocd-secret`)
+
+### Pocket ID sign-in
+
+The OIDC client in Pocket ID (**OIDC Clients**):
+
+- **Callback URL**: `https://argocd.catfish-mountain.com/auth/callback`
+- **Public Client**: off
+- **PKCE**: on
+- **Allowed User Groups**: `admins`
+
+Its client ID is `clientID` in `oidc.config` in `values.yaml`. Its secret is in
+Bitwarden, merged into `argocd-secret` as `oidc.pocket-id.clientSecret`.
+`policy.csv` maps the `admins` group to `role:admin`.
 
 ## Persistent OutOfSync Noise
 

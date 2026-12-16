@@ -45,6 +45,8 @@ bitwarden-secret:
         name: argocd-secret
       data:
         webhook.github.secret: "1386d7aa-4c3c-4e6e-ac7f-b3c70119021a"
+        # The Argo CD client's secret in Pocket ID (README.md, "Pocket ID sign-in").
+        oidc.pocket-id.clientSecret: "BITWARDEN_SECRET_UUID"
 
 # Suppress persistent drift from ESO updating ExternalSecret status fields on each refresh.
 # argocd-redis-secret-init SA/Role/RoleBinding are Helm hook artifacts — they are recreated
@@ -61,9 +63,31 @@ argo-cd:
   # A complete list of values can be found here:
   # https://github.com/argoproj/argo-helm/blob/main/charts/argo-cd/values.yaml
 
+  global:
+    # Argo CD's external URL, which the Pocket ID callback is built from.
+    domain: argocd.catfish-mountain.com
+
   configs:
     secret:
       createSecret: false
+
+    cm:
+      # Sign-in through Pocket ID, using Argo CD's own OIDC client (no Dex).
+      # Pocket ID only lets members of the client's allowed group (`admins`)
+      # sign in. The local `admin` account stays enabled as the break-glass
+      # login for when Pocket ID is down.
+      oidc.config: |
+        name: Pocket ID
+        issuer: https://auth.fultonhuffman.com
+        clientID: POCKET_ID_CLIENT_ID
+        clientSecret: $oidc.pocket-id.clientSecret
+        enablePKCEAuthentication: true
+        requestedScopes: ["openid", "profile", "email", "groups"]
+
+    rbac:
+      # Pocket ID's `groups` claim carries the user's group names.
+      policy.csv: |
+        g, admins, role:admin
 
     params:
       # Disable TLS on ArgoCD server - safe because it's behind Tailscale Ingress
@@ -134,17 +158,9 @@ argo-cd:
       limits:
         memory: 128Mi
 
+  # Sign-in goes straight to Pocket ID through oidc.config above.
   dex:
-    # Pin to beelink — argocd-dex exits immediately with SIGSEGV (exit 139)
-    # on rpi5; works fine on beelink. Cause unknown.
-    nodeSelector:
-      kubernetes.io/hostname: beelink
-    resources:
-      requests:
-        memory: 32Mi
-        cpu: 10m
-      limits:
-        memory: 128Mi
+    enabled: false
 
   redis:
     resources:
