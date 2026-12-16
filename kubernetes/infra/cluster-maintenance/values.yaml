@@ -83,7 +83,7 @@ etcdBackup:
   # Renovate reads a repository/tag pair only under a key ending in "image".
   talosctlImage:
     repository: ghcr.io/siderolabs/talosctl
-    tag: v1.14.4
+    tag: v1.14.8
   rcloneImage:
     repository: rclone/rclone
     tag: "1.75.2"
