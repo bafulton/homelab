@@ -159,7 +159,6 @@ aircast:
   enabled: true
   image:
     repository: 1activegeek/airconnect
-    # renovate: datasource=docker depName=1activegeek/airconnect
     tag: "1.12.5"
     pullPolicy: IfNotPresent
   resources:
@@ -177,7 +176,6 @@ matterServer:
   image:
     # Image moved from home-assistant-libs to matter-js org
     repository: ghcr.io/matter-js/python-matter-server
-    # renovate: datasource=docker depName=ghcr.io/matter-js/python-matter-server
     tag: "8.1.2"
     pullPolicy: IfNotPresent
   persistence:

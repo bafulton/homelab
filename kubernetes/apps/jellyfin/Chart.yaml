@@ -6,7 +6,6 @@ version: 1.0.0
 appVersion: "10.11.5"
 dependencies:
   - name: jellyfin
-    # renovate: datasource=helm registryUrl=https://jellyfin.github.io/jellyfin-helm
     version: 3.7.0
     repository: https://jellyfin.github.io/jellyfin-helm
   - name: gateway-route

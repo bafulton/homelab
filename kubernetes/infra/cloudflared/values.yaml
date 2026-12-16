@@ -8,7 +8,6 @@ bitwarden-secret:
         token: "d2f5ee49-1c69-4fc3-b286-b3e10043a1d0"
 
 cloudflared:
-  # renovate: datasource=docker depName=cloudflare/cloudflared
   image: cloudflare/cloudflared:2026.12.0
   replicas: 2
   resources:
