@@ -108,6 +108,14 @@ traefik:
     spec:
       type: LoadBalancer
       allocateLoadBalancerNodePorts: false
+      # Keep LAN clients' own addresses. MetalLB announces the address from a
+      # node running Traefik, and that node's Traefik takes the connection.
+      # With `Cluster`, kube-proxy could forward each connection to either
+      # Traefik and rewrite its source, so one browser seemed to come from a
+      # different address on each connection. That breaks sign-ins that tie
+      # their state to the client address (Home Assistant's OIDC login on
+      # home.local).
+      externalTrafficPolicy: Local
   metrics:
     prometheus:
       service:
