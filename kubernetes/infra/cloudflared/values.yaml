@@ -8,7 +8,7 @@ bitwarden-secret:
         token: "d2f5ee49-1c69-4fc3-b286-b3e10043a1d0"
 
 cloudflared:
-  image: cloudflare/cloudflared:2026.12.0
+  image: cloudflare/cloudflared:2026.12.1
   replicas: 2
   resources:
     requests:
