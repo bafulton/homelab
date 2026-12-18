@@ -46,7 +46,7 @@ bitwarden-secret:
       data:
         webhook.github.secret: "1386d7aa-4c3c-4e6e-ac7f-b3c70119021a"
         # The Argo CD client's secret in Pocket ID (README.md, "Pocket ID sign-in").
-        oidc.pocket-id.clientSecret: "BITWARDEN_SECRET_UUID"
+        oidc.pocket-id.clientSecret: "80008db6-bd02-4e91-b98c-b52401732870"
 
 # Suppress persistent drift from ESO updating ExternalSecret status fields on each refresh.
 # argocd-redis-secret-init SA/Role/RoleBinding are Helm hook artifacts — they are recreated
@@ -79,7 +79,7 @@ argo-cd:
       oidc.config: |
         name: Pocket ID
         issuer: https://auth.fultonhuffman.com
-        clientID: POCKET_ID_CLIENT_ID
+        clientID: c2bfeb4f-3334-406b-8121-77360cd444ab
         clientSecret: $oidc.pocket-id.clientSecret
         enablePKCEAuthentication: true
         requestedScopes: ["openid", "profile", "email", "groups"]
