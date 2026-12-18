@@ -32,6 +32,10 @@ Pocket ID decides who can sign in. Gameplane's Helm-configured sign-in
 doesn't request the `groups` scope, so it can't give roles by group:
 everyone who signs in is an **operator**, who can create and run servers.
 
+Removing someone from `game-servers` stops their next sign-in but leaves
+their Gameplane account and servers, and their session lasts until it
+expires. Delete the account and servers in the dashboard's **Users**.
+
 ### First admin and Pocket ID only
 
 Everyone signs in with Pocket ID; local password accounts are turned off.

@@ -38,23 +38,19 @@ page, which signs them in once without a passkey so they can register a new one.
 
 Each OIDC client in **OIDC Clients** has **Allowed User Groups** set to its
 service's group, so Pocket ID refuses to sign anyone else in to that service.
-
-| Group | Service | Client |
-|---|---|---|
-| `games` | `games.fultonhuffman.com` | `bottleship` (oauth2-proxy) |
-| `game-servers` | `server-admin.fultonhuffman.com` | `gameplane` (its own OIDC sign-in) |
+Some services also read the `groups` claim to assign roles, such as admin.
+Each group's description in **User Groups** says what membership grants; the
+service's own README documents its client and any role mapping.
 
 Removing someone from a group stops their next sign-in. Each service keeps
-its own session, which lasts until that session expires (for games, the
-oauth2-proxy cookie lifetime in `apps/bottleship/values.yaml`; for
-`gameplane`, Gameplane's session). Removing a friend from `game-servers`
-doesn't remove their Gameplane account or servers: delete those in the
-dashboard's **Users**.
+its own session until it expires, and some keep their own user accounts;
+the service's README covers revoking those.
 
 ## Adding a Service
 
 1. **OIDC Clients → Add**: callback URL from the service, **Allowed User Groups**
-   set to a new group named after the service.
+   set to a new group named after the service. Give the group a description
+   saying what membership grants.
 2. Store the client ID and secret in Bitwarden and reference them with the
    `bitwarden-secret` chart in that app.
-3. Add a row to the table above.
+3. Document the client in the service's README.
