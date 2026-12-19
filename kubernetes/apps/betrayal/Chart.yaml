@@ -1,0 +1,22 @@
+apiVersion: v2
+name: betrayal
+description: Betrayal at House on the Hill - a private browser adaptation with remote multiplayer, behind Pocket ID
+type: application
+version: 1.0.0
+appVersion: "1.0.2"
+dependencies:
+  - name: gateway-route
+    version: 1.0.0
+    repository: file://../../../charts/gateway-route
+  - name: bitwarden-secret
+    version: 1.0.0
+    repository: file://../../../charts/bitwarden-secret
+  - name: oauth2-proxy
+    version: 1.0.0
+    repository: file://../../../charts/oauth2-proxy
+  - name: longhorn-storage
+    version: 1.0.0
+    repository: file://../../../charts/longhorn-storage
+  - name: signoz-alerts
+    version: 1.0.0
+    repository: file://../../../charts/signoz-alerts
