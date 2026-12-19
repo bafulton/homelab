@@ -117,6 +117,11 @@ metadata:
     homelab.io/ingress: apps
   annotations:
     kubernetes.io/ingress.class: traefik-apps
+    # Before the routes (wave 0) that reference it, so a renamed Middleware
+    # exists before any route switches to it. A route naming a missing
+    # Middleware fails closed, with errors rather than unauthenticated
+    # access, but Argo then never shows that window.
+    argocd.argoproj.io/sync-wave: "-1"
 spec:
   forwardAuth:
     # The root path, not /oauth2/auth: /oauth2/auth answers a bare 401, while

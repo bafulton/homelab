@@ -70,7 +70,7 @@ oauth2-proxy:
       effect: PreferNoSchedule
   instances:
     - name: oauth2-proxy
-      middleware: pocket-id-auth
+      middleware: sso-auth
       host: betrayal.fultonhuffman.com
       cookieName: _betrayal_auth
 
@@ -101,7 +101,7 @@ gateway-route:
               extensionRef:
                 group: traefik.io
                 kind: Middleware
-                name: pocket-id-auth
+                name: sso-auth
           backendRefs:
             - name: betrayal
               port: 80

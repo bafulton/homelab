@@ -116,7 +116,7 @@ func TestLocalRedirectsAndAuth(t *testing.T) {
 	}
 	app := rules[1].(map[string]any)
 	auth := app["filters"].([]any)[0].(map[string]any)["extensionRef"].(map[string]any)
-	if auth["name"] != "pocket-id-auth-local" {
+	if auth["name"] != "sso-auth-local" {
 		t.Fatal("local application lacks local authentication")
 	}
 	// The mDNS advertiser publishes the route's games.local at its Gateway's
