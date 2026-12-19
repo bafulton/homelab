@@ -1,5 +1,10 @@
 namespace: metallb
 
+# PodSecurity level for the namespace; the ApplicationSet (kubernetes/appsets)
+# sets its enforce, audit and warn labels. The MetalLB speaker requires
+# privileged access for L2/ARP.
+podSecurity: privileged
+
 # IP pool for LoadBalancer services. Customize for your network:
 # - Must be in your LAN subnet
 # - Must not overlap with DHCP range or other static IPs

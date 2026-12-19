@@ -10,6 +10,11 @@
 
 # Node Feature Discovery configuration
 # Labels nodes with intel.feature.node.kubernetes.io/gpu when Intel GPU is detected
+# PodSecurity level for the namespace; the ApplicationSet (kubernetes/appsets)
+# sets its enforce, audit and warn labels. The NFD worker requires hostPath
+# volumes to detect hardware features.
+podSecurity: privileged
+
 node-feature-discovery:
   master:
     resources:

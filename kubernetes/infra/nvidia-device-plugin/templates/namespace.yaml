@@ -1,8 +1,0 @@
-# Privileged PodSecurity: the plugin mounts the kubelet's device-plugin socket
-# directory from the host.
-apiVersion: v1
-kind: Namespace
-metadata:
-  name: {{ .Release.Namespace }}
-  labels:
-    pod-security.kubernetes.io/enforce: privileged

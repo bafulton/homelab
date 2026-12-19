@@ -1,5 +1,11 @@
 namespace: signoz
 
+# PodSecurity level for the namespace; the ApplicationSet (kubernetes/appsets)
+# sets its enforce, audit and warn labels. The OTel agent DaemonSet requires
+# hostPath volumes and hostPorts for node metrics. Sets the shared signoz
+# namespace's labels; the signoz app must not set podSecurity too.
+podSecurity: privileged
+
 # Home Assistant's /api/prometheus requires auth (HA listens on its node's LAN
 # IP via hostNetwork, so only auth protects it), using a long-lived access
 # token of HA's non-admin "metrics" user. Read by the home-assistant job in

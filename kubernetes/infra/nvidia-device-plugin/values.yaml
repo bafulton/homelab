@@ -4,6 +4,11 @@
 # this app is only the plugin plus the RuntimeClass that selects that runtime.
 # See README.md.
 
+# PodSecurity level for the namespace; the ApplicationSet (kubernetes/appsets)
+# sets its enforce, audit and warn labels. The plugin mounts the kubelet's
+# device-plugin socket directory from the host.
+podSecurity: privileged
+
 nvidia-device-plugin:
   # Run under the NVIDIA runtime so the plugin sees the driver libraries (NVML).
   runtimeClassName: nvidia

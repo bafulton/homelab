@@ -1,5 +1,10 @@
 namespace: longhorn
 
+# PodSecurity level for the namespace; the ApplicationSet (kubernetes/appsets)
+# sets its enforce, audit and warn labels. Longhorn requires privileged access
+# for storage operations.
+podSecurity: privileged
+
 # Garage backup credentials for Longhorn. The key is named longhorn-backup in
 # Garage; AWS_ACCESS_KEY_ID is its key ID, which Garage requires to be in
 # GK + 24-hex form. backupTarget below keeps its us-east-1 region, which

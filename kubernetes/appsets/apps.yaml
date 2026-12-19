@@ -42,6 +42,16 @@ spec:
           {{- if and (get . "syncPolicy") (index .syncPolicy "serverSideApply") }}
           - ServerSideApply=true
           {{- end }}
+        {{- if (get . "podSecurity") }}
+        # The namespace's PodSecurity labels, from values.yaml `podSecurity`,
+        # so an app needs no Namespace template of its own. Argo CD applies
+        # these to the namespace CreateNamespace makes.
+        managedNamespaceMetadata:
+          labels:
+            pod-security.kubernetes.io/enforce: {{ .podSecurity | quote }}
+            pod-security.kubernetes.io/audit: {{ .podSecurity | quote }}
+            pod-security.kubernetes.io/warn: {{ .podSecurity | quote }}
+        {{- end }}
       {{- if or (get . "skipCrds") (get . "honorNulls") }}
       source:
         helm:

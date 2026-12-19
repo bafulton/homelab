@@ -1,5 +1,9 @@
 namespace: home-assistant
 
+# PodSecurity level for the namespace; the ApplicationSet (kubernetes/appsets)
+# sets its enforce, audit and warn labels. Required for hostNetwork pods.
+podSecurity: privileged
+
 # Gateway API HTTPRoute for public and LAN access
 # Routes through Traefik Gateway (Cloudflare Tunnel for public, MetalLB for LAN)
 gateway-route:

@@ -1,5 +1,10 @@
 namespace: node-exporter
 
+# PodSecurity level for the namespace; the ApplicationSet (kubernetes/appsets)
+# sets its enforce, audit and warn labels. Node exporter requires hostPath
+# volumes for /sys and /proc.
+podSecurity: privileged
+
 prometheus-node-exporter:
   # Prometheus annotations for auto-discovery by signoz-k8s-infra
   podAnnotations:

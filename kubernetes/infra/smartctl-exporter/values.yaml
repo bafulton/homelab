@@ -1,5 +1,10 @@
 namespace: smartctl-exporter
 
+# PodSecurity level for the namespace; the ApplicationSet (kubernetes/appsets)
+# sets its enforce, audit and warn labels. smartctl-exporter requires
+# privileged access to read disk SMART data.
+podSecurity: privileged
+
 prometheus-smartctl-exporter:
   # Use community multi-arch image (official image is amd64-only)
   # https://github.com/prometheus-community/smartctl_exporter/issues/105

@@ -15,6 +15,13 @@
 
 namespace: garage
 
+# PodSecurity level for the namespace; the ApplicationSet (kubernetes/appsets)
+# sets its enforce, audit and warn labels. Only the permissions-fix Job needs
+# it: it mounts /var/mnt/usb as a direct hostPath to chown the Garage
+# directories. Baseline PodSecurity blocks direct hostPath volumes but permits
+# PVCs backed by hostPath PVs, which is how Garage itself gets its storage.
+podSecurity: privileged
+
 # Rotating rpcSecret/adminToken in Bitwarden does not roll the pods: the chart
 # stamps no checksum/secret annotation when the secret comes from an external
 # Secret (garage.secret.create: false), so restart garage-0 by hand afterwards.

@@ -14,6 +14,14 @@
 
 namespace: bottleship
 
+# PodSecurity level for the namespace; the ApplicationSet (kubernetes/appsets)
+# sets its enforce, audit and warn labels. Only local-storage's permissions
+# Job needs it: it mounts /var/mnt/usb as a direct hostPath to create the
+# bundle directory. Baseline PodSecurity blocks direct hostPath volumes but
+# permits PVCs backed by hostPath PVs, which is how BottleShip itself gets its
+# storage.
+podSecurity: privileged
+
 # Published by ievans/bottleship for each release. Renovate opens the bump PR,
 # never automerged: the restart ends every game in progress (README.md,
 # "Updating BottleShip").
