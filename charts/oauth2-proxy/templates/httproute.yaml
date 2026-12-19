@@ -13,8 +13,8 @@ the one that helper requires for that class.
 {{- $gateways := dict "apps" (dict "name" "traefik-apps" "namespace" "traefik-apps" "listeners" (list "web")) }}
 {{- range $instance := .Values.instances }}
 {{- $route := dict "access" "apps" }}
-{{- with $instance.listeners }}
-{{- $_ := set $route "listeners" . }}
+{{- if hasKey $instance "listeners" }}
+{{- $_ := set $route "listeners" $instance.listeners }}
 {{- end }}
 {{- $parents := include "gateway-route.parentRefs" (dict "root" (dict "Values" (dict "gateways" $gateways)) "route" $route) }}
 ---
