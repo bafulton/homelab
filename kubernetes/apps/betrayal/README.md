@@ -9,7 +9,7 @@ it runs in the cluster.
 
 | Method | URL | Notes |
 |--------|-----|-------|
-| Public | `https://betrayal.fultonhuffman.com` | Via Cloudflare Tunnel → Traefik, signed in through Pocket ID (group `betrayal`) |
+| Public | `https://betrayal.fultonhuffman.com` | Via Cloudflare Tunnel → Traefik, signed in through Pocket ID (group `app-betrayal`) |
 
 No LAN route and no mDNS. Everything sits behind sign-in, oauth2-proxy's own
 `/oauth2/` endpoints aside: the game has no accounts of its own, and its
@@ -26,7 +26,7 @@ In Pocket ID, **OIDC Clients → Add**:
 - **Callback URLs**: `https://betrayal.fultonhuffman.com/oauth2/callback`
 - **Public Client**: off. oauth2-proxy needs a client secret
 - **PKCE**: on
-- **Allowed User Groups**: `betrayal` (create the group first)
+- **Allowed User Groups**: `app-betrayal` (create the group first)
 
 Put the client ID in `oauth2Proxy.clientId`, and the client secret and a new
 cookie secret in Bitwarden, referenced in `values.yaml`.
