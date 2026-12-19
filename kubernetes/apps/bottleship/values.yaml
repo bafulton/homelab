@@ -161,11 +161,11 @@ oauth2-proxy:
       effect: PreferNoSchedule
   instances:
     - name: oauth2-proxy
-      middleware: pocket-id-auth
+      middleware: sso-auth
       host: games.fultonhuffman.com
       cookieName: _games_auth
     - name: oauth2-proxy-local
-      middleware: pocket-id-auth-local
+      middleware: sso-auth-local
       host: games.local
       cookieName: _games_local_auth
 
@@ -200,7 +200,7 @@ gateway-route:
               extensionRef:
                 group: traefik.io
                 kind: Middleware
-                name: pocket-id-auth
+                name: sso-auth
           backendRefs:
             - name: bottleship-lan
               port: 9001
@@ -213,7 +213,7 @@ gateway-route:
               extensionRef:
                 group: traefik.io
                 kind: Middleware
-                name: pocket-id-auth
+                name: sso-auth
           backendRefs:
             - name: bottleship
               port: 80
@@ -258,7 +258,7 @@ gateway-route:
               extensionRef:
                 group: traefik.io
                 kind: Middleware
-                name: pocket-id-auth-local
+                name: sso-auth-local
           backendRefs:
             - name: bottleship-lan
               port: 9001
@@ -271,7 +271,7 @@ gateway-route:
               extensionRef:
                 group: traefik.io
                 kind: Middleware
-                name: pocket-id-auth-local
+                name: sso-auth-local
           backendRefs:
             - name: bottleship
               port: 80

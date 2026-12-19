@@ -29,7 +29,7 @@ oauth2-proxy:
   clientId: "<pocket id client id>"
   instances:
     - name: oauth2-proxy
-      middleware: pocket-id-auth
+      middleware: sso-auth
       host: myapp.fultonhuffman.com
       cookieName: _myapp_auth
 
@@ -60,7 +60,7 @@ gateway-route:
               extensionRef:
                 group: traefik.io
                 kind: Middleware
-                name: pocket-id-auth
+                name: sso-auth
           backendRefs:
             - name: myapp
               port: 80
@@ -72,6 +72,14 @@ In Pocket ID, **OIDC Clients → Add**, with one callback per instance
 (`https://<host>/oauth2/callback`), **Public Client** off (oauth2-proxy
 refuses to start without a client secret), **PKCE** on, and the app's group
 under **Allowed User Groups**.
+
+## Naming
+
+Apps name their Middlewares `sso-auth` (and `sso-auth-local` for a second,
+LAN instance), for what the filter does rather than who does it, so no route
+names the identity provider. Replacing Pocket ID means changing `issuerUrl`
+here and each app's OIDC client and secrets, not its routes. (Routes do name
+the proxy: `/oauth2/` goes to the instance's Service.)
 
 ## Instances
 

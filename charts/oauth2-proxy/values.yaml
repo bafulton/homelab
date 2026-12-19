@@ -35,6 +35,6 @@ resources:
 # callback URL and the cookie are bound to the host. Required.
 instances: []
   # - name: oauth2-proxy          # Deployment and Service; route /oauth2/ here
-  #   middleware: pocket-id-auth  # Middleware for the route's ExtensionRef filter
+  #   middleware: sso-auth  # Middleware for the route's ExtensionRef filter
   #   host: myapp.fultonhuffman.com
   #   cookieName: _myapp_auth
