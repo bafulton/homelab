@@ -8,6 +8,15 @@
   "gitIgnoredAuthors": [
     "homelab-version-bot@users.noreply.github.com"
   ],
+  "hostRules": [
+    {
+      "description": "GHCR as bafulton, for private images such as Betrayal's (ghcr.io/jeremiahfulton/...), which the Renovate app's own token cannot read. The token (classic PAT, read:packages only) is the Mend secret GHCR_READ_PACKAGES. If it expires, lookups of private images fail silently: no update PRs, and no Dependency Dashboard to say so",
+      "matchHost": "ghcr.io",
+      "hostType": "docker",
+      "username": "bafulton",
+      "password": "{{ secrets.GHCR_READ_PACKAGES }}"
+    }
+  ],
   "customManagers": [
     {
       "customType": "regex",
