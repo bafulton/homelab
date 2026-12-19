@@ -106,18 +106,37 @@ func TestLocalRedirectsAndAuth(t *testing.T) {
 		t.Fatal("BottleShip must use shared local listener")
 	}
 
-	rules := spec(local)["rules"].([]any)
-	callback := rules[0].(map[string]any)
+	// The sign-in callback is the oauth2-proxy chart's own route, on the same
+	// listener and host, so it is reachable before there is a session.
+	callbackRoute := findResource(t, docs, "HTTPRoute", "bottleship-oauth2-proxy-local")
+	if !reflect.DeepEqual(spec(callbackRoute)["parentRefs"], parents) ||
+		!reflect.DeepEqual(spec(callbackRoute)["hostnames"], []any{"games.local"}) {
+		t.Fatal("local callback must share the local route's listener and host")
+	}
+	callbackRules := spec(callbackRoute)["rules"].([]any)
+	if len(callbackRules) != 1 {
+		t.Fatal("callback route must only carry the callback")
+	}
+	callback := callbackRules[0].(map[string]any)
 	if _, ok := callback["filters"]; ok {
 		t.Fatal("callback must be reachable before authentication")
+	}
+	if path := callback["matches"].([]any)[0].(map[string]any)["path"].(map[string]any); path["value"] != "/oauth2/" {
+		t.Fatalf("callback route matches %v, not /oauth2/", path["value"])
 	}
 	if callback["backendRefs"].([]any)[0].(map[string]any)["name"] != "oauth2-proxy-local" {
 		t.Fatal("local callback went to public proxy")
 	}
-	app := rules[1].(map[string]any)
-	auth := app["filters"].([]any)[0].(map[string]any)["extensionRef"].(map[string]any)
-	if auth["name"] != "sso-auth-local" {
-		t.Fatal("local application lacks local authentication")
+	// Every application rule is behind the local Middleware.
+	for _, raw := range spec(local)["rules"].([]any) {
+		filters, _ := raw.(map[string]any)["filters"].([]any)
+		if len(filters) == 0 {
+			t.Fatal("local application rule lacks authentication")
+		}
+		auth := filters[0].(map[string]any)["extensionRef"].(map[string]any)
+		if auth["name"] != "sso-auth-local" {
+			t.Fatal("local application lacks local authentication")
+		}
 	}
 	// The mDNS advertiser publishes the route's games.local at its Gateway's
 	// address, so no IP is copied into the annotations.

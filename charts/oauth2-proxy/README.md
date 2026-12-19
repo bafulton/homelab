@@ -1,8 +1,10 @@
 # oauth2-proxy
 
 Puts an app's routes behind Pocket ID sign-in. For each hostname it creates an
-oauth2-proxy Deployment and Service, and a Traefik `forwardAuth` Middleware
-that asks the proxy about every request. A valid session cookie gets a 202
+oauth2-proxy Deployment and Service, a Traefik `forwardAuth` Middleware that
+asks the proxy about every request, and an HTTPRoute for the host's `/oauth2/`
+paths (the sign-in callback and sign-out), which reach the proxy without the
+filter. A valid session cookie gets a 202
 and the request continues to the app; anything else gets a 302 to Pocket ID,
 which Traefik passes back to the browser. Pocket ID refuses the sign-in unless
 the user is in the client's allowed groups, so group membership is the whole
@@ -32,6 +34,7 @@ oauth2-proxy:
       middleware: sso-auth
       host: myapp.fultonhuffman.com
       cookieName: _myapp_auth
+      # listeners: [web, edge]   # if the app's route overrides its listeners
 
 bitwarden-secret:
   secrets:
@@ -46,13 +49,8 @@ gateway-route:
     - name: public
       access: apps
       hostnames: [myapp.fultonhuffman.com]
+      # No /oauth2/ rule: the chart routes it.
       rules:
-        # Sign-in callback and sign-out: reachable before there is a session.
-        - matches:
-            - path: { type: PathPrefix, value: /oauth2/ }
-          backendRefs:
-            - name: oauth2-proxy
-              port: 4180
         - matches:
             - path: { type: PathPrefix, value: / }
           filters:
@@ -65,6 +63,20 @@ gateway-route:
             - name: myapp
               port: 80
 ```
+
+The app needs the `gateway-route` dependency too, as any app with a route has:
+the chart builds its callback route's parents with that chart's helper, so it
+is validated exactly like the app's own routes.
+
+## Callback Route
+
+Each instance gets an HTTPRoute `<release>-<instance name>` for `<host>` +
+`/oauth2/`, straight to the proxy's Service with no filter: the browser arrives
+there from the identity provider before it has a session. Gateway API merges it
+with the app's route for the same host and listener, and the longer path prefix
+wins, so `/oauth2/` reaches the proxy and everything else the app's
+filtered rules. Set `listeners` to match the app's route when that route
+overrides them; the default is the apps entrance, `web`.
 
 ## Pocket ID Client
 
@@ -96,6 +108,7 @@ its own instance. BottleShip runs two, `games.fultonhuffman.com` and
 | `instances[].middleware` | Middleware name for the route's `ExtensionRef` filter | Required |
 | `instances[].host` | Hostname; the callback is `https://<host>/oauth2/callback` | Required |
 | `instances[].cookieName` | Session cookie name, unique per instance | Required |
+| `instances[].listeners` | Listeners for the callback route; match the app's route | `[web]` |
 | `cookieExpire` | How long a sign-in lasts, and how long a group removal takes to apply | `12h` |
 | `secretName` | Secret with `OAUTH2_PROXY_CLIENT_SECRET` and `OAUTH2_PROXY_COOKIE_SECRET` | `oauth2-proxy` |
 | `issuerUrl` | Pocket ID issuer | `https://auth.fultonhuffman.com` |

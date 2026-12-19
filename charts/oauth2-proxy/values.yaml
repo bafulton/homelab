@@ -31,10 +31,12 @@ resources:
   limits:
     memory: 96Mi
 
-# One oauth2-proxy Deployment, Service and Middleware per hostname: the
-# callback URL and the cookie are bound to the host. Required.
+# One oauth2-proxy Deployment, Service, Middleware and /oauth2/ callback
+# HTTPRoute per hostname: the callback URL and the cookie are bound to the
+# host. Required.
 instances: []
-  # - name: oauth2-proxy          # Deployment and Service; route /oauth2/ here
-  #   middleware: sso-auth  # Middleware for the route's ExtensionRef filter
+  # - name: oauth2-proxy          # Deployment, Service, and route <release>-<name>
+  #   middleware: sso-auth        # Middleware for the app route's ExtensionRef filter
   #   host: myapp.fultonhuffman.com
   #   cookieName: _myapp_auth
+  #   listeners: [web]            # match the app's route (default: web)
