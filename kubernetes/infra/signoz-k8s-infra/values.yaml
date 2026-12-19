@@ -1,5 +1,12 @@
 namespace: signoz
 
+# This chart owns Pod Security for the shared signoz namespace.
+# OTel agent DaemonSet requires hostPath volumes and hostPorts for node metrics
+podSecurity:
+  enforce: privileged
+  audit: privileged
+  warn: privileged
+
 # Home Assistant's /api/prometheus requires auth (HA listens on its node's LAN
 # IP via hostNetwork, so only auth protects it), using a long-lived access
 # token of HA's non-admin "metrics" user. Read by the home-assistant job in

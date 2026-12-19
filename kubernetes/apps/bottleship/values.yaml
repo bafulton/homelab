@@ -14,6 +14,13 @@
 
 namespace: bottleship
 
+# privileged is required only by local-storage's permissions Job, which mounts
+# /var/mnt/usb as a direct hostPath to create the bundle directory. Baseline
+# PodSecurity blocks direct hostPath volumes in pod specs but permits PVCs
+# backed by hostPath PVs, which is how BottleShip itself gets its storage.
+podSecurity:
+  enforce: privileged
+
 # Published by ievans/bottleship for each release. Renovate opens the bump PR,
 # never automerged: the restart ends every game in progress (README.md,
 # "Updating BottleShip").

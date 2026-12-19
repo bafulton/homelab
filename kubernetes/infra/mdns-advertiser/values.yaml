@@ -1,5 +1,9 @@
 namespace: mdns-advertiser
 
+# The advertiser uses hostNetwork to answer mDNS queries.
+podSecurity:
+  enforce: privileged
+
 image:
   # Built from images/mdns-advertiser/ by .github/workflows/build-images.yaml.
   # Deps are resolved at build time, so a base-image bump fails CI instead of

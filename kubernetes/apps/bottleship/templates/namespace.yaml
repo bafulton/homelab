@@ -1,10 +1,11 @@
-# privileged is required only by local-storage's permissions Job, which mounts
-# /var/mnt/usb as a direct hostPath to create the bundle directory. Baseline
-# PodSecurity blocks direct hostPath volumes in pod specs but permits PVCs
-# backed by hostPath PVs, which is how BottleShip itself gets its storage.
 apiVersion: v1
 kind: Namespace
 metadata:
   name: {{ .Release.Namespace }}
+  annotations:
+    # Protect the namespace during the handoff to managedNamespaceMetadata.
+    argocd.argoproj.io/sync-options: Prune=false,Delete=false,ServerSideApply=true
   labels:
-    pod-security.kubernetes.io/enforce: privileged
+    {{- range $mode, $level := .Values.podSecurity }}
+    pod-security.kubernetes.io/{{ $mode }}: {{ $level | quote }}
+    {{- end }}

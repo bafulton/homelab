@@ -1,3 +1,7 @@
+# NFD worker requires hostPath volumes to detect hardware features
+podSecurity:
+  enforce: privileged
+
 # Intel Device Plugins for Kubernetes
 # Enables hardware acceleration (Intel QuickSync) for media transcoding
 #

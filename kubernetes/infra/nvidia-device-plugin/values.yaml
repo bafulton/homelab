@@ -1,3 +1,8 @@
+# Privileged PodSecurity: the plugin mounts the kubelet's device-plugin socket
+# directory from the host.
+podSecurity:
+  enforce: privileged
+
 # NVIDIA device plugin: advertises each NVIDIA GPU as an allocatable
 # nvidia.com/gpu resource. The driver and container runtime come from Talos
 # system extensions (nonfree-kmod-nvidia-lts, nvidia-container-toolkit-lts), so
