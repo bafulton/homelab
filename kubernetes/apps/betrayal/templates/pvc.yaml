@@ -1,0 +1,13 @@
+# Playtest reports (values.yaml, `playtestComments`). Retained by the `config`
+# class if the PVC is ever deleted.
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: betrayal-playtest-comments
+spec:
+  accessModes:
+    - ReadWriteOnce
+  storageClassName: {{ .Values.playtestComments.storageClass }}
+  resources:
+    requests:
+      storage: {{ .Values.playtestComments.size }}
