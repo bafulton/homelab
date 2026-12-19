@@ -142,9 +142,9 @@ games:
     enabled: true
 
 # Pocket ID sign-in (charts/oauth2-proxy): one oauth2-proxy per hostname,
-# since the callback and the cookie are bound to the host. The routes below
-# send /oauth2/ to each proxy and filter everything else through its
-# Middleware.
+# since the callback and the cookie are bound to the host. The chart routes
+# each host's /oauth2/ to its proxy; the routes below filter everything else
+# through that proxy's Middleware.
 oauth2-proxy:
   # The OIDC client in Pocket ID (README.md, "Pocket ID Client"). Its ID is
   # not secret; its secret is in Bitwarden below. The client must be
@@ -164,10 +164,12 @@ oauth2-proxy:
       middleware: sso-auth
       host: games.fultonhuffman.com
       cookieName: _games_auth
+      listeners: [web, edge]
     - name: oauth2-proxy-local
       middleware: sso-auth-local
       host: games.local
       cookieName: _games_local_auth
+      listeners: [local]
 
 gateway-route:
   routes:
@@ -179,15 +181,6 @@ gateway-route:
         # listener with this hostname is the only one this route can bind to.
         - games.fultonhuffman.com
       rules:
-        # oauth2-proxy's own endpoints (sign-in callback, sign-out) must be
-        # reachable before there is a session, so they skip the auth filter.
-        - matches:
-            - path:
-                type: PathPrefix
-                value: /oauth2/
-          backendRefs:
-            - name: oauth2-proxy
-              port: 4180
         # The LAN relay's Socket.IO endpoint. Same host, so the browser sends its sign-in
         # cookie with both the long-polling and the WebSocket requests, and the same
         # filter checks it.
@@ -239,13 +232,6 @@ gateway-route:
         types:
           - type: _https._tcp
       rules:
-        - matches:
-            - path:
-                type: PathPrefix
-                value: /oauth2/
-          backendRefs:
-            - name: oauth2-proxy-local
-              port: 4180
         # The LAN relay's Socket.IO endpoint. Same host, so the browser sends its sign-in
         # cookie with both the long-polling and the WebSocket requests, and the same
         # filter checks it.

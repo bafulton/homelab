@@ -1,0 +1,48 @@
+{{- /*
+The sign-in plumbing route for each instance: <host>/oauth2/ (the callback
+from the identity provider, and sign-out) goes straight to the proxy, without
+the auth filter, since there is no session yet. The app's own route covers the
+same host from / behind the Middleware; Gateway API merges the two, and the
+longer path prefix wins, so apps never route /oauth2/ themselves.
+
+Parent refs come from gateway-route's helper, which every app with a route
+already depends on, so this route is validated exactly like the app's. Pocket
+ID protects household and public (apps) routes only; the mapping passed in is
+the one that helper requires for that class.
+*/ -}}
+{{- $gateways := dict "apps" (dict "name" "traefik-apps" "namespace" "traefik-apps" "listeners" (list "web")) }}
+{{- range $instance := .Values.instances }}
+{{- $route := dict "access" "apps" }}
+{{- if hasKey $instance "listeners" }}
+{{- $_ := set $route "listeners" $instance.listeners }}
+{{- end }}
+{{- $parents := include "gateway-route.parentRefs" (dict "root" (dict "Values" (dict "gateways" $gateways)) "route" $route) }}
+---
+apiVersion: gateway.networking.k8s.io/v1
+kind: HTTPRoute
+metadata:
+  name: {{ $.Release.Name }}-{{ $instance.name }}
+  namespace: {{ $.Release.Namespace }}
+  labels:
+    homelab.io/access: apps
+  annotations:
+    # Before the app routes (wave 0) give up their own /oauth2/ rule, so the
+    # callback is never left without a route during the switch.
+    argocd.argoproj.io/sync-wave: "-1"
+spec:
+  parentRefs:
+    {{- $parents | nindent 4 }}
+  hostnames:
+    - {{ $instance.host }}
+  rules:
+    - matches:
+        - path:
+            type: PathPrefix
+            value: /oauth2/
+      backendRefs:
+        - group: ""
+          kind: Service
+          name: {{ $instance.name }}
+          port: 4180
+          weight: 1
+{{- end }}

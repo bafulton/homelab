@@ -47,8 +47,9 @@ longhorn-storage:
       size: 1Gi
       storageClass: config
 
-# Pocket ID sign-in (charts/oauth2-proxy). The route below sends /oauth2/ to
-# the proxy and filters everything else through its Middleware.
+# Pocket ID sign-in (charts/oauth2-proxy). The chart routes /oauth2/ to the
+# proxy itself; the route below filters everything else through its
+# Middleware.
 oauth2-proxy:
   # The OIDC client in Pocket ID (README.md, "Pocket ID Client"). Its ID is
   # not secret; its secret is in Bitwarden below.
@@ -81,17 +82,8 @@ gateway-route:
       hostnames:
         - betrayal.fultonhuffman.com
       rules:
-        # oauth2-proxy's own endpoints (sign-in callback, sign-out) must be
-        # reachable before there is a session, so they skip the auth filter.
-        - matches:
-            - path:
-                type: PathPrefix
-                value: /oauth2/
-          backendRefs:
-            - name: oauth2-proxy
-              port: 4180
-        # Everything else, the game's remote-room API included. Same host, so
-        # its polling requests carry the sign-in cookie and pass the same check.
+        # Everything, the game's remote-room API included. Same host, so its
+        # polling requests carry the sign-in cookie and pass the same check.
         - matches:
             - path:
                 type: PathPrefix
