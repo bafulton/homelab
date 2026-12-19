@@ -7,8 +7,8 @@ Tailscale LoadBalancer Service tagged `tag:k8s-research-dns`.
 The shared `cluster-dns` resolver serves every `catfish-mountain.com` name and
 forwards everything else to public resolvers. A dedicated resolver lets
 researchers look up the Slurm name without being granted that. The
-[tailnet policy](../../../tailscale/policy.hujson) gives `group:household` and
-`group:researchers` TCP/UDP 53 to this tag only.
+[tailnet policy](../../../tailscale/policy.hujson) gives `group:role-household` and
+`group:role-researchers` TCP/UDP 53 to this tag only.
 
 ## Record
 
