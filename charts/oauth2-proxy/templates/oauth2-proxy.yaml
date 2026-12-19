@@ -1,12 +1,16 @@
 {{- $root := . -}}
-{{- range $instance := list
-      (dict "name" "oauth2-proxy" "middleware" "pocket-id-auth" "host" "games.fultonhuffman.com" "cookie" "_games_auth")
-      (dict "name" "oauth2-proxy-local" "middleware" "pocket-id-auth-local" "host" "games.local" "cookie" "_games_local_auth") }}
+{{- if not .Values.clientId }}
+{{- fail "oauth2-proxy: set clientId" }}
+{{- end }}
+{{- if not .Values.instances }}
+{{- fail "oauth2-proxy: list at least one instance" }}
+{{- end }}
+{{- range $instance := .Values.instances }}
 ---
 # oauth2-proxy turns Pocket ID's OIDC into a yes/no answer Traefik can ask.
 #
-# The pocket-id-auth Middleware sends every request's headers here first. A
-# valid session cookie gets a 202 and the request continues to BottleShip;
+# The instance's Middleware sends every request's headers here first. A
+# valid session cookie gets a 202 and the request continues to the app;
 # anything else gets a 302 to Pocket ID, which Traefik passes back to the
 # browser. Pocket ID refuses the sign-in unless the user is in the client's
 # allowed groups, so group membership is the whole access policy.
@@ -24,13 +28,14 @@ spec:
       labels:
         app.kubernetes.io/name: {{ $instance.name }}
     spec:
-      # Keep bottleship traffic local to avoid unnecessary hops across the internet
+      {{- with $root.Values.nodeSelector }}
       nodeSelector:
-        homelab.io/location: local
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with $root.Values.tolerations }}
       tolerations:
-        - key: homelab.io/prefer-off
-          operator: Exists
-          effect: PreferNoSchedule
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
       automountServiceAccountToken: false
       securityContext:
         runAsNonRoot: true
@@ -40,12 +45,12 @@ spec:
           type: RuntimeDefault
       containers:
         - name: {{ $instance.name }}
-          image: {{ $root.Values.oauth2Proxy.image.repository }}:{{ $root.Values.oauth2Proxy.image.tag }}
+          image: {{ $root.Values.image.repository }}:{{ $root.Values.image.tag }}
           args:
             - --http-address=0.0.0.0:4180
             - --provider=oidc
-            - --oidc-issuer-url={{ $root.Values.oauth2Proxy.issuerUrl }}
-            - --client-id={{ $root.Values.oauth2Proxy.clientId }}
+            - --oidc-issuer-url={{ $root.Values.issuerUrl }}
+            - --client-id={{ $root.Values.clientId }}
             - --code-challenge-method=S256
             - --scope=openid email profile
             - --redirect-url=https://{{ $instance.host }}/oauth2/callback
@@ -60,13 +65,13 @@ spec:
             # Pocket ID marks emails unverified when it sends no mail, and
             # nothing here relies on the address being real.
             - --insecure-oidc-allow-unverified-email=true
-            - --cookie-name={{ $instance.cookie }}
+            - --cookie-name={{ $instance.cookieName }}
             - --cookie-secure=true
-            - --cookie-expire={{ $root.Values.oauth2Proxy.cookieExpire }}
+            - --cookie-expire={{ $root.Values.cookieExpire }}
             - --silence-ping-logging=true
           envFrom:
             - secretRef:
-                name: oauth2-proxy
+                name: {{ $root.Values.secretName }}
           ports:
             - name: http
               containerPort: 4180
@@ -87,7 +92,7 @@ spec:
               port: http
             initialDelaySeconds: 10
             periodSeconds: 30
-          {{- with $root.Values.oauth2Proxy.resources }}
+          {{- with $root.Values.resources }}
           resources:
             {{- toYaml . | nindent 12 }}
           {{- end }}

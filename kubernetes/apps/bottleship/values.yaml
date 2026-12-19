@@ -141,27 +141,33 @@ games:
     genre: Shooter
     enabled: true
 
-oauth2Proxy:
-  image:
-    repository: quay.io/oauth2-proxy/oauth2-proxy
-    tag: "v7.15.6"
+# Pocket ID sign-in (charts/oauth2-proxy): one oauth2-proxy per hostname,
+# since the callback and the cookie are bound to the host. The routes below
+# send /oauth2/ to each proxy and filter everything else through its
+# Middleware.
+oauth2-proxy:
   # The OIDC client in Pocket ID (README.md, "Pocket ID Client"). Its ID is
   # not secret; its secret is in Bitwarden below. The client must be
   # confidential: oauth2-proxy's oidc provider refuses to start without a
   # client secret.
   clientId: "f68e152c-9856-4afe-b75b-50fcc90b6f5e"
-  issuerUrl: https://auth.fultonhuffman.com
-  # How long a sign-in lasts before oauth2-proxy sends the browser back to
-  # Pocket ID. Pocket ID keeps its own session, so the bounce is usually
-  # invisible, and it is where group membership is checked again, so this is
-  # also how long removing someone from `games` takes to apply.
   cookieExpire: 12h
-  resources:
-    requests:
-      memory: 32Mi
-      cpu: 10m
-    limits:
-      memory: 96Mi
+  # Keep bottleship traffic local to avoid unnecessary hops across the internet
+  nodeSelector:
+    homelab.io/location: local
+  tolerations:
+    - key: homelab.io/prefer-off
+      operator: Exists
+      effect: PreferNoSchedule
+  instances:
+    - name: oauth2-proxy
+      middleware: pocket-id-auth
+      host: games.fultonhuffman.com
+      cookieName: _games_auth
+    - name: oauth2-proxy-local
+      middleware: pocket-id-auth-local
+      host: games.local
+      cookieName: _games_local_auth
 
 gateway-route:
   routes:
