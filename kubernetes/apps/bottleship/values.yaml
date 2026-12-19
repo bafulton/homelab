@@ -280,13 +280,15 @@ gateway-route:
 # read-mostly files that gain nothing from Longhorn and would only crowd the
 # NVMe it uses for latency-sensitive state. VolSync backs them up to Garage
 # weekly, since re-making a bundle means re-installing the game.
-# templates/permissions-fix.yaml creates the directory.
 local-storage:
   pvcs:
     - name: bottleship-apps
       path: /var/mnt/usb/bottleship
       size: 100Gi
       node: beelink
+      # The server runs as 1000:1000 and bundles are copied in as that user.
+      permissions:
+        owner: "1000:1000"
       backup:
         schedule: "0 9 * * 0"  # Sundays at 4am EST (9am UTC), after jellyfin-media
         repository: volsync-bottleship-apps-restic
@@ -324,10 +326,3 @@ signoz-alerts:
       op: "<"
       threshold: 1
       for: 10m0s
-
-# Image for templates/permissions-fix.yaml. Kept here, not in the template,
-# because Renovate reads values.yaml but not templates/.
-permissionsFix:
-  image:
-    repository: busybox
-    tag: "1.38.0"

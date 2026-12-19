@@ -1,0 +1,60 @@
+{{- /*
+Creates a volume's directory and sets its owner before the PV mounts it, for
+any entry with `permissions`. fsGroup does not reliably apply ownership to
+hostPath volumes, so a container running as a non-root user would otherwise
+find its volume root-owned.
+
+A pre-install/pre-upgrade hook, so the path exists by the time the PV's
+`type: Directory` check runs. The Job mounts the path's parent (the disk's
+mount point, normally) with type: Directory too, so if the disk is not mounted
+the Job fails rather than seeding an empty directory on the root filesystem.
+
+The Job mounts a hostPath directly, which baseline PodSecurity forbids: the
+namespace must be labeled pod-security.kubernetes.io/enforce: privileged.
+*/ -}}
+{{- range $pvc := $.Values.pvcs }}
+{{- with $pvc.permissions }}
+{{- if not .owner }}
+{{- fail (printf "local-storage %s: permissions.owner is required, e.g. \"1000:1000\"" $pvc.name) }}
+{{- end }}
+{{- $target := printf "/mnt/%s" (base $pvc.path) }}
+---
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: {{ $pvc.name }}-permissions
+  namespace: {{ $.Release.Namespace }}
+  annotations:
+    "helm.sh/hook": pre-install,pre-upgrade
+    "helm.sh/hook-weight": "-5"
+    "helm.sh/hook-delete-policy": before-hook-creation
+spec:
+  template:
+    spec:
+      restartPolicy: OnFailure
+      nodeSelector:
+        kubernetes.io/hostname: {{ $pvc.node }}
+      containers:
+        - name: fix-permissions
+          image: "{{ $.Values.permissionsImage.repository }}:{{ $.Values.permissionsImage.tag }}"
+          command:
+            - sh
+            - -c
+            - |
+              set -e
+              mkdir -p {{ $target | squote }}
+              chown {{ .owner | squote }} {{ $target | squote }}
+              chmod {{ .mode | default "755" | squote }} {{ $target | squote }}
+          securityContext:
+            runAsUser: 0
+            runAsGroup: 0
+          volumeMounts:
+            - name: parent
+              mountPath: /mnt
+      volumes:
+        - name: parent
+          hostPath:
+            path: {{ dir $pvc.path }}
+            type: Directory
+{{- end }}
+{{- end }}

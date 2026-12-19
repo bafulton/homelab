@@ -5,9 +5,18 @@ pvcs: []
   #   size: 100Gi                    # Storage size (required)
   #   node: beelink                  # Node with the hostPath (required)
   #   accessMode: ReadWriteOnce      # Access mode (default: ReadWriteOnce)
+  #   permissions:                   # Optional: create the directory and set its owner
+  #     owner: "1000:1000"           #   uid:gid the app runs as (required)
+  #     mode: "755"                  #   (default: 755)
   #   backup:                        # Optional VolSync ReplicationSource
   #     schedule: "0 8 * * 0"        # Cron schedule for backups
   #     repository: my-restic-secret # Kubernetes secret name with restic config
   #     retain:
   #       weekly: 3                  # Weekly backups to keep
   #       monthly: 1                 # Monthly backups to keep
+
+# Image for the `permissions` Jobs. Renovate reads a repository/tag pair only
+# under a key ending in "image".
+permissionsImage:
+  repository: busybox
+  tag: "1.38.0"

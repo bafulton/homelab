@@ -33,6 +33,8 @@ local-storage:
       path: /var/mnt/usb/my-app     # hostPath on the node
       size: 2Ti
       node: beelink                  # Node with the disk
+      permissions:                   # Optional: create and own the directory
+        owner: "1000:1000"
       backup:                        # Optional VolSync backup
         schedule: "0 8 * * 0"        # Weekly on Sundays at 8am UTC
         repository: my-restic-secret # Kubernetes secret name
@@ -80,6 +82,14 @@ bitwarden-secret:
 | `pvcs[].node` | Node name for PV nodeAffinity | Required |
 | `pvcs[].accessMode` | Access mode | `ReadWriteOnce` |
 
+### Permissions (optional)
+
+| Key | Description | Default |
+|-----|-------------|---------|
+| `pvcs[].permissions.owner` | `uid:gid` to own the directory, e.g. `"1000:1000"` | Required with `permissions` |
+| `pvcs[].permissions.mode` | Directory mode | `755` |
+| `permissionsImage.repository` / `.tag` | Image the permissions Jobs run | `busybox` |
+
 ### Backups (optional)
 
 | Key | Description | Default |
@@ -99,11 +109,28 @@ bitwarden-secret:
 
 `copyMethod: Direct` reads the live PVC without needing a CSI snapshot — safe for read-mostly volumes like media libraries.
 
+### Permissions
+
+The PV uses `type: Directory`, so its path must already exist, and a non-root
+app needs to own it: `fsGroup` does not reliably apply ownership to hostPath
+volumes. With `permissions` set, a pre-install/pre-upgrade hook Job (an Argo CD
+PreSync hook, so it runs before every sync) creates the directory on the node
+and sets its owner and mode. It is not recursive: it fixes the directory, not
+files already in it.
+
+The Job mounts the path's parent (`/var/mnt/usb` for `/var/mnt/usb/my-app`)
+with `type: Directory` too, so if the disk is not mounted the Job fails rather
+than creating an empty directory on the root filesystem.
+
+Mounting a hostPath directly is forbidden by baseline PodSecurity, so the
+app's namespace must be labeled `pod-security.kubernetes.io/enforce: privileged`.
+
 ## Resources Created
 
 For each entry in `pvcs`:
 - **PersistentVolume**: `<name>` (cluster-scoped, hostPath, Retain policy)
 - **PersistentVolumeClaim**: `<name>` bound to the PV
+- **Job** (with `permissions`): `<name>-permissions`, a hook that creates and owns the directory
 
 ## Running a backup on demand
 
