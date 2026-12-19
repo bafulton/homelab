@@ -1,5 +1,5 @@
 apiVersion: v2
-name: pocket-id-auth
+name: oauth2-proxy
 description: Pocket ID sign-in for an app's routes - oauth2-proxy answering a Traefik ForwardAuth Middleware
 type: application
 version: 1.0.0

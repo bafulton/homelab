@@ -1,4 +1,4 @@
-# pocket-id-auth
+# oauth2-proxy
 
 Puts an app's routes behind Pocket ID sign-in. For each hostname it creates an
 oauth2-proxy Deployment and Service, and a Traefik `forwardAuth` Middleware
@@ -8,19 +8,24 @@ which Traefik passes back to the browser. Pocket ID refuses the sign-in unless
 the user is in the client's allowed groups, so group membership is the whole
 access policy.
 
+This is our own chart, not the upstream oauth2-proxy Helm chart. It is
+named for the proxy rather than the provider: oauth2-proxy speaks any OIDC
+provider, so replacing Pocket ID means changing `issuerUrl` and the client,
+not this chart.
+
 ## Usage
 
 ```yaml
 # Chart.yaml
 dependencies:
-  - name: pocket-id-auth
+  - name: oauth2-proxy
     version: 1.0.0
-    repository: file://../../../charts/pocket-id-auth
+    repository: file://../../../charts/oauth2-proxy
 ```
 
 ```yaml
 # values.yaml
-pocket-id-auth:
+oauth2-proxy:
   clientId: "<pocket id client id>"
   instances:
     - name: oauth2-proxy

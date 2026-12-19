@@ -1,15 +1,15 @@
 {{- $root := . -}}
 {{- if not .Values.clientId }}
-{{- fail "pocket-id-auth: set clientId" }}
+{{- fail "oauth2-proxy: set clientId" }}
 {{- end }}
 {{- if not .Values.instances }}
-{{- fail "pocket-id-auth: list at least one instance" }}
+{{- fail "oauth2-proxy: list at least one instance" }}
 {{- end }}
 {{- range $instance := .Values.instances }}
 ---
 # oauth2-proxy turns Pocket ID's OIDC into a yes/no answer Traefik can ask.
 #
-# The pocket-id-auth Middleware sends every request's headers here first. A
+# The instance's Middleware sends every request's headers here first. A
 # valid session cookie gets a 202 and the request continues to the app;
 # anything else gets a 302 to Pocket ID, which Traefik passes back to the
 # browser. Pocket ID refuses the sign-in unless the user is in the client's

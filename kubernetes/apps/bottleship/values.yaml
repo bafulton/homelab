@@ -141,11 +141,11 @@ games:
     genre: Shooter
     enabled: true
 
-# Pocket ID sign-in (charts/pocket-id-auth): one oauth2-proxy per hostname,
+# Pocket ID sign-in (charts/oauth2-proxy): one oauth2-proxy per hostname,
 # since the callback and the cookie are bound to the host. The routes below
 # send /oauth2/ to each proxy and filter everything else through its
 # Middleware.
-pocket-id-auth:
+oauth2-proxy:
   # The OIDC client in Pocket ID (README.md, "Pocket ID Client"). Its ID is
   # not secret; its secret is in Bitwarden below. The client must be
   # confidential: oauth2-proxy's oidc provider refuses to start without a
