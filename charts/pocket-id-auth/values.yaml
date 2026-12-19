@@ -1,0 +1,40 @@
+# Shared by every app behind Pocket ID, so Renovate bumps it here once.
+# Renovate reads a repository/tag pair only under a key ending in "image".
+image:
+  repository: quay.io/oauth2-proxy/oauth2-proxy
+  tag: "v7.15.6"
+
+issuerUrl: https://auth.fultonhuffman.com
+
+# The app's OIDC client in Pocket ID. Not secret. Required.
+clientId: ""
+
+# How long a sign-in lasts before oauth2-proxy sends the browser back to
+# Pocket ID. Pocket ID keeps its own session, so the bounce is usually
+# invisible, and it is where group membership is checked again, so this is
+# also how long removing someone from the client's group takes to apply.
+cookieExpire: 12h
+
+# The Secret holding OAUTH2_PROXY_CLIENT_SECRET and OAUTH2_PROXY_COOKIE_SECRET,
+# normally from the app's bitwarden-secret.
+secretName: oauth2-proxy
+
+# Where the proxies run. Traefik asks them about every request to the app, so
+# apps usually place them beside it.
+nodeSelector: {}
+tolerations: []
+
+resources:
+  requests:
+    memory: 32Mi
+    cpu: 10m
+  limits:
+    memory: 96Mi
+
+# One oauth2-proxy Deployment, Service and Middleware per hostname: the
+# callback URL and the cookie are bound to the host. Required.
+instances: []
+  # - name: oauth2-proxy          # Deployment and Service; route /oauth2/ here
+  #   middleware: pocket-id-auth  # Middleware for the route's ExtensionRef filter
+  #   host: myapp.fultonhuffman.com
+  #   cookieName: _myapp_auth

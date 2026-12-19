@@ -1,0 +1,91 @@
+# pocket-id-auth
+
+Puts an app's routes behind Pocket ID sign-in. For each hostname it creates an
+oauth2-proxy Deployment and Service, and a Traefik `forwardAuth` Middleware
+that asks the proxy about every request. A valid session cookie gets a 202
+and the request continues to the app; anything else gets a 302 to Pocket ID,
+which Traefik passes back to the browser. Pocket ID refuses the sign-in unless
+the user is in the client's allowed groups, so group membership is the whole
+access policy.
+
+## Usage
+
+```yaml
+# Chart.yaml
+dependencies:
+  - name: pocket-id-auth
+    version: 1.0.0
+    repository: file://../../../charts/pocket-id-auth
+```
+
+```yaml
+# values.yaml
+pocket-id-auth:
+  clientId: "<pocket id client id>"
+  instances:
+    - name: oauth2-proxy
+      middleware: pocket-id-auth
+      host: myapp.fultonhuffman.com
+      cookieName: _myapp_auth
+
+bitwarden-secret:
+  secrets:
+    - name: oauth2-proxy
+      data:
+        OAUTH2_PROXY_CLIENT_SECRET: "<bitwarden id>"
+        # openssl rand -base64 32 | tr -- '+/' '-_'
+        OAUTH2_PROXY_COOKIE_SECRET: "<bitwarden id>"
+
+gateway-route:
+  routes:
+    - name: public
+      access: apps
+      hostnames: [myapp.fultonhuffman.com]
+      rules:
+        # Sign-in callback and sign-out: reachable before there is a session.
+        - matches:
+            - path: { type: PathPrefix, value: /oauth2/ }
+          backendRefs:
+            - name: oauth2-proxy
+              port: 4180
+        - matches:
+            - path: { type: PathPrefix, value: / }
+          filters:
+            - type: ExtensionRef
+              extensionRef:
+                group: traefik.io
+                kind: Middleware
+                name: pocket-id-auth
+          backendRefs:
+            - name: myapp
+              port: 80
+```
+
+## Pocket ID Client
+
+In Pocket ID, **OIDC Clients → Add**, with one callback per instance
+(`https://<host>/oauth2/callback`), **Public Client** off (oauth2-proxy
+refuses to start without a client secret), **PKCE** on, and the app's group
+under **Allowed User Groups**.
+
+## Instances
+
+The callback URL and the cookie are bound to a hostname, so each hostname gets
+its own instance. BottleShip runs two, `games.fultonhuffman.com` and
+`games.local`, sharing one Pocket ID client and one Secret.
+
+## Values
+
+| Key | Description | Default |
+|-----|-------------|---------|
+| `clientId` | Pocket ID OIDC client ID (not secret) | Required |
+| `instances[].name` | Deployment and Service name; route `/oauth2/` here, port 4180 | Required |
+| `instances[].middleware` | Middleware name for the route's `ExtensionRef` filter | Required |
+| `instances[].host` | Hostname; the callback is `https://<host>/oauth2/callback` | Required |
+| `instances[].cookieName` | Session cookie name, unique per instance | Required |
+| `cookieExpire` | How long a sign-in lasts, and how long a group removal takes to apply | `12h` |
+| `secretName` | Secret with `OAUTH2_PROXY_CLIENT_SECRET` and `OAUTH2_PROXY_COOKIE_SECRET` | `oauth2-proxy` |
+| `issuerUrl` | Pocket ID issuer | `https://auth.fultonhuffman.com` |
+| `image.repository` / `image.tag` | oauth2-proxy image, bumped here by Renovate for every app | `quay.io/oauth2-proxy/oauth2-proxy` |
+| `nodeSelector` / `tolerations` | Proxy placement; usually beside the app | `{}` / `[]` |
+| `resources` | Proxy resources | 32Mi/10m requests, 96Mi limit |

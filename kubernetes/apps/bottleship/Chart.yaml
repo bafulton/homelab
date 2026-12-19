@@ -11,6 +11,9 @@ dependencies:
   - name: bitwarden-secret
     version: 1.0.0
     repository: file://../../../charts/bitwarden-secret
+  - name: pocket-id-auth
+    version: 1.0.0
+    repository: file://../../../charts/pocket-id-auth
   - name: local-storage
     version: 1.0.0
     repository: file://../../../charts/local-storage

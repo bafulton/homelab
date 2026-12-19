@@ -10,6 +10,7 @@ Reusable Helm charts used as dependencies by apps in `kubernetes/infra/` and `ku
 | [gateway-route](./gateway-route/) | Gateway API | Creates HTTPRoutes for Gateway API with optional mDNS advertisement |
 | [local-storage](./local-storage/) | Storage | Creates static hostPath PVs/PVCs with optional VolSync backups |
 | [longhorn-storage](./longhorn-storage/) | Storage | Creates Longhorn PVCs with optional recurring snapshot jobs |
+| [pocket-id-auth](./pocket-id-auth/) | Auth | Pocket ID sign-in for an app's routes: oauth2-proxy behind a Traefik ForwardAuth Middleware |
 | [signoz-alerts](./signoz-alerts/) | Library | Declarative SigNoz alert configuration via labeled ConfigMaps |
 
 ## Usage
