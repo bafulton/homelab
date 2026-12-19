@@ -148,11 +148,16 @@
       "automerge": false
     },
     {
-      "description": "Betrayal, by hand, never automerge: the rollout restarts the server, and every remote room lives in its memory, so it ends every game in progress",
+      "description": "Betrayal: automerge every update, major included, so a new release from the game's repository reaches the cluster without anyone merging by hand. The rollout restarts the server, and every remote room lives in its memory, so it can end a game in progress; accepted for hands-off releases",
       "matchPackageNames": [
         "ghcr.io/jeremiahfulton/betrayal-at-house-on-the-hill"
       ],
-      "automerge": false
+      "matchUpdateTypes": [
+        "major",
+        "minor",
+        "patch"
+      ],
+      "automerge": true
     },
     {
       "description": "Gameplane's chart and its CRDs in one PR (the operator expects the CRDs of its own release), never automerged: CRD changes and pre-1.0 upgrades need a look",
