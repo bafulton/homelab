@@ -16,7 +16,7 @@ Do not restart Jellyfin while someone is streaming without arranging a window.
 | `https://media.fultonhuffman.com` | `https://media.fultonhuffman.com/sso/OID/redirect/pocket-id` | `https://media.fultonhuffman.com` |
 
 Pocket ID stays at `https://auth.fultonhuffman.com`. Keep the existing client
-secret, PKCE, `media` allowed group, and plugin `media`/`media-admins` role checks.
+secret, PKCE, `app-jellyfin` allowed group, and plugin `app-jellyfin`/`app-jellyfin-admin` role checks.
 Jellyfin establishes its own session on each origin; this is not cookie sharing.
 Local HTTP traffic, including Jellyfin session tokens, remains unencrypted.
 Browser casting still requires HTTPS.
@@ -66,9 +66,9 @@ Browser casting still requires HTTPS.
   Pocket ID. Preserve the network log. The first SSO request must stay on the
   starting origin, and the authorization request's `redirect_uri` must match
   the table exactly. Public SSO must never request an HTTP callback.
-- Complete both logins as a `media` user. Confirm the callback, final Jellyfin
+- Complete both logins as an `app-jellyfin` user. Confirm the callback, final Jellyfin
   page, API requests, and session stay on their respective origins. Verify a
-  user outside `media` cannot sign in, and a plain `media` user is not an admin.
+  user outside `app-jellyfin` cannot sign in, and a plain `app-jellyfin` user is not an admin.
 - At `media.local`, play a known video and seek. Confirm segment/range requests
   and WebSocket connections target `media.local`, resolving to `192.168.1.200`,
   rather than the public hostname or OCI address. Check public playback too.
