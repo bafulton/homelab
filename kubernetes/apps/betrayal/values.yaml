@@ -9,7 +9,7 @@
 #
 # Access:
 #   - Public: https://betrayal.fultonhuffman.com (via Cloudflare Tunnel),
-#     signed in through Pocket ID (group `betrayal`). The game has no accounts
+#     signed in through Pocket ID (group `app-betrayal`). The game has no accounts
 #     of its own, and its content is not ours to publish, so nothing is served
 #     before sign-in.
 #
@@ -57,7 +57,7 @@ oauth2Proxy:
   # and once the cookie lapses those polls are redirected to Pocket ID, which
   # a background request cannot follow: after 15 seconds the game hands that
   # seat to a computer player until the page is reloaded. A day outlasts any
-  # game; it is also how long removing someone from `betrayal` takes to apply.
+  # game; it is also how long removing someone from `app-betrayal` takes to apply.
   cookieExpire: 24h
   resources:
     requests:
