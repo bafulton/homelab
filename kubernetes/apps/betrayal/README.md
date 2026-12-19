@@ -28,7 +28,7 @@ In Pocket ID, **OIDC Clients → Add**:
 - **PKCE**: on
 - **Allowed User Groups**: `app-betrayal` (create the group first)
 
-Put the client ID in `oauth2Proxy.clientId`, and the client secret and a new
+Put the client ID in `oauth2-proxy.clientId`, and the client secret and a new
 cookie secret in Bitwarden, referenced in `values.yaml`.
 
 ## Image Pull Secret
@@ -56,7 +56,7 @@ A seat whose browser misses 15 seconds of polls is taken over by a computer
 player until the browser returns. A lapsed sign-in looks the same to the game:
 the polls are redirected to Pocket ID, which a background request cannot
 follow. Reloading the page signs in again and reclaims the seat.
-`oauth2Proxy.cookieExpire` is 24h so this does not happen mid-game.
+`oauth2-proxy.cookieExpire` is 24h so this does not happen mid-game.
 
 ## Playtest Comments
 

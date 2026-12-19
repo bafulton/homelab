@@ -11,6 +11,12 @@ dependencies:
   - name: bitwarden-secret
     version: 1.0.0
     repository: file://../../../charts/bitwarden-secret
+  - name: oauth2-proxy
+    version: 1.0.0
+    repository: file://../../../charts/oauth2-proxy
+  - name: longhorn-storage
+    version: 1.0.0
+    repository: file://../../../charts/longhorn-storage
   - name: signoz-alerts
     version: 1.0.0
     repository: file://../../../charts/signoz-alerts

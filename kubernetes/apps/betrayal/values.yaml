@@ -38,32 +38,41 @@ resources:
     memory: 1Gi
 
 # Reports players submit with "Playtest comments" (a note, a screenshot and
-# the matching save). Small and rarely written, and losing one is not
-# worth a backup schedule, so `config` without VolSync.
-playtestComments:
-  size: 1Gi
-  storageClass: config
+# the matching save), mounted at /app/Playtest_comments. Small and rarely
+# written, and losing one is not worth a backup schedule, so `config` with no
+# backupGroup.
+longhorn-storage:
+  pvcs:
+    - name: betrayal-playtest-comments
+      size: 1Gi
+      storageClass: config
 
-oauth2Proxy:
-  image:
-    repository: quay.io/oauth2-proxy/oauth2-proxy
-    tag: "v7.15.6"
+# Pocket ID sign-in (charts/oauth2-proxy). The route below sends /oauth2/ to
+# the proxy and filters everything else through its Middleware.
+oauth2-proxy:
   # The OIDC client in Pocket ID (README.md, "Pocket ID Client"). Its ID is
   # not secret; its secret is in Bitwarden below.
   clientId: "32ab41a8-83c7-4139-abcf-cdcfadc3ed80"
-  issuerUrl: https://auth.fultonhuffman.com
-  # Longer than BottleShip's 12h. Each browser polls the game every second,
+  # Longer than the chart's 12h. Each browser polls the game every second,
   # and once the cookie lapses those polls are redirected to Pocket ID, which
   # a background request cannot follow: after 15 seconds the game hands that
   # seat to a computer player until the page is reloaded. A day outlasts any
-  # game; it is also how long removing someone from `app-betrayal` takes to apply.
+  # game; it is also how long removing someone from `app-betrayal` takes to
+  # apply.
   cookieExpire: 24h
-  resources:
-    requests:
-      memory: 32Mi
-      cpu: 10m
-    limits:
-      memory: 96Mi
+  # Beside the game (templates/deployment.yaml): Traefik asks the proxy about
+  # every request, the game's once-a-second polls included.
+  nodeSelector:
+    homelab.io/location: local
+  tolerations:
+    - key: homelab.io/prefer-off
+      operator: Exists
+      effect: PreferNoSchedule
+  instances:
+    - name: oauth2-proxy
+      middleware: pocket-id-auth
+      host: betrayal.fultonhuffman.com
+      cookieName: _betrayal_auth
 
 gateway-route:
   routes:
