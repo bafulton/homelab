@@ -157,14 +157,14 @@ The Theengs decoder library supports many BLE devices including:
 ## Pocket ID Sign-in
 
 Friends sign in with their Pocket ID account (`auth.fultonhuffman.com`) when
-they are in its `home` group. Config: `files/packages/auth_oidc.yaml`.
+they are in its `app-homeassistant` group. Config: `files/packages/auth_oidc.yaml`.
 
 Setup, once:
 
 1. In HACS, install **OpenID Connect** (`christiaangoossens/hass-oidc-auth`).
 2. In Pocket ID, add an OIDC client: name `Home Assistant`, **Public Client**
    on, callback URLs `https://home.fultonhuffman.com/auth/oidc/callback` and
-   `http://home.local/auth/oidc/callback`, allowed group `home`.
+   `http://home.local/auth/oidc/callback`, allowed group `app-homeassistant`.
 3. Put its client ID in `client_id` in `auth_oidc.yaml` and push. It isn't
    secret: a public client has none, and the ID shows in every sign-in URL.
 
@@ -175,7 +175,8 @@ with Pocket ID, then remove the feature: while it is on, anyone whose Pocket
 ID username matches a Home Assistant username gets that account. The user
 keeps its password login, which is the way in when Pocket ID is down.
 
-Each friend gets a new, non-admin Home Assistant user on first sign-in. To
-revoke access, remove them from `home` in Pocket ID **and** deactivate their
+Each friend gets a new Home Assistant user on first sign-in, an admin only
+if they are also in `app-homeassistant-admin`. To revoke access, remove them
+from `app-homeassistant` in Pocket ID **and** deactivate their
 user under **Settings → People → Users**: Home Assistant keeps its own
 refresh tokens, so the app stays signed in until the user is deactivated.

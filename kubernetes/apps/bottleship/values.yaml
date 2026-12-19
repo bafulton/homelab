@@ -7,7 +7,7 @@
 #
 # Access:
 #   - Public: https://games.fultonhuffman.com (via the OCI edge forwarder),
-#     signed in through Pocket ID (group `games`)
+#     signed in through Pocket ID (group `app-bottleship`)
 #     DNS points at that host, not the tunnel: multi-GB bundle downloads
 #     through Cloudflare's CDN are outside their terms, as video is for
 #     Jellyfin. See opentofu/oci-forwarder/README.md.

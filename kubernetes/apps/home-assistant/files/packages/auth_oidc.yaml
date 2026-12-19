@@ -5,14 +5,14 @@
 # The login page offers Pocket ID alongside the normal username/password
 # login, which keeps working for existing users.
 auth_oidc:
-  # Pocket ID public client (PKCE, no secret), allowed group `home`.
+  # Pocket ID public client (PKCE, no secret), allowed group `app-homeassistant`.
   client_id: "d3c70646-fc9c-44de-97eb-1b36f31a319d"
   discovery_url: https://auth.fultonhuffman.com/.well-known/openid-configuration
   display_name: Pocket ID
   roles:
-    # Pocket ID already refuses anyone outside `home`; requiring it here too
-    # means a misconfigured client still cannot let anyone else in.
-    user: home
-    # The default is `admins`. A group nobody belongs to keeps every Pocket ID
-    # user a plain user; make admins in Home Assistant itself.
-    admin: home-admins
+    # Pocket ID already refuses anyone outside `app-homeassistant`; requiring
+    # it here too means a misconfigured client still cannot let anyone else in.
+    user: app-homeassistant
+    # Members also get Home Assistant's admin role. Named explicitly because
+    # the default is `admins`, a name another group could take.
+    admin: app-homeassistant-admin

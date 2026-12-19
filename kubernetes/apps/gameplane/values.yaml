@@ -5,7 +5,7 @@
 #
 # Access:
 #   - Public: https://server-admin.fultonhuffman.com (via Cloudflare Tunnel),
-#     signed in through Pocket ID (group `game-servers`)
+#     signed in through Pocket ID (group `app-gameplane`)
 
 namespace: gameplane-system
 
@@ -111,7 +111,7 @@ gameplane:
     telemetry:
       enabled: false
     # Pocket ID decides who may sign in: the client only admits the
-    # `game-servers` group. Gameplane's Helm-configured provider doesn't
+    # `app-gameplane` group. Gameplane's Helm-configured provider doesn't
     # request the `groups` scope, so it can't map groups to roles; everyone
     # who signs in is an operator, who can create and run servers. Admins
     # are promoted in the dashboard (README.md, "First admin").

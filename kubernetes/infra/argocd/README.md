@@ -9,7 +9,7 @@ GitOps continuous delivery for Kubernetes. Watches this repo and automatically s
 
 ## Sign-in
 
-**Log in via Pocket ID** signs in members of the Pocket ID `homelab-admins` group ("Homelab Admins") as
+**Log in via Pocket ID** signs in members of the Pocket ID `role-admins` group ("Role: Admins") as
 Argo CD admins. Pocket ID refuses everyone else.
 
 The local `admin` account is the break-glass login for when Pocket ID is down:
@@ -24,11 +24,11 @@ The OIDC client in Pocket ID (**OIDC Clients**):
 - **Callback URL**: `https://argocd.catfish-mountain.com/auth/callback`
 - **Public Client**: off
 - **PKCE**: on
-- **Allowed User Groups**: `homelab-admins`
+- **Allowed User Groups**: `role-admins`
 
 Its client ID is `clientID` in `oidc.config` in `values.yaml`. Its secret is in
 Bitwarden, merged into `argocd-secret` as `oidc.pocket-id.clientSecret`.
-`policy.csv` maps the `homelab-admins` group to `role:admin`.
+`policy.csv` maps the `role-admins` group to `role:admin`.
 
 ## Persistent OutOfSync Noise
 

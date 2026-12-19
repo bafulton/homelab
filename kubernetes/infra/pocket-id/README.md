@@ -34,6 +34,34 @@ first syncs:
 A friend who loses their device can be given a **Login Code** from their user
 page, which signs them in once without a passkey so they can register a new one.
 
+## Groups
+
+Two kinds of group, told apart by their name:
+
+- **`role-*`: who someone is.** A role can grant access in several systems,
+  but only where those permissions always go together. Each role has a
+  tailnet group with the same name and the same members (`role-admins` is
+  `group:role-admins`; see [tailscale/README.md](../../../tailscale/README.md)).
+  No other group reaches the tailnet. Its friendly name starts with "Role:"
+  and its description ends with "Synced to Tailscale.".
+- **`app-*`: one OIDC client.** Membership opens that one service, and an
+  `-admin` variant grants its admin role where the service has one. An
+  `app-*` group never grants network access. Its friendly name starts with
+  "App:".
+
+| Group | Grants |
+| --- | --- |
+| `role-admins` | `group:role-admins` (admin interfaces, nodes) and Argo CD admin |
+| `role-household` | `group:role-household` (household apps and devices) |
+| `role-researchers` | `group:role-researchers` (Slurm SSH) |
+| `app-betrayal` | Betrayal at House on the Hill (`betrayal.fultonhuffman.com`) |
+| `app-bottleship` | BottleShip (`games.*`) |
+| `app-gameplane` | Gameplane (`server-admin.fultonhuffman.com`) |
+| `app-homeassistant` | Home Assistant sign-in |
+| `app-homeassistant-admin` | Home Assistant admin role |
+| `app-jellyfin` | Jellyfin sign-in |
+| `app-jellyfin-admin` | Jellyfin administrator |
+
 ## Granting and Revoking Access
 
 Each OIDC client in **OIDC Clients** has **Allowed User Groups** set to its
@@ -49,8 +77,8 @@ the service's README covers revoking those.
 ## Adding a Service
 
 1. **OIDC Clients → Add**: callback URL from the service, **Allowed User Groups**
-   set to a new group named after the service. Give the group a description
-   saying what membership grants.
+   set to a new `app-<service>` group (see [Groups](#groups)). Give the group
+   a description saying what membership grants.
 2. Store the client ID and secret in Bitwarden and reference them with the
    `bitwarden-secret` chart in that app.
 3. Document the client in the service's README.

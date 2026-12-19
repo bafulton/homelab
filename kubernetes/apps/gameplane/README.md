@@ -16,14 +16,14 @@ volume, with an agent sidecar for the console, files and players.
 
 ### Pocket ID client
 
-In Pocket ID, create the `game-servers` group, then **OIDC Clients → Add**:
+In Pocket ID, create the `app-gameplane` group, then **OIDC Clients → Add**:
 
 - **Callback URL**: `https://server-admin.fultonhuffman.com/auth/oidc/helm/callback`
 - **Public Client**: off
 - **PKCE**: off. Gameplane doesn't send a PKCE verifier, so Pocket ID would
   reject its sign-ins ("oauth exchange failed"). The client secret still
   authenticates the token exchange.
-- **Allowed User Groups**: `game-servers`
+- **Allowed User Groups**: `app-gameplane`
 
 Put the client ID in `gameplane.api.oidc.clientID` and the client secret in
 Bitwarden, referenced as `gameplane-oidc`'s `clientSecret`.
@@ -32,7 +32,7 @@ Pocket ID decides who can sign in. Gameplane's Helm-configured sign-in
 doesn't request the `groups` scope, so it can't give roles by group:
 everyone who signs in is an **operator**, who can create and run servers.
 
-Removing someone from `game-servers` stops their next sign-in but leaves
+Removing someone from `app-gameplane` stops their next sign-in but leaves
 their Gameplane account and servers, and their session lasts until it
 expires. Delete the account and servers in the dashboard's **Users**.
 
