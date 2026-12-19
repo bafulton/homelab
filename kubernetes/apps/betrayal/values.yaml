@@ -110,10 +110,9 @@ bitwarden-secret:
       data:
         # From the Pocket ID client.
         OAUTH2_PROXY_CLIENT_SECRET: "000b43da-d469-42b5-9e3d-b525012aa2d2"
-        # TODO before merging: replace with the Bitwarden secret ID.
         # Encrypts the session cookie. Must be 32 bytes, URL-safe:
         #   openssl rand -base64 32 | tr -- '+/' '-_'
-        OAUTH2_PROXY_COOKIE_SECRET: "REPLACE-WITH-BITWARDEN-ID"
+        OAUTH2_PROXY_COOKIE_SECRET: "87932791-e544-4e23-8eb7-b525012b5a10"
 
 signoz-alerts:
   alerts:
