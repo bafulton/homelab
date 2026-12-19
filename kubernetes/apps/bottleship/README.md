@@ -1,7 +1,7 @@
 # BottleShip
 
 Classic Windows games in the browser at `https://games.fultonhuffman.com`,
-for friends signed in through Pocket ID (group `games`).
+for friends signed in through Pocket ID (group `app-bottleship`).
 
 The emulator runs entirely in each visitor's browser (WebGPU, so Chrome or
 Edge). This app serves the frontend and the game bundles; a separate relay puts
@@ -39,7 +39,7 @@ In Pocket ID, **OIDC Clients → Add**:
   client before testing LAN login; keep the public one)
 - **Public Client**: off. oauth2-proxy needs a client secret
 - **PKCE**: on
-- **Allowed User Groups**: `games` (create the group first)
+- **Allowed User Groups**: `app-bottleship` (create the group first)
 
 Put the client ID in `oauth2Proxy.clientId` and the client secret in Bitwarden,
 referenced as `OAUTH2_PROXY_CLIENT_SECRET`.

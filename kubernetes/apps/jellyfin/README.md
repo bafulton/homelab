@@ -209,7 +209,7 @@ Once the pod is deleted, safely eject/unplug the external drive.
 
 ## Pocket ID Sign-in
 
-Friends in Pocket ID's `media` group sign in with their Pocket ID account
+Friends in Pocket ID's `app-jellyfin` group sign in with their Pocket ID account
 through the [SSO plugin](https://github.com/K0lin/jellyfin-plugin-sso), the
 maintained fork of the archived `9p4/jellyfin-plugin-sso`. Its 5.1.x releases
 target Jellyfin 12. It works in the web UI. Apps and TVs sign in with
@@ -230,7 +230,7 @@ For a new installation:
 1. **Pocket ID → OIDC Clients → Add**: name `Jellyfin`, **Public Client** off,
    callback URLs `https://media.fultonhuffman.com/sso/OID/redirect/pocket-id`
    and `http://media.local/sso/OID/redirect/pocket-id`,
-   allowed group `media`, PKCE on. Create a client secret.
+   allowed group `app-jellyfin`, PKCE on. Create a client secret.
 2. **Dashboard → Plugins → Repositories**: add
    `https://raw.githubusercontent.com/k0lin/jellyfin-plugin-sso/manifest-release/manifest.json`,
    then install **SSO Authentication** from the catalog and restart Jellyfin.
@@ -240,9 +240,9 @@ For a new installation:
    - **OID Endpoint**: `https://auth.fultonhuffman.com`
    - **Client ID / Secret**: from step 1
    - **Enabled**, **Enable Authorization**: on
-   - **Roles**: `media`; **Admin Roles**: `media-admins`; **Role Claim**: `groups`.
+   - **Roles**: `app-jellyfin`; **Admin Roles**: `app-jellyfin-admin`; **Role Claim**: `groups`.
      The plugin sets each user's administrator flag from these groups at every
-     sign-in, so grant admin by adding someone to `media-admins` in Pocket ID
+     sign-in, so grant admin by adding someone to `app-jellyfin-admin` in Pocket ID
    - **Scopes**: `groups`
    - **Enable All Folders**: on
    - **Scheme Override** and **Port Override**: empty. Set Jellyfin
@@ -284,5 +284,5 @@ provider's **Default Provider** empty, or every sign-in switches the user to
 Pocket ID-only and its password stops working.
 
 Each friend gets a Jellyfin user on first sign-in. To revoke access, remove
-them from `media` in Pocket ID **and** disable their Jellyfin user: Jellyfin
+them from `app-jellyfin` in Pocket ID **and** disable their Jellyfin user: Jellyfin
 keeps its own sessions, so signed-in devices stay signed in until then.

@@ -7,7 +7,7 @@
 #
 # Access:
 #   - Public: https://games.fultonhuffman.com (via the OCI edge forwarder),
-#     signed in through Pocket ID (group `games`)
+#     signed in through Pocket ID (group `app-bottleship`)
 #     DNS points at that host, not the tunnel: multi-GB bundle downloads
 #     through Cloudflare's CDN are outside their terms, as video is for
 #     Jellyfin. See opentofu/oci-forwarder/README.md.
@@ -154,7 +154,7 @@ oauth2Proxy:
   # How long a sign-in lasts before oauth2-proxy sends the browser back to
   # Pocket ID. Pocket ID keeps its own session, so the bounce is usually
   # invisible, and it is where group membership is checked again, so this is
-  # also how long removing someone from `games` takes to apply.
+  # also how long removing someone from `app-bottleship` takes to apply.
   cookieExpire: 12h
   resources:
     requests:

@@ -36,7 +36,7 @@ https://games.local/oauth2/callback
 ```
 
 Keep `https://games.fultonhuffman.com/oauth2/callback`, PKCE, confidential-client
-mode, and the `games` allowed group unchanged. This is an additive edit in
+mode, and the `app-bottleship` allowed group unchanged. This is an additive edit in
 Pocket ID; OIDC client registrations are not currently managed by this repo.
 It must be completed before testing local login. A callback wildcard is not
 needed.

@@ -73,7 +73,7 @@ argo-cd:
 
     cm:
       # Sign-in through Pocket ID, using Argo CD's own OIDC client (no Dex).
-      # Pocket ID only lets members of the client's allowed group (`homelab-admins`)
+      # Pocket ID only lets members of the client's allowed group (`role-admins`)
       # sign in. The local `admin` account stays enabled as the break-glass
       # login for when Pocket ID is down.
       oidc.config: |
@@ -85,9 +85,10 @@ argo-cd:
         requestedScopes: ["openid", "profile", "email", "groups"]
 
     rbac:
-      # Pocket ID's `groups` claim carries the user's group names.
+      # Pocket ID's `groups` claim carries the user's group names. The
+      # Pocket ID group `role-admins` gets Argo CD's built-in `role:admin`.
       policy.csv: |
-        g, homelab-admins, role:admin
+        g, role-admins, role:admin
 
     params:
       # Disable TLS on ArgoCD server - safe because it's behind Tailscale Ingress
