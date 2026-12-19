@@ -1,0 +1,125 @@
+# Betrayal at House on the Hill - a browser adaptation of the board game, with
+# Solo, Hot Seat and Remote Multiplayer rooms.
+#
+# The image is built from the game's own private repository and published
+# privately to GHCR, so pulling it needs the `ghcr-pull` Secret below. The
+# server is one Node process that serves the static game and runs the
+# authoritative state for every remote room in memory (README.md, "Rooms live
+# in memory").
+#
+# Access:
+#   - Public: https://betrayal.fultonhuffman.com (via Cloudflare Tunnel),
+#     signed in through Pocket ID (group `app-betrayal`). The game has no accounts
+#     of its own, and its content is not ours to publish, so nothing is served
+#     before sign-in.
+#
+# No OpenTofu changes were needed: fultonhuffman.com's wildcard CNAME already
+# reaches the tunnel, which routes it to Traefik.
+
+namespace: betrayal
+
+# Published by the game repository's Release workflow. Renovate opens the bump
+# PR, never automerged: the rollout restarts the server and ends every remote
+# game in progress (README.md, "Updating").
+image:
+  repository: ghcr.io/jeremiahfulton/betrayal-at-house-on-the-hill
+  tag: "1.0.2"
+  pullPolicy: IfNotPresent
+
+# Measured at ~130Mi idle. The server reads each file it serves into memory
+# (the main bundle alone is 12 MB) and runs every room's game and computer
+# players in-process, so the limit leaves room for several players loading at
+# once.
+resources:
+  requests:
+    memory: 192Mi
+    cpu: 20m
+  limits:
+    memory: 1Gi
+
+# Reports players submit with "Playtest comments" (a note, a screenshot and
+# the matching save). Small and rarely written, and losing one is not
+# worth a backup schedule, so `config` without VolSync.
+playtestComments:
+  size: 1Gi
+  storageClass: config
+
+oauth2Proxy:
+  image:
+    repository: quay.io/oauth2-proxy/oauth2-proxy
+    tag: "v7.15.6"
+  # The OIDC client in Pocket ID (README.md, "Pocket ID Client"). Its ID is
+  # not secret; its secret is in Bitwarden below.
+  clientId: "32ab41a8-83c7-4139-abcf-cdcfadc3ed80"
+  issuerUrl: https://auth.fultonhuffman.com
+  # Longer than BottleShip's 12h. Each browser polls the game every second,
+  # and once the cookie lapses those polls are redirected to Pocket ID, which
+  # a background request cannot follow: after 15 seconds the game hands that
+  # seat to a computer player until the page is reloaded. A day outlasts any
+  # game; it is also how long removing someone from `app-betrayal` takes to apply.
+  cookieExpire: 24h
+  resources:
+    requests:
+      memory: 32Mi
+      cpu: 10m
+    limits:
+      memory: 96Mi
+
+gateway-route:
+  routes:
+    - name: public
+      access: apps
+      hostnames:
+        - betrayal.fultonhuffman.com
+      rules:
+        # oauth2-proxy's own endpoints (sign-in callback, sign-out) must be
+        # reachable before there is a session, so they skip the auth filter.
+        - matches:
+            - path:
+                type: PathPrefix
+                value: /oauth2/
+          backendRefs:
+            - name: oauth2-proxy
+              port: 4180
+        # Everything else, the game's remote-room API included. Same host, so
+        # its polling requests carry the sign-in cookie and pass the same check.
+        - matches:
+            - path:
+                type: PathPrefix
+                value: /
+          filters:
+            - type: ExtensionRef
+              extensionRef:
+                group: traefik.io
+                kind: Middleware
+                name: pocket-id-auth
+          backendRefs:
+            - name: betrayal
+              port: 80
+
+bitwarden-secret:
+  secrets:
+    # A classic GitHub token with only read:packages, for the private image.
+    - name: ghcr-pull
+      dockerConfig:
+        registry: ghcr.io
+        username: bafulton
+        password: "9ca160aa-f5b2-42d1-91aa-b5250043ae83"
+    - name: oauth2-proxy
+      data:
+        # From the Pocket ID client.
+        OAUTH2_PROXY_CLIENT_SECRET: "000b43da-d469-42b5-9e3d-b525012aa2d2"
+        # Encrypts the session cookie. Must be 32 bytes, URL-safe:
+        #   openssl rand -base64 32 | tr -- '+/' '-_'
+        OAUTH2_PROXY_COOKIE_SECRET: "87932791-e544-4e23-8eb7-b525012b5a10"
+
+signoz-alerts:
+  alerts:
+    - name: Betrayal Down
+      description: betrayal.fultonhuffman.com has no available server replicas
+      severity: warning
+      type: promql
+      query: 'max by (namespace, deployment) (kube_deployment_status_replicas_available{namespace="betrayal",deployment="betrayal"})'
+      op: "<"
+      threshold: 1
+      for: 10m0s

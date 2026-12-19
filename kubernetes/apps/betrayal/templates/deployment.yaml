@@ -1,0 +1,82 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: betrayal
+spec:
+  # Exactly one. Each remote room lives in this process's memory, so a second
+  # replica would split players between two servers that know nothing of each
+  # other's rooms.
+  replicas: 1
+  # Recreate, not RollingUpdate: the playtest volume is ReadWriteOnce, and a
+  # surge pod would wait on the old one's attachment anyway. The update ends
+  # every room in progress either way.
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: betrayal
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: betrayal
+    spec:
+      # Every browser in a remote game polls this server about once a second
+      # through the tunnel and Traefik, both at home. On a remote node each of
+      # those requests, and every playtest-volume write, would cross the WAN
+      # (charts/README.md, "Placement").
+      nodeSelector:
+        homelab.io/location: local
+      # The server never talks to the Kubernetes API.
+      automountServiceAccountToken: false
+      imagePullSecrets:
+        - name: ghcr-pull
+      securityContext:
+        runAsNonRoot: true
+        # The image's `node` user.
+        runAsUser: 1000
+        runAsGroup: 1000
+        # So the playtest volume mounts writable by that user.
+        fsGroup: 1000
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: betrayal
+          image: {{ .Values.image.repository }}:{{ .Values.image.tag }}
+          imagePullPolicy: {{ .Values.image.pullPolicy }}
+          # The image's default command: remote mode on 0.0.0.0:4174. Remote
+          # mode is the only one that binds beyond loopback.
+          ports:
+            - name: http
+              containerPort: 4174
+          securityContext:
+            allowPrivilegeEscalation: false
+            # The server writes only playtest reports, staging them inside
+            # the reports directory itself.
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop:
+                - ALL
+          # The game's index.html: 400 bytes, and the same check the image's
+          # own HEALTHCHECK makes.
+          readinessProbe:
+            httpGet:
+              path: /
+              port: http
+            periodSeconds: 10
+          livenessProbe:
+            httpGet:
+              path: /
+              port: http
+            initialDelaySeconds: 10
+            periodSeconds: 30
+          {{- with .Values.resources }}
+          resources:
+            {{- toYaml . | nindent 12 }}
+          {{- end }}
+          volumeMounts:
+            - name: playtest-comments
+              mountPath: /app/Playtest_comments
+      volumes:
+        - name: playtest-comments
+          persistentVolumeClaim:
+            claimName: betrayal-playtest-comments
