@@ -21,6 +21,11 @@ def main() -> None:
                 errors.append(f"{path.relative_to(ROOT)}: values must be a mapping")
                 continue
             if "podSecurity" in values:
+                template = path.parent / "templates" / "namespace.yaml"
+                if template.exists():
+                    errors.append(
+                        f"{template.relative_to(ROOT)}: a Namespace manifest overrides podSecurity"
+                    )
                 source = path.relative_to(ROOT)
                 security = values["podSecurity"]
                 if not isinstance(security, dict) or not security:
