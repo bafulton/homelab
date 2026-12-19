@@ -6,24 +6,26 @@ Tailscale ACLs are managed via GitOps. The web editor is locked.
 
 People are authorized by group and endpoints are identified by tag. Group
 membership is independent of Tailscale admin-console roles, and a tailnet member
-who is in no group reaches only their own devices.
+who is in no group reaches only their own devices. Each group has the name of
+a Pocket ID `role-*` group and the same members; see
+the [Pocket ID README](../kubernetes/infra/pocket-id/README.md).
 
 | Group | Members | Purpose |
 | --- | --- | --- |
-| `group:admins` | Ben | Operate the cluster |
-| `group:household` | Ben, Emilie | Household apps and one another's devices |
-| `group:researchers` | Emilie | SSH to the Slurm login node |
+| `group:role-admins` | Ben | Operate the cluster |
+| `group:role-household` | Ben, Emilie | Household apps and one another's devices |
+| `group:role-researchers` | Ben, Emilie | SSH to the Slurm login node |
 
 | Source | Destination | Permission |
 | --- | --- | --- |
 | every member | their own devices (`autogroup:self`) | all |
-| `group:household` | `group:household` devices | all |
-| `group:admins` | `tag:k8s-admin` | TCP 443 |
-| `group:admins` | nodes, operator, CoreDNS's `tag:k8s`, edge, games, research proxies | operations access |
-| `group:household` | `tag:k8s-apps` | TCP 80 |
-| `group:household`, cluster nodes | CoreDNS's existing `tag:k8s` | TCP/UDP 53 |
-| `group:researchers` | `tag:k8s-research` (Slurm login proxy) | TCP 22 |
-| `group:household`, `group:researchers` | `tag:k8s-research-dns` | TCP/UDP 53 |
+| `group:role-household` | `group:role-household` devices | all |
+| `group:role-admins` | `tag:k8s-admin` | TCP 443 |
+| `group:role-admins` | nodes, operator, CoreDNS's `tag:k8s`, edge, games, research proxies | operations access |
+| `group:role-household` | `tag:k8s-apps` | TCP 80 |
+| `group:role-household`, cluster nodes | CoreDNS's existing `tag:k8s` | TCP/UDP 53 |
+| `group:role-researchers` | `tag:k8s-research` (Slurm login proxy) | TCP 22 |
+| `group:role-household`, `group:role-researchers` | `tag:k8s-research-dns` | TCP/UDP 53 |
 | `tag:edge` | `tag:k8s-apps` | TCP 8443 |
 | `tag:edge` | `tag:k8s-games` | the forwarded game ports |
 
@@ -33,7 +35,7 @@ not also tag a restricted proxy `tag:k8s`: grants are additive, and the broader
 tag would bypass the restriction.
 
 `tag:edge` reaches only the apps gateway's TCP 8443 and the game ports. Private
-DNS is convenience, not access control: only `group:admins` has a grant to
+DNS is convenience, not access control: only `group:role-admins` has a grant to
 `tag:k8s-admin`, so any other member has no path to the admin proxy whatever
 names they resolve. Network access does not replace application authentication.
 
