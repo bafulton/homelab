@@ -9,7 +9,7 @@ GitOps continuous delivery for Kubernetes. Watches this repo and automatically s
 
 ## Sign-in
 
-**Log in via Pocket ID** signs in members of the Pocket ID `role-admins` group ("Admins (tailnet)") as
+**Log in via Pocket ID** signs in members of the Pocket ID `role-admins` group ("Role: Admins") as
 Argo CD admins. Pocket ID refuses everyone else.
 
 The local `admin` account is the break-glass login for when Pocket ID is down:

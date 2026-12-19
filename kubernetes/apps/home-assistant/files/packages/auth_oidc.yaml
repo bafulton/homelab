@@ -13,6 +13,6 @@ auth_oidc:
     # Pocket ID already refuses anyone outside `app-homeassistant`; requiring
     # it here too means a misconfigured client still cannot let anyone else in.
     user: app-homeassistant
-    # The default is `admins`. A group nobody belongs to keeps every Pocket ID
-    # user a plain user; make admins in Home Assistant itself.
+    # Members also get Home Assistant's admin role. Named explicitly because
+    # the default is `admins`, a name another group could take.
     admin: app-homeassistant-admin

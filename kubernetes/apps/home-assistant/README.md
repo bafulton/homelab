@@ -175,7 +175,8 @@ with Pocket ID, then remove the feature: while it is on, anyone whose Pocket
 ID username matches a Home Assistant username gets that account. The user
 keeps its password login, which is the way in when Pocket ID is down.
 
-Each friend gets a new, non-admin Home Assistant user on first sign-in. To
-revoke access, remove them from `home` in Pocket ID **and** deactivate their
+Each friend gets a new Home Assistant user on first sign-in, an admin only
+if they are also in `app-homeassistant-admin`. To revoke access, remove them
+from `app-homeassistant` in Pocket ID **and** deactivate their
 user under **Settings → People → Users**: Home Assistant keeps its own
 refresh tokens, so the app stays signed in until the user is deactivated.
