@@ -25,10 +25,6 @@ metadata:
   namespace: {{ $.Release.Namespace }}
   labels:
     homelab.io/access: apps
-  annotations:
-    # Before the app routes (wave 0) give up their own /oauth2/ rule, so the
-    # callback is never left without a route during the switch.
-    argocd.argoproj.io/sync-wave: "-1"
 spec:
   parentRefs:
     {{- $parents | nindent 4 }}
