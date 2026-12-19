@@ -74,6 +74,27 @@ bitwarden-secret:
 
 In this example, `AWS_ACCESS_KEY_ID` is stored directly in the Secret as a literal string, while `AWS_SECRET_ACCESS_KEY` is fetched from Bitwarden using the UUID.
 
+## Image Pull Secrets
+
+`dockerConfig` builds a `kubernetes.io/dockerconfigjson` Secret, for pulling a
+private image, from a single Bitwarden secret that holds the registry
+password or token as is:
+
+```yaml
+bitwarden-secret:
+  secrets:
+    - name: ghcr-pull
+      dockerConfig:
+        registry: ghcr.io
+        username: my-github-user
+        password: "00000000-0000-0000-0000-000000000000"  # Bitwarden UUID of the token
+```
+
+ESO writes the `.dockerconfigjson` key, with the `auth` field `docker login`
+would write. Rotating the token only means updating it in Bitwarden. A secret
+sets either `data` or `dockerConfig`, not both. Reference the Secret from the
+pod's `imagePullSecrets`.
+
 ## Values
 
 | Key | Description | Default |
@@ -90,7 +111,10 @@ In this example, `AWS_ACCESS_KEY_ID` is stored directly in the Secret as a liter
 | `secrets[].target.name` | Override target Secret name | - |
 | `secrets[].target.annotations` | Annotations on generated Secret | - |
 | `secrets[].target.labels` | Labels on generated Secret | - |
-| `secrets[].data` | Map of secretKey to Bitwarden secret ID | Required |
+| `secrets[].data` | Map of secretKey to Bitwarden secret ID | Required unless `dockerConfig` |
+| `secrets[].dockerConfig.registry` | Registry host for an image pull Secret, e.g. `ghcr.io` | - |
+| `secrets[].dockerConfig.username` | Registry username | - |
+| `secrets[].dockerConfig.password` | Bitwarden secret ID holding the password or token | - |
 
 ## Advanced Options
 
@@ -117,4 +141,4 @@ These settings apply to **all data entries** within the secret.
 For each entry in `secrets`:
 
 - **ExternalSecret**: `<name>` referencing ClusterSecretStore `bitwarden-secretsmanager`
-- **Secret** (managed by ESO): `<name>` or `<target.name>` if specified
+- **Secret** (managed by ESO): `<name>` or `<target.name>` if specified; type `kubernetes.io/dockerconfigjson` with `dockerConfig`
