@@ -50,8 +50,7 @@ oauth2Proxy:
     tag: "v7.15.6"
   # The OIDC client in Pocket ID (README.md, "Pocket ID Client"). Its ID is
   # not secret; its secret is in Bitwarden below.
-  # TODO before merging: replace with the new client's ID.
-  clientId: "REPLACE-WITH-POCKET-ID-CLIENT-ID"
+  clientId: "32ab41a8-83c7-4139-abcf-cdcfadc3ed80"
   issuerUrl: https://auth.fultonhuffman.com
   # Longer than BottleShip's 12h. Each browser polls the game every second,
   # and once the cookie lapses those polls are redirected to Pocket ID, which
