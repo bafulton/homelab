@@ -154,14 +154,15 @@ Kubernetes enforces PodSecurity standards. Most namespaces use "baseline" but so
 - `longhorn` - Storage operations require privileged access
 - `metallb` - Speaker needs NET_RAW, hostNetwork for L2/ARP
 
-Add namespace template with labels if privileged access needed:
+Declare the required modes in the wrapper's values.yaml. Omit audit and
+warn to inherit Talos defaults. Only one app per namespace owns the policy
+(see kubernetes/README.md). The ApplicationSets manage the namespace labels,
+so avoid adding a Namespace template.
+
 ```yaml
-apiVersion: v1
-kind: Namespace
-metadata:
-  name: {{ .Release.Namespace }}
-  labels:
-    pod-security.kubernetes.io/enforce: privileged
+# The DaemonSet needs host networking.
+podSecurity:
+  enforce: privileged
 ```
 
 ## Domain Strategy
