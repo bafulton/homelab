@@ -163,7 +163,7 @@ aircast:
   enabled: true
   image:
     repository: 1activegeek/airconnect
-    tag: "1.12.5"
+    tag: "1.12.8"
     pullPolicy: IfNotPresent
   resources:
     requests:
