@@ -1,10 +1,11 @@
-# privileged is required only by the permissions-fix Job, which mounts
-# /var/mnt/usb as a direct hostPath to chown the Garage directories. Baseline
-# PodSecurity blocks direct hostPath volumes in pod specs but permits PVCs
-# backed by hostPath PVs, which is how Garage itself gets its storage.
 apiVersion: v1
 kind: Namespace
 metadata:
   name: {{ .Release.Namespace }}
+  annotations:
+    # Protect the namespace during the handoff to managedNamespaceMetadata.
+    argocd.argoproj.io/sync-options: Prune=false,Delete=false,ServerSideApply=true
   labels:
-    pod-security.kubernetes.io/enforce: privileged
+    {{- range $mode, $level := .Values.podSecurity }}
+    pod-security.kubernetes.io/{{ $mode }}: {{ $level | quote }}
+    {{- end }}

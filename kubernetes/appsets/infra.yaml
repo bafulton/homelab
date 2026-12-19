@@ -42,6 +42,13 @@ spec:
           {{- if and (get . "syncPolicy") (index .syncPolicy "serverSideApply") }}
           - ServerSideApply=true
           {{- end }}
+        {{- with (get . "podSecurity") }}
+        managedNamespaceMetadata:
+          labels:
+            {{- range $mode, $level := . }}
+            pod-security.kubernetes.io/{{ $mode }}: {{ $level | quote }}
+            {{- end }}
+        {{- end }}
       {{- if (get . "skipCrds") }}
       source:
         # Do not apply the chart's crds/ directory. Helm's `helm template`

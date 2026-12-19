@@ -1,5 +1,11 @@
 namespace: metallb
 
+# MetalLB speaker requires privileged access for L2/ARP
+podSecurity:
+  enforce: privileged
+  audit: privileged
+  warn: privileged
+
 # IP pool for LoadBalancer services. Customize for your network:
 # - Must be in your LAN subnet
 # - Must not overlap with DHCP range or other static IPs

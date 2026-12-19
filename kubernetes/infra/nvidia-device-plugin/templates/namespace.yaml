@@ -1,8 +1,11 @@
-# Privileged PodSecurity: the plugin mounts the kubelet's device-plugin socket
-# directory from the host.
 apiVersion: v1
 kind: Namespace
 metadata:
   name: {{ .Release.Namespace }}
+  annotations:
+    # Protect the namespace during the handoff to managedNamespaceMetadata.
+    argocd.argoproj.io/sync-options: Prune=false,Delete=false,ServerSideApply=true
   labels:
-    pod-security.kubernetes.io/enforce: privileged
+    {{- range $mode, $level := .Values.podSecurity }}
+    pod-security.kubernetes.io/{{ $mode }}: {{ $level | quote }}
+    {{- end }}

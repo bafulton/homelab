@@ -1,5 +1,11 @@
 namespace: node-exporter
 
+# Node exporter requires hostPath volumes for /sys, /proc access
+podSecurity:
+  enforce: privileged
+  audit: privileged
+  warn: privileged
+
 prometheus-node-exporter:
   # Prometheus annotations for auto-discovery by signoz-k8s-infra
   podAnnotations:

@@ -1,5 +1,11 @@
 namespace: smartctl-exporter
 
+# smartctl-exporter requires privileged access to read disk SMART data
+podSecurity:
+  enforce: privileged
+  audit: privileged
+  warn: privileged
+
 prometheus-smartctl-exporter:
   # Use community multi-arch image (official image is amd64-only)
   # https://github.com/prometheus-community/smartctl_exporter/issues/105

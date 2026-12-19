@@ -1,5 +1,9 @@
 namespace: home-assistant
 
+# Required for hostNetwork pods
+podSecurity:
+  enforce: privileged
+
 # Gateway API HTTPRoute for public and LAN access
 # Routes through Traefik Gateway (Cloudflare Tunnel for public, MetalLB for LAN)
 gateway-route:
