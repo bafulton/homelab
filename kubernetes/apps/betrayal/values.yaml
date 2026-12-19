@@ -74,7 +74,6 @@ oauth2-proxy:
       middleware: sso-auth
       host: betrayal.fultonhuffman.com
       cookieName: _betrayal_auth
-      # The same listeners as the route below (the apps default, web).
 
 gateway-route:
   routes:
@@ -82,7 +81,6 @@ gateway-route:
       access: apps
       hostnames:
         - betrayal.fultonhuffman.com
-      # /oauth2/ (sign-in callback, sign-out) is routed by charts/oauth2-proxy.
       rules:
         # Everything, the game's remote-room API included. Same host, so its
         # polling requests carry the sign-in cookie and pass the same check.

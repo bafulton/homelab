@@ -164,13 +164,11 @@ oauth2-proxy:
       middleware: sso-auth
       host: games.fultonhuffman.com
       cookieName: _games_auth
-      # The same listeners as the public route below.
       listeners: [web, edge]
     - name: oauth2-proxy-local
       middleware: sso-auth-local
       host: games.local
       cookieName: _games_local_auth
-      # The same listener as the local-https route below.
       listeners: [local]
 
 gateway-route:
@@ -182,7 +180,6 @@ gateway-route:
         # The edge forwarder passes TLS through with this SNI, and the edge
         # listener with this hostname is the only one this route can bind to.
         - games.fultonhuffman.com
-      # /oauth2/ (sign-in callback, sign-out) is routed by charts/oauth2-proxy.
       rules:
         # The LAN relay's Socket.IO endpoint. Same host, so the browser sends its sign-in
         # cookie with both the long-polling and the WebSocket requests, and the same
@@ -234,7 +231,6 @@ gateway-route:
         port: 443
         types:
           - type: _https._tcp
-      # /oauth2/ (sign-in callback, sign-out) is routed by charts/oauth2-proxy.
       rules:
         # The LAN relay's Socket.IO endpoint. Same host, so the browser sends its sign-in
         # cookie with both the long-polling and the WebSocket requests, and the same

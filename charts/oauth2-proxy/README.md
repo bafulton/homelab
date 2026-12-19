@@ -49,7 +49,6 @@ gateway-route:
     - name: public
       access: apps
       hostnames: [myapp.fultonhuffman.com]
-      # No /oauth2/ rule: the chart routes it.
       rules:
         - matches:
             - path: { type: PathPrefix, value: / }
