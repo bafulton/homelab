@@ -106,11 +106,11 @@ bitwarden-secret:
         registry: ghcr.io
         username: bafulton
         password: "9ca160aa-f5b2-42d1-91aa-b5250043ae83"
-    # TODO before merging: replace both with the Bitwarden secret IDs.
     - name: oauth2-proxy
       data:
         # From the Pocket ID client.
-        OAUTH2_PROXY_CLIENT_SECRET: "REPLACE-WITH-BITWARDEN-ID"
+        OAUTH2_PROXY_CLIENT_SECRET: "000b43da-d469-42b5-9e3d-b525012aa2d2"
+        # TODO before merging: replace with the Bitwarden secret ID.
         # Encrypts the session cookie. Must be 32 bytes, URL-safe:
         #   openssl rand -base64 32 | tr -- '+/' '-_'
         OAUTH2_PROXY_COOKIE_SECRET: "REPLACE-WITH-BITWARDEN-ID"
