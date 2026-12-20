@@ -21,10 +21,8 @@ data "cloudflare_accounts" "main" {}
 resource "cloudflare_zero_trust_tunnel_cloudflared" "homelab" {
   account_id    = data.cloudflare_accounts.main.result[0].id
   name          = "homelab"
-  tunnel_secret = random_id.tunnel_secret.b64_std
+  tunnel_secret = sensitive(random_id.tunnel_secret.b64_std)
   config_src    = "cloudflare"
-
-
 }
 
 resource "random_id" "tunnel_secret" {

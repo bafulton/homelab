@@ -22,8 +22,8 @@ provider installation and refresh can still need network access.
 
 Use absolute paths for file arguments. The temporary directory disappears
 after each command. Supply inputs via environment or explicit variable files.
-Use the existing local workflow for Cloudflare until its sibling state lookup
-is replaced. If a failed write leaves emergency state, secure the reported
+Supply [Cloudflare inputs](cloudflare/README.md) from verified edge outputs.
+If a failed write leaves emergency state, secure the reported
 directory and compare lineage and serial before retrying.
 
 ## Freeze and back up

@@ -48,13 +48,13 @@ resource "cloudflare_dns_record" "public_subdomains" {
 # remove this resource and traffic returns to the tunnel on its own. Flipping
 # proxied to true is NOT a rollback; that would point the CDN at the forwarder.
 #
-# proxied = false is the load-bearing field. The IP is read from the forwarder
-# module's state rather than retyped, so the two configs cannot drift.
+# proxied = false is the load-bearing field. The controller supplies the IP
+# from the forwarder's published DNS outputs.
 resource "cloudflare_dns_record" "media_direct" {
   zone_id = data.cloudflare_zone.zones["fultonhuffman-com"].id
   name    = "media"
   type    = "A"
-  content = data.terraform_remote_state.oci_forwarder.outputs.public_ip
+  content = var.values.public_ip
   proxied = false
   ttl     = 300 # low and explicit, so a rollback propagates fast
 }
@@ -65,7 +65,7 @@ resource "cloudflare_dns_record" "games_direct" {
   zone_id = data.cloudflare_zone.zones["fultonhuffman-com"].id
   name    = "games"
   type    = "A"
-  content = data.terraform_remote_state.oci_forwarder.outputs.public_ip
+  content = var.values.public_ip
   proxied = false
   ttl     = 300
 }
@@ -75,20 +75,12 @@ resource "cloudflare_dns_record" "games_direct" {
 # per game, plus a wildcard (*.minecraft) for a game whose router picks the
 # server by hostname, named in the forwarder's config so the two cannot drift.
 resource "cloudflare_dns_record" "game_direct" {
-  for_each = toset(try(data.terraform_remote_state.oci_forwarder.outputs.game_subdomains, []))
+  for_each = local.game_subdomains
 
   zone_id = data.cloudflare_zone.zones["fultonhuffman-com"].id
   name    = each.key
   type    = "A"
-  content = data.terraform_remote_state.oci_forwarder.outputs.public_ip
+  content = var.values.public_ip
   proxied = false
   ttl     = 300
-}
-
-data "terraform_remote_state" "oci_forwarder" {
-  backend = "local"
-
-  config = {
-    path = "../oci-forwarder/terraform.tfstate"
-  }
 }

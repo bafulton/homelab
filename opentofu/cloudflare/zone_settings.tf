@@ -5,9 +5,9 @@
 # route sets X-Forwarded-Proto: https because the tunnel reaches Traefik over
 # plain HTTP. DNS-only names (media, games) never pass through this.
 resource "cloudflare_zone_setting" "always_use_https" {
-  for_each = data.cloudflare_zone.zones
+  for_each = local.all_domains
 
-  zone_id    = each.value.id
+  zone_id    = data.cloudflare_zone.zones[each.key].id
   setting_id = "always_use_https"
   value      = "on"
 }

@@ -15,17 +15,17 @@ Workspaces are applied one of two ways:
 
 | Module | Applied | What it manages |
 |---|---|---|
-| [`cloudflare/`](cloudflare/README.md) | By hand | Zones, DNS records, and the Cloudflare Tunnel that fronts the public domains |
-| [`oci-forwarder/`](oci-forwarder/README.md) | By hand | The Oracle Cloud micro VM that serves `media.fultonhuffman.com` without putting video on Cloudflare's CDN |
+| [`cloudflare/`](cloudflare/README.md) | Cluster | Zones, DNS records, and the Cloudflare Tunnel that fronts the public domains |
+| [`oci-forwarder/`](oci-forwarder/README.md) | Cluster | The Oracle Cloud micro VM that serves `media.fultonhuffman.com` without putting video on Cloudflare's CDN |
 | [`oci-node/`](oci-node/README.md) | By hand | `ocifree`, the Oracle Cloud Ampere A1 Talos worker that joins the cluster over Tailscale |
 
 See the [workstation and recovery guide](recovery.md) before handing state to the cluster.
 
 ## Apply order
 
-`oci-forwarder` before `cloudflare`. The `media` A record reads the forwarder's
-public IP out of its state, so applying the other way round plans against a
-stale or empty value.
+`oci-forwarder` before `cloudflare`. The controller publishes the edge IP and game
+labels in `oci-forwarder-outputs`. Cloudflare depends on that workspace and
+reads only those outputs.
 
 Modules are otherwise independent and have separate state.
 

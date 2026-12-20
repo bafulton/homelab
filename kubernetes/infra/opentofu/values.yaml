@@ -14,6 +14,27 @@ honorNulls: true
 # workspaceDefaults, so a workspace sets only what it changes.
 # Only publicPlan: true at the entry level enables PR comments. See README.md.
 workspaces:
+  - name: cloudflare
+    path: ./opentofu/cloudflare
+    spec:
+      approvePlan: ""
+      dependsOn:
+        - name: oci-forwarder
+      readInputsFromSecrets:
+        - name: oci-forwarder-outputs
+          as: edge
+      values:
+        public_ip: '${{ .edge.public_ip }}'
+        game_count: '${{ len .edge.game_subdomains }}'
+      varsFrom:
+        - kind: Secret
+          name: oci-forwarder-outputs
+          varsKeys: ["game_subdomains:game_subdomains_json"]
+      runnerPodTemplate:
+        spec:
+          envFrom:
+            - secretRef:
+                name: cloudflare-credentials
   - name: oci-forwarder
     path: ./opentofu/oci-forwarder
     spec:
@@ -145,6 +166,9 @@ tofu-controller:
 # identifiers, so they are literals; only the private key is secret.
 bitwarden-secret:
   secrets:
+    - name: cloudflare-credentials
+      data:
+        CLOUDFLARE_API_TOKEN: "7cb62520-1d4c-4a8c-8782-b526016db8eb"
     - name: oci-credentials
       data:
         OCI_REGION: us-ashburn-1

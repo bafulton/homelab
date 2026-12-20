@@ -3,13 +3,13 @@
 # Loads the Cloudflare API token for this module from the macOS keychain.
 # Source it (don't execute it) before running tofu:
 #
-#   source ./env.sh && tofu plan
+#   source ./env.sh  # see README.md for the required forwarder inputs
 #
 # Safe to commit: this file holds no secrets, only a keychain lookup.
 #
 # The token is "Homelab Terraform" in Cloudflare (DNS, tunnel and zone
-# settings edit). It lives only on the workstation: cert-manager has its own
-# DNS-only token in BSM. Populate the keychain once, with -w and no value so
+# settings edit). The runner gets this token from Bitwarden.
+# cert-manager has its own DNS-only token. Populate the keychain once, with -w and no value so
 # security prompts interactively and the secret never enters shell history:
 #
 #   security add-generic-password -a "$USER" -s cloudflare-api-token -w
