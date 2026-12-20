@@ -39,6 +39,8 @@ workspaces:
 workspaceDefaults:
   # Override with approvePlan: "" during adoption.
   approvePlan: auto
+  # The controller defaults to init -upgrade, bypassing the reviewed provider pins.
+  upgradeOnInit: false
   interval: 1h
   # A failed run retries after 1m, doubling up to 1h, instead of every 15s.
   retryStrategy: ExponentialBackoff

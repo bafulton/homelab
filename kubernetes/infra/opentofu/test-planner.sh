@@ -23,6 +23,8 @@ YAML
 [[ $(planner <<< "$mixed") == '[{"name":"example","namespace":"opentofu"}]' ]]
 [[ $(yq 'select(.kind == "Terraform") | .spec.storeReadablePlan' <<< "$mixed") == $'none\nnone\nnone' ]]
 
+[[ $(yq 'select(.kind == "Terraform") | .spec.upgradeOnInit' <<< "$mixed") == $'false\nfalse\nfalse' ]]
+
 for entry in 'name: tailscale, publicPlan: true' 'name: example, publicPlan: "false"' 'name: "", publicPlan: true'; do
   if render -f - <<< "workspaces: [{path: ./opentofu/example, $entry}]" >/dev/null 2>&1; then
     echo "Unexpectedly accepted $entry" >&2

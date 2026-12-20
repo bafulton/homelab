@@ -50,7 +50,11 @@ for state access, migration, etcd restore or a fresh rebuild.
 
 ## Adding a workspace
 
-1. Put the module under `opentofu/<name>/`, with no `backend` block.
+1. Put the module under `opentofu/<name>/`, with no `backend` block. Commit
+   `.terraform.lock.hcl` including checksums for the workstation and Linux
+   runners (amd64 and arm64). Keep `upgradeOnInit: false` so plan and apply
+   use the same reviewed versions. Supply module inputs with `vars` or
+   `varsFrom`, since the runner rejects `TF_VAR_*` environment variables.
 2. Add it to `workspaces` in `values.yaml`:
 
    ```yaml
