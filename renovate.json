@@ -201,6 +201,15 @@
       "automerge": false
     },
     {
+      "description": "Pocket ID: automerge only between 09:00 and 12:00 UTC (overnight in US time zones). It runs one pod on SQLite with a Recreate rollout, so each upgrade takes sign-in down for about 30 seconds; overnight, nobody is signing in. PRs still open as soon as a release ships",
+      "matchPackageNames": [
+        "ghcr.io/pocket-id/pocket-id"
+      ],
+      "automergeSchedule": [
+        "* 9-11 * * *"
+      ]
+    },
+    {
       "description": "route-mtu, by hand, never automerge: it installs into every Flannel pod, so the image is pre-pulled on each node and Flannel is recreated one node at a time (kubernetes/infra/route-mtu/README.md, \"Install or upgrade\")",
       "matchPackageNames": [
         "ghcr.io/bafulton/route-mtu"
