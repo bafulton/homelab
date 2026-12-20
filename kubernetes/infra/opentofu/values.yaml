@@ -12,11 +12,11 @@ honorNulls: true
 # One Terraform object per workspace, rendered by templates/workspaces.yaml.
 # Each entry needs `name` and `path`; anything under `spec` is merged over
 # workspaceDefaults, so a workspace sets only what it changes.
+# Only publicPlan: true at the entry level enables PR comments. See README.md.
 workspaces: []
 
 workspaceDefaults:
-  # Apply on merge: review happens at the PR, where the branch planner posts
-  # the plan. Each workspace re-plans every interval and applies any drift.
+  # Override with approvePlan: "" during adoption.
   approvePlan: auto
   interval: 1h
   # A failed run retries after 1m, doubling up to 1h, instead of every 15s.
@@ -26,9 +26,8 @@ workspaceDefaults:
   # Deleting a Terraform object forgets the workspace; it never destroys what
   # the workspace created.
   destroyResourcesOnDeletion: false
-  # Keep a human-readable plan in a ConfigMap (tfplan-<workspace>-<name>), so
-  # `kubectl get cm` shows what the last plan intended.
-  storeReadablePlan: human
+  # PR copies independently force human-readable plans.
+  storeReadablePlan: none
   # PR plans only for workspaces whose files the PR changes. Without this,
   # every PR in the repo would plan every workspace.
   branchPlanner:
@@ -106,7 +105,7 @@ tofu-controller:
       # ConfigMaps and Leases here (state lives in Secrets, locked by Leases).
       allowedNamespaces: []
       namespacedRoleBindings: true
-  # Plans each PR that touches a workspace, in the cluster, and posts the plan
+  # Plans PRs for opted-in workspaces, in the cluster, and posts the plan
   # as a PR comment. Credentials never leave the cluster. It authenticates as a
   # GitHub App (templates/branch-planner.yaml, secret below).
   branchPlanner:
@@ -123,7 +122,7 @@ tofu-controller:
 # identifiers, so they are literals; only the private key is secret.
 bitwarden-secret:
   secrets:
-    - name: branch-planner-token
+    - name: homelab-planner-token
       data:
         githubAppID: "6307273"
         githubAppInstallationID: "195217212"

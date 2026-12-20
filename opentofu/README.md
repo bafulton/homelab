@@ -6,7 +6,7 @@ Workspaces are applied one of two ways:
 
 - **From the cluster:** the workspaces listed under `workspaces` in
   [`kubernetes/infra/opentofu/values.yaml`](../kubernetes/infra/opentofu/values.yaml).
-  tofu-controller plans each PR, applies on merge, and keeps state in the
+  tofu-controller plans opted-in PRs, applies on merge, and keeps state in the
   cluster. See
   [`kubernetes/infra/opentofu`](../kubernetes/infra/opentofu/README.md) for how
   to add one.
@@ -18,6 +18,8 @@ Workspaces are applied one of two ways:
 | [`cloudflare/`](cloudflare/README.md) | By hand | Zones, DNS records, and the Cloudflare Tunnel that fronts the public domains |
 | [`oci-forwarder/`](oci-forwarder/README.md) | By hand | The Oracle Cloud micro VM that serves `media.fultonhuffman.com` without putting video on Cloudflare's CDN |
 | [`oci-node/`](oci-node/README.md) | By hand | `ocifree`, the Oracle Cloud Ampere A1 Talos worker that joins the cluster over Tailscale |
+
+See the [workstation and recovery guide](recovery.md) before handing state to the cluster.
 
 ## Apply order
 

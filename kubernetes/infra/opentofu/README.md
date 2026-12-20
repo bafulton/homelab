@@ -10,14 +10,14 @@ Plans and applies the OpenTofu workspaces under
 |---|---|
 | **tofu-controller** | Reconciles each `Terraform` object: starts a runner pod that runs `tofu plan` and, when the plan has changes, `tofu apply` |
 | **source-controller** | Fetches the repo (narrowed to `opentofu/`) and serves it to tofu-controller as a tarball. The only Flux component installed; Argo CD does the rest of Flux's job |
-| **branch planner** | Plans each PR that changes a workspace and posts the plan as a PR comment |
+| **branch planner** | Plans PRs that change an opted-in workspace and posts the plan as a PR comment |
 
 All three run in the `opentofu` namespace, alongside the `Terraform` objects,
 their runner pods and their state.
 
 ## How a change flows
 
-1. **PR:** the branch planner sees a PR that changes files under a workspace's
+1. **PR:** for public plans only, the branch planner sees a PR that changes files under a workspace's
    path, plans it in the cluster against the live state, and comments the plan
    on the PR. Commenting `!replan` reruns it.
 2. **Merge:** within a minute source-controller picks up the new commit, and
@@ -45,12 +45,8 @@ Deleting the `opentofu` namespace deletes every workspace's state. Deleting a
 `Terraform` object does not destroy anything it created
 (`destroyResourcesOnDeletion: false`).
 
-To read a workspace's state from a workstation:
-
-```bash
-kubectl -n opentofu get secret tfstate-default-<name> -o jsonpath='{.data.tfstate}' \
-  | base64 -d | gunzip | jq .
-```
+Use the [workstation wrapper and recovery guide](../../../opentofu/recovery.md)
+for state access, migration, etcd restore or a fresh rebuild.
 
 ## Adding a workspace
 
@@ -62,6 +58,7 @@ kubectl -n opentofu get secret tfstate-default-<name> -o jsonpath='{.data.tfstat
      - name: <name>
        path: ./opentofu/<name>
        spec:          # optional: merged over workspaceDefaults
+         approvePlan: ""  # manual until adoption is verified
          vars:
            - name: example
              value: something
@@ -84,6 +81,28 @@ kubectl -n opentofu get secret tfstate-default-<name> -o jsonpath='{.data.tfstat
 for example `writeOutputsToSecret` to publish outputs for other apps.
 
 ## Branch planner
+
+Workspaces default to private. Run `opentofu/workspace NAME --validate` without
+credentials for syntax and provider checks. To opt in, set `publicPlan: true`
+alongside `name` and `path`. Keep Tailscale and Pocket ID private. The primary
+object defaults to `storeReadablePlan: none`. The v0.17.0 planner forces a
+human-readable ConfigMap on PR copies, so only named entries may get copies.
+
+Before opting in, exercise create, replacement and failure paths with synthetic
+credentials and identifiable dummy values. Check the rendered plan, PR comment,
+errors, events, runner/controller logs and ConfigMaps for those values and their
+encoded forms. Check rendered user data, machine configs and outputs as well.
+Keep the workspace private if anything leaks. Restrict access to logs, binary
+plans and state Secrets even when the displayed plan is redacted. Runners can
+read other Secrets in this namespace, so private plans still share a trust
+boundary with public workspaces.
+
+The planner falls back to every object and `branch-planner-token` if the
+ConfigMap is missing or forbidden. Use only `homelab-planner-token`. Before
+adding workspaces, verify the old Secret was pruned and the ConfigMap lists
+only opted-in names. When removing an opt-in, check for leftover PR objects
+and readable plans. Run `helm dependency update && ./test-planner.sh` here
+to check the chart with Helm and yq v4.
 
 The branch planner authenticates as the **bafulton-homelab-opentofu** GitHub
 App, installed on this repository only, with **Pull requests: read and write**
@@ -118,7 +137,6 @@ resolves once the workspace plans cleanly or is removed.
 ```bash
 kubectl -n opentofu get terraform,gitrepository     # Ready status and message
 kubectl -n opentofu describe terraform <name>       # full conditions and events
-kubectl -n opentofu get cm tfplan-default-<name> -o jsonpath='{.data.tfplan}'  # last plan
 kubectl -n opentofu logs deploy/opentofu-tofu-controller
 ```
 

@@ -1,3 +1,16 @@
+{{- $resources := list -}}
+{{- range .Values.workspaces -}}
+  {{- $name := required "each workspace needs a name" .name -}}
+  {{- if and (hasKey . "publicPlan") (not (kindIs "bool" .publicPlan)) -}}
+    {{- fail "publicPlan must be a boolean" -}}
+  {{- end -}}
+  {{- if .publicPlan -}}
+    {{- if or (has $name (list "tailscale" "pocket-id" "pocketid")) (regexMatch "(^|/)(tailscale|pocket-?id)(/|$)" .path) -}}
+      {{- fail "identity plans must stay private" -}}
+    {{- end -}}
+    {{- $resources = append $resources (dict "namespace" $.Release.Namespace "name" $name) -}}
+  {{- end -}}
+{{- end -}}
 # The branch planner's configuration: which Terraform objects to plan PRs for,
 # and the Secret holding its GitHub App credentials.
 apiVersion: v1
@@ -6,6 +19,7 @@ metadata:
   name: {{ index .Values "tofu-controller" "branchPlanner" "configMap" | default "branch-planner" }}
   namespace: {{ .Release.Namespace }}
 data:
-  secretName: branch-planner-token
+  # The upstream namespace-wide fallback looks for branch-planner-token.
+  secretName: homelab-planner-token
   resources: |-
-    - namespace: {{ .Release.Namespace }}
+    {{- toYaml $resources | nindent 4 }}
