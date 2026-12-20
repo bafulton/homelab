@@ -14,7 +14,7 @@ variable "fail" {
 }
 
 resource "terraform_data" "canary" {
-  input = "applied from the cluster"
+  input = "applied from the cluster (failure test)"
 
   lifecycle {
     precondition {
