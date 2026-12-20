@@ -82,8 +82,9 @@ flux2:
   # The chart's RBAC is written for a full Flux install: it binds cluster-admin
   # (or, with multitenancy, impersonate) to kustomize-controller and
   # helm-controller service accounts that don't exist here, so anyone who could
-  # create one in this namespace would inherit it. templates/source-controller-rbac.yaml
-  # grants source-controller what it needs, in this namespace only.
+  # create one in this namespace would inherit it. Instead,
+  # templates/source-controller-rbac.yaml grants source-controller what it
+  # needs, in this namespace only.
   rbac:
     create: false
   sourceController:
@@ -146,7 +147,10 @@ signoz-alerts:
   enabled: true
   alerts:
     - name: OpenTofu Workspace Failing
-      description: An OpenTofu workspace failed to plan or apply, or its git source failed to fetch. `kubectl -n opentofu get terraform,gitrepository` shows the error.
+      description: >-
+        An OpenTofu workspace failed to plan or apply, or its git source failed
+        to fetch. `kubectl -n opentofu get terraform,gitrepository` shows the
+        error.
       severity: warning
       type: promql
       query: 'max by (customresource_kind, exported_namespace, name) (gotk_resource_info{exported_namespace="opentofu", ready="False", branch_planner!="true"})'

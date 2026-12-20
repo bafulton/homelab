@@ -1,7 +1,8 @@
 # OpenTofu
 
-Plans and applies the OpenTofu workspaces under [`opentofu/`](../../../opentofu/)
-from the cluster, the way Argo CD applies `kubernetes/`.
+Plans and applies the OpenTofu workspaces under
+[`opentofu/`](../../../opentofu/) from the cluster, the way Argo CD applies
+`kubernetes/`.
 
 ## Components
 
@@ -84,10 +85,11 @@ for example `writeOutputsToSecret` to publish outputs for other apps.
 
 ## Branch planner
 
-The branch planner authenticates as the **bafulton-homelab-opentofu** GitHub App, installed
-on this repository only, with **Pull requests: read and write** (plus the
-mandatory **Metadata: read**). The App ID and installation ID are literals in
-`values.yaml`; the private key is in Bitwarden.
+The branch planner authenticates as the **bafulton-homelab-opentofu** GitHub
+App, installed on this repository only, with **Pull requests: read and write**
+(plus the mandatory **Metadata: read**). The App ID and installation ID are
+literals in `values.yaml`; the private key is the Bitwarden secret
+`opentofu-github-app-private-key`.
 
 Only branches pushed to this repository are planned. A PR from a fork has no
 branch here, so its code never runs with this cluster's credentials. A plan

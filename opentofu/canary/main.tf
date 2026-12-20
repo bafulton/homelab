@@ -8,7 +8,7 @@ terraform {
 }
 
 variable "fail" {
-  description = "Fail the plan on purpose, to test the OpenTofu Workspace Failing alert."
+  description = "Fail the plan on purpose, to test the failure alert."
   type        = bool
   default     = false
 }
