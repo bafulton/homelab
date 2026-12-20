@@ -38,10 +38,15 @@ resource "oci_core_instance" "fwd" {
     user_data           = data.cloudinit_config.fwd.rendered
   })
 
-  # A new auth key alone should not replace the host; cloud-init only consumes
-  # it on first boot, and tailscaled keeps its own state afterwards.
+  # OCI requires both launch-only fields to be sent back byte-for-byte on
+  # metadata updates. Even trailing whitespace on the SSH key is significant.
   lifecycle {
-    ignore_changes = [metadata["user_data"]]
+    prevent_destroy = true
+    ignore_changes = [
+      metadata["user_data"],
+      metadata["ssh_authorized_keys"],
+      source_details[0].source_id,
+    ]
 
     precondition {
       condition     = local.availability_domain != null

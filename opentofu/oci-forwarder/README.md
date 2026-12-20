@@ -196,7 +196,9 @@ cloud-init only runs on first boot, and the instance ignores `user_data`
 changes, so **editing a template changes nothing on the running VM** - a plain
 `tofu plan` reports "No changes". `push-config.sh` pushes the rendered Traefik
 config and game firewall rules to the running VM; anything else in the
-templates needs a rebuild:
+templates needs a rebuild. For an intentional replacement, check the boot
+image, prepare a fresh enrollment key and remove `prevent_destroy` only for
+the reviewed replacement. Reinstate it before resuming reconciliation.
 
 ```sh
 # Only during a planned rebuild with controller reconciliation suspended.
