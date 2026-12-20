@@ -84,7 +84,7 @@ for example `writeOutputsToSecret` to publish outputs for other apps.
 
 ## Branch planner
 
-The branch planner authenticates as the **homelab-tofu** GitHub App, installed
+The branch planner authenticates as the **bafulton-homelab-opentofu** GitHub App, installed
 on this repository only, with **Pull requests: read and write** (plus the
 mandatory **Metadata: read**). The App ID and installation ID are literals in
 `values.yaml`; the private key is in Bitwarden.

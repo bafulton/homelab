@@ -133,9 +133,9 @@ bitwarden-secret:
   secrets:
     - name: branch-planner-token
       data:
-        githubAppID: "REPLACE_APP_ID"
-        githubAppInstallationID: "REPLACE_INSTALLATION_ID"
-        githubAppPrivateKey: "REPLACE_BITWARDEN_UUID"
+        githubAppID: "6307273"
+        githubAppInstallationID: "195217212"
+        githubAppPrivateKey: "88016700-7ac7-4619-a422-b52600d15f3d"
 
 # gotk_resource_info comes from kube-state-metrics (see its values.yaml): one
 # series per Terraform and GitRepository object, labeled with its Ready status.
