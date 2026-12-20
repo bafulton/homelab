@@ -1,0 +1,19 @@
+apiVersion: v2
+name: opentofu
+description: Runs the OpenTofu workspaces under opentofu/ from the cluster - tofu-controller plus Flux's source-controller
+type: application
+version: 1.0.0
+appVersion: "1.0.0"
+dependencies:
+  - name: flux2
+    version: 2.20.0
+    repository: https://fluxcd-community.github.io/helm-charts
+  - name: tofu-controller
+    version: 0.17.0
+    repository: https://flux-iac.github.io/tofu-controller
+  - name: bitwarden-secret
+    version: 1.0.0
+    repository: file://../../../charts/bitwarden-secret
+  - name: signoz-alerts
+    version: 1.0.0
+    repository: file://../../../charts/signoz-alerts

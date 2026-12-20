@@ -1,0 +1,159 @@
+# OpenTofu, run from the cluster
+#
+# tofu-controller plans and applies each workspace under opentofu/ from git,
+# the way Argo CD applies kubernetes/. Flux's source-controller is the only
+# other Flux component installed: it fetches the repo and hands tofu-controller
+# a tarball of opentofu/. See README.md for the design and how to add a
+# workspace.
+
+# Both upstream charts set a CPU limit; the `cpu: null`s below remove them.
+honorNulls: true
+
+# One Terraform object per workspace, rendered by templates/workspaces.yaml.
+# Each entry needs `name` and `path`; anything under `spec` is merged over
+# workspaceDefaults, so a workspace sets only what it changes.
+workspaces:
+  # Applies one terraform_data resource and nothing outside the cluster. It
+  # proves the pipeline end to end. Set `fail` to "true" to make its plan fail
+  # on purpose and exercise the alert below.
+  - name: canary
+    path: ./opentofu/canary
+    spec:
+      vars:
+        - name: fail
+          value: false
+
+workspaceDefaults:
+  # Apply on merge: review happens at the PR, where the branch planner posts
+  # the plan. Each workspace re-plans every interval and applies any drift.
+  approvePlan: auto
+  interval: 1h
+  # A failed run retries after 1m, doubling up to 1h, instead of every 15s.
+  retryStrategy: ExponentialBackoff
+  retryInterval: 1m
+  maxRetryInterval: 1h
+  # Deleting a Terraform object forgets the workspace; it never destroys what
+  # the workspace created.
+  destroyResourcesOnDeletion: false
+  # Keep a human-readable plan in a ConfigMap (tfplan-<workspace>-<name>), so
+  # `kubectl get cm` shows what the last plan intended.
+  storeReadablePlan: human
+  # PR plans only for workspaces whose files the PR changes. Without this,
+  # every PR in the repo would plan every workspace.
+  branchPlanner:
+    enablePathScope: true
+  runnerPodTemplate:
+    spec:
+      resources:
+        requests:
+          cpu: 50m
+          memory: 128Mi
+        limits:
+          memory: 1Gi
+
+# The homelab repo, narrowed to opentofu/ so unrelated commits produce the same
+# artifact and don't trigger a re-plan.
+source:
+  url: https://github.com/bafulton/homelab
+  branch: main
+  interval: 1m
+
+flux2:
+  # Only source-controller: it serves git artifacts to tofu-controller. Argo CD
+  # does everything the other Flux controllers would.
+  helmController:
+    create: false
+  kustomizeController:
+    create: false
+  notificationController:
+    create: false
+  imageAutomationController:
+    create: false
+  imageReflectionController:
+    create: false
+  sourceWatcher:
+    create: false
+  # Watch only this namespace, where the GitRepository objects live.
+  watchAllNamespaces: false
+  # The chart's NetworkPolicies assume a flux-system namespace with every
+  # controller in it. Nothing else in the cluster uses NetworkPolicies.
+  policies:
+    create: false
+  # The chart's RBAC is written for a full Flux install: it binds cluster-admin
+  # (or, with multitenancy, impersonate) to kustomize-controller and
+  # helm-controller service accounts that don't exist here, so anyone who could
+  # create one in this namespace would inherit it. Instead,
+  # templates/source-controller-rbac.yaml grants source-controller what it
+  # needs, in this namespace only.
+  rbac:
+    create: false
+  sourceController:
+    resources:
+      requests:
+        cpu: 10m
+        memory: 64Mi
+      limits:
+        memory: 512Mi
+
+tofu-controller:
+  watchAllNamespaces: false
+  # No notification-controller to send events to; an empty address disables it.
+  eventsAddress: ""
+  # The bundled AWS module package is unused.
+  awsPackage:
+    install: false
+  resources:
+    requests:
+      cpu: 20m
+      memory: 64Mi
+    limits:
+      cpu: null
+      memory: 512Mi
+  runner:
+    serviceAccount:
+      # Runners only in this namespace, and only able to read Secrets,
+      # ConfigMaps and Leases here (state lives in Secrets, locked by Leases).
+      allowedNamespaces: []
+      namespacedRoleBindings: true
+  # Plans each PR that touches a workspace, in the cluster, and posts the plan
+  # as a PR comment. Credentials never leave the cluster. It authenticates as a
+  # GitHub App (templates/branch-planner.yaml, secret below).
+  branchPlanner:
+    enabled: true
+    resources:
+      requests:
+        cpu: 10m
+        memory: 64Mi
+      limits:
+        cpu: null
+        memory: 256Mi
+
+# The branch planner's GitHub App. The App and installation IDs are public
+# identifiers, so they are literals; only the private key is secret.
+bitwarden-secret:
+  secrets:
+    - name: branch-planner-token
+      data:
+        githubAppID: "6307273"
+        githubAppInstallationID: "195217212"
+        githubAppPrivateKey: "88016700-7ac7-4619-a422-b52600d15f3d"
+
+# gotk_resource_info comes from kube-state-metrics (see its values.yaml): one
+# series per Terraform and GitRepository object, labeled with its Ready status.
+# The controller's runs are minutes apart, so a single failed run fires: a
+# failed plan or apply is worth hearing about even if the retry succeeds.
+# Branch planner objects are left out; a PR's failing plan shows on the PR.
+signoz-alerts:
+  enabled: true
+  alerts:
+    - name: OpenTofu Workspace Failing
+      description: >-
+        An OpenTofu workspace failed to plan or apply, or its git source failed
+        to fetch. `kubectl -n opentofu get terraform,gitrepository` shows the
+        error.
+      severity: warning
+      type: promql
+      query: 'max by (customresource_kind, exported_namespace, name) (gotk_resource_info{exported_namespace="opentofu", ready="False", branch_planner!="true"})'
+      op: ">"
+      threshold: 0
+      legend: "{{customresource_kind}} {{name}}"

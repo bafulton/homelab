@@ -1,0 +1,15 @@
+# The repo, as an artifact holding only opentofu/. Every workspace reads from
+# this one source; the branch planner copies it per PR branch.
+apiVersion: source.toolkit.fluxcd.io/v1
+kind: GitRepository
+metadata:
+  name: homelab
+  namespace: {{ .Release.Namespace }}
+spec:
+  url: {{ .Values.source.url }}
+  ref:
+    branch: {{ .Values.source.branch }}
+  interval: {{ .Values.source.interval }}
+  ignore: |
+    /*
+    !/opentofu/

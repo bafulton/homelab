@@ -1,0 +1,11 @@
+# The branch planner's configuration: which Terraform objects to plan PRs for,
+# and the Secret holding its GitHub App credentials.
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ index .Values "tofu-controller" "branchPlanner" "configMap" | default "branch-planner" }}
+  namespace: {{ .Release.Namespace }}
+data:
+  secretName: branch-planner-token
+  resources: |-
+    - namespace: {{ .Release.Namespace }}

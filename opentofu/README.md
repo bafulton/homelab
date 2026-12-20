@@ -1,12 +1,22 @@
 # OpenTofu
 
-Infrastructure outside the Kubernetes cluster. Everything here is **applied by
-hand** - there is no CI for it, and state is local and gitignored.
+Infrastructure outside the Kubernetes cluster.
 
-| Module | What it manages |
-|---|---|
-| [`cloudflare/`](cloudflare/README.md) | Zones, DNS records, and the Cloudflare Tunnel that fronts the public domains |
-| [`oci-forwarder/`](oci-forwarder/README.md) | The Oracle Cloud micro VM that serves `media.fultonhuffman.com` without putting video on Cloudflare's CDN |
+Workspaces are applied one of two ways:
+
+- **From the cluster:** tofu-controller plans each PR, applies on merge, and
+  keeps state in the cluster. See
+  [`kubernetes/infra/opentofu`](../kubernetes/infra/opentofu/README.md),
+  which lists these workspaces and explains how to add one.
+- **By hand:** the rest, applied from a workstation with local, gitignored
+  state.
+
+| Module | Applied | What it manages |
+|---|---|---|
+| [`canary/`](canary/main.tf) | From the cluster | Nothing outside it: one `terraform_data` resource that proves the pipeline and its alert work |
+| [`cloudflare/`](cloudflare/README.md) | By hand | Zones, DNS records, and the Cloudflare Tunnel that fronts the public domains |
+| [`oci-forwarder/`](oci-forwarder/README.md) | By hand | The Oracle Cloud micro VM that serves `media.fultonhuffman.com` without putting video on Cloudflare's CDN |
+| [`oci-node/`](oci-node/README.md) | By hand | `ocifree`, the Oracle Cloud Ampere A1 Talos worker that joins the cluster over Tailscale |
 
 ## Apply order
 
