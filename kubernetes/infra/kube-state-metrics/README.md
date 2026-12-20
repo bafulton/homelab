@@ -18,6 +18,15 @@ Complements signoz-k8s-infra's cluster metrics with detailed object state:
 - `kube_node_status_condition`
 - `kube_persistentvolumeclaim_status_phase`
 
+## Custom Resource Metrics
+
+`customResourceState` adds `gotk_resource_info`, one series per OpenTofu
+`Terraform` object and Flux `GitRepository` object, labeled with its `ready`
+status. tofu-controller exports no condition metrics of its own; the OpenTofu
+Workspace Failing alert in `kubernetes/infra/opentofu` reads this one. Each
+custom resource listed needs a matching `rbac.extraRules` entry for
+list and watch.
+
 ## Integration
 
 Metrics are auto-discovered by signoz-k8s-infra via prometheus scrape config.

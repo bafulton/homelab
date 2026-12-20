@@ -1,0 +1,15 @@
+{{- range .Values.workspaces }}
+---
+# State lives in the Secret tfstate-default-{{ .name }}, locked by a Lease:
+# tofu-controller's default Kubernetes backend.
+apiVersion: infra.contrib.fluxcd.io/v1alpha2
+kind: Terraform
+metadata:
+  name: {{ .name }}
+  namespace: {{ $.Release.Namespace }}
+spec:
+  {{- $spec := mustMergeOverwrite (deepCopy $.Values.workspaceDefaults) (.spec | default dict) }}
+  {{- $_ := set $spec "path" .path }}
+  {{- $_ := set $spec "sourceRef" (dict "kind" "GitRepository" "name" "homelab") }}
+  {{- toYaml $spec | nindent 2 }}
+{{- end }}

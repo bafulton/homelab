@@ -1,0 +1,36 @@
+# source-controller's permissions, scoped to this namespace (the flux2 chart's
+# own RBAC is disabled in values.yaml). It watches GitRepository objects here,
+# reads the Secrets they reference, writes their status and artifacts, and
+# holds a Lease for leader election.
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: source-controller
+  namespace: {{ .Release.Namespace }}
+rules:
+  - apiGroups: [source.toolkit.fluxcd.io]
+    resources: ["*"]
+    verbs: ["*"]
+  - apiGroups: [""]
+    resources: [secrets, configmaps, serviceaccounts]
+    verbs: [get, list, watch]
+  - apiGroups: [""]
+    resources: [events]
+    verbs: [create, patch]
+  - apiGroups: [coordination.k8s.io]
+    resources: [leases]
+    verbs: [get, list, watch, create, update, patch, delete]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: source-controller
+  namespace: {{ .Release.Namespace }}
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: Role
+  name: source-controller
+subjects:
+  - kind: ServiceAccount
+    name: source-controller
+    namespace: {{ .Release.Namespace }}

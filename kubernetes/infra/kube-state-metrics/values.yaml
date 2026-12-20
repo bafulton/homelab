@@ -18,3 +18,58 @@ kube-state-metrics:
       cpu: 10m
     limits:
       memory: 128Mi
+
+  # Flux-style status metrics for OpenTofu's objects (kubernetes/infra/opentofu):
+  # tofu-controller exports no condition metrics of its own. One
+  # gotk_resource_info series per Terraform or GitRepository object, labeled
+  # with its Ready status. The OpenTofu Workspace Failing alert reads it.
+  customResourceState:
+    enabled: true
+    config:
+      spec:
+        resources:
+          - groupVersionKind:
+              group: infra.contrib.fluxcd.io
+              version: v1alpha2
+              kind: Terraform
+            metricNamePrefix: gotk
+            metrics:
+              - name: resource_info
+                help: The current state of a Flux-style resource.
+                each:
+                  type: Info
+                  info:
+                    labelsFromPath:
+                      name: [metadata, name]
+                labelsFromPath:
+                  exported_namespace: [metadata, namespace]
+                  ready: [status, conditions, "[type=Ready]", status]
+                  suspended: [spec, suspend]
+                  branch_planner: [metadata, labels, infra.weave.works/branch-planner]
+          - groupVersionKind:
+              group: source.toolkit.fluxcd.io
+              version: v1
+              kind: GitRepository
+            metricNamePrefix: gotk
+            metrics:
+              - name: resource_info
+                help: The current state of a Flux-style resource.
+                each:
+                  type: Info
+                  info:
+                    labelsFromPath:
+                      name: [metadata, name]
+                labelsFromPath:
+                  exported_namespace: [metadata, namespace]
+                  ready: [status, conditions, "[type=Ready]", status]
+                  suspended: [spec, suspend]
+                  branch_planner: [metadata, labels, infra.weave.works/branch-planner]
+
+  rbac:
+    extraRules:
+      - apiGroups: [infra.contrib.fluxcd.io]
+        resources: [terraforms]
+        verbs: [list, watch]
+      - apiGroups: [source.toolkit.fluxcd.io]
+        resources: [gitrepositories]
+        verbs: [list, watch]
