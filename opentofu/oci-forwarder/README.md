@@ -22,12 +22,17 @@ between the two machines above, both ours.
 It also forwards game servers' plain TCP and UDP, by port, to each game's own
 Tailscale Service. See [Game servers](#game-servers).
 
-## Applying
+## Reconciliation
 
-```sh
-source ./env.sh     # keychain -> TAILSCALE_*, ~/.oci/config -> compartment
-tofu apply
-```
+The cluster runs this workspace with the Kubernetes backend. Keep plans private.
+The runner reads OCI credentials and edge-specific variables from Bitwarden
+through External Secrets. Only `public_ip` and `game_subdomains` are published
+in `oci-forwarder-outputs` for DNS. The auth key and healthcheck URL are
+sensitive even when encoded in cloud-init.
+
+For [recovery](../recovery.md), load the local credentials with `source ./env.sh`.
+Use `../workspace oci-forwarder --cluster homelab -- plan` after suspending
+reconciliation. Never run a bare apply against an empty local state.
 
 `env.sh` holds no secrets, only lookups. Populate the keychain once:
 
@@ -49,8 +54,8 @@ tag-scoped, and that one carries `tag:k8s-operator`.
 
 OCI needs no setup here - that provider reads `~/.oci/config` directly.
 
-Apply this module **before** `opentofu/cloudflare`, which reads `public_ip`
-from this state for the `media` and `games` A records.
+Reconcile this module **before** `opentofu/cloudflare`. Verify the published
+address and game labels before resuming DNS updates.
 
 ## Verifying
 
@@ -159,12 +164,10 @@ To make a game public, all in one change:
 3. **The game.** Turn on its own access control - a whitelist or server
    password. These ports are open to the whole internet.
 
-After merging, apply both modules, then push the config to the running VM:
+After merging and verifying the cluster plan, push the config to the running VM:
 
 ```sh
-source ./env.sh && tofu apply      # security list, outputs
-./push-config.sh                   # Traefik config and host firewall
-cd ../cloudflare && source ./env.sh && tofu apply   # the A records
+./push-config.sh  # reads the controller state
 ```
 
 `tofu apply` alone is not enough, because the instance ignores `user_data`
@@ -196,8 +199,10 @@ config and game firewall rules to the running VM; anything else in the
 templates needs a rebuild:
 
 ```sh
-tofu apply -replace=oci_core_instance.fwd
-cd ../cloudflare && tofu apply      # the ephemeral public IP changes
+# Only during a planned rebuild with controller reconciliation suspended.
+source ./env.sh
+../workspace oci-forwarder --cluster homelab -- apply -replace=oci_core_instance.fwd
+# Resume the controller and verify the new IP before reconciling Cloudflare.
 ```
 
 The edge joins the tailnet as an **ephemeral** node, deliberately: it holds no
@@ -214,8 +219,8 @@ After a rebuild, clear the old host key: `ssh-keygen -R edge-forwarder`.
 **Always Free micro quota is per availability domain, and uneven.** In
 us-ashburn-1 `standard-e2-micro-core-count` was 0 in AD-1 and AD-2 and 2 in
 AD-3. Taking the first AD fails with `400-LimitExceeded`, which reads like an
-account problem but just means "wrong AD". `instance.tf` queries
-`oci_limits_resource_availability` per AD and picks one with quota.
+account problem but just means "wrong AD". Keep AD-3 and the boot image
+pinned. Check quota and image availability explicitly before a rebuild.
 
 **A fresh host reports DERP before it reports direct.** NAT traversal needs a
 moment and some traffic. On first boot `tailscale ping cluster-apps` relayed

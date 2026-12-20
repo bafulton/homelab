@@ -13,7 +13,21 @@ honorNulls: true
 # Each entry needs `name` and `path`; anything under `spec` is merged over
 # workspaceDefaults, so a workspace sets only what it changes.
 # Only publicPlan: true at the entry level enables PR comments. See README.md.
-workspaces: []
+workspaces:
+  - name: oci-forwarder
+    path: ./opentofu/oci-forwarder
+    spec:
+      approvePlan: ""
+      writeOutputsToSecret:
+        name: oci-forwarder-outputs
+        outputs: [public_ip, game_subdomains]
+      runnerPodTemplate:
+        spec:
+          envFrom:
+            - secretRef:
+                name: oci-credentials
+            - secretRef:
+                name: oci-forwarder-credentials
 
 workspaceDefaults:
   # Override with approvePlan: "" during adoption.
@@ -122,6 +136,22 @@ tofu-controller:
 # identifiers, so they are literals; only the private key is secret.
 bitwarden-secret:
   secrets:
+    - name: oci-credentials
+      data:
+        OCI_REGION: us-ashburn-1
+        OCI_TENANCY_OCID: "8e3f4f07-1fda-4b9b-b0af-b526016db62a"
+        OCI_USER_OCID: "58e9c947-e56a-46f0-a584-b526016db689"
+        OCI_FINGERPRINT: "0ac4a830-3778-4067-a7eb-b526016db6c9"
+        OCI_PRIVATE_KEY: "d345e62d-0c4f-46d8-a8ce-b526016db720"
+        # Both modules use the root compartment.
+        TF_VAR_compartment_ocid: "8e3f4f07-1fda-4b9b-b0af-b526016db62a"
+    - name: oci-forwarder-credentials
+      data:
+        TF_VAR_ssh_authorized_key: "e1213fa6-d252-4d7c-b277-b526016db7df"
+        TAILSCALE_TAILNET: catfish-mountain.ts.net
+        TAILSCALE_OAUTH_CLIENT_ID: "d2386cfe-9065-46b2-9dd2-b526016db841"
+        TAILSCALE_OAUTH_CLIENT_SECRET: "b4febf3a-f2ca-4d7c-8481-b526016db8a1"
+        HEALTHCHECKSIO_API_KEY: "53627836-1ab1-47d6-a90c-b3e0003ceefd"
     - name: homelab-planner-token
       data:
         githubAppID: "6307273"

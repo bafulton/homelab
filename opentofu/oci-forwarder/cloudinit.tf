@@ -21,7 +21,7 @@ data "cloudinit_config" "fwd" {
     filename     = "cloud-config.yaml"
     content_type = "text/cloud-config"
 
-    content = templatefile("${path.module}/templates/cloud-init.yaml.tftpl", {
+    content = sensitive(templatefile("${path.module}/templates/cloud-init.yaml.tftpl", {
       tailscale_authkey     = tailscale_tailnet_key.edge.key
       tailnet_tag           = var.tailnet_tag
       hostname              = var.name
@@ -33,6 +33,6 @@ data "cloudinit_config" "fwd" {
       exposure_canary_host  = var.exposure_canary_host
       healthcheck_ping      = healthchecksio_check.edge_forwarder.ping_url
       game_ports            = local.game_ports
-    })
+    }))
   }
 }

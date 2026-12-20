@@ -56,7 +56,7 @@ fi
 unset _tenancy
 
 # Healthchecks.io Management API key - the project's single read-write key,
-# shared with node-health (BSM: healthchecks-api-key). Workstation only; the
+# shared with node-health (BSM: healthchecks-api-key). The
 # edge VM receives just its own check's ping URL, never this.
 _hc=$(security find-generic-password -a "$USER" -s healthchecks-api-key -w 2>/dev/null)
 if [ -n "$_hc" ]; then

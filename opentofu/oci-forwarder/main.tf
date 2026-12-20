@@ -12,7 +12,7 @@ terraform {
   }
 }
 
-# Reads ~/.oci/config [DEFAULT] - user, tenancy, fingerprint, key_file, region.
+# The runner uses OCI_* environment variables. The workstation uses ~/.oci/config.
 # That key was created 2026-09-23 and is the tenancy's only API signing key.
 provider "oci" {}
 

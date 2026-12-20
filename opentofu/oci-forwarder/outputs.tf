@@ -1,5 +1,5 @@
 output "public_ip" {
-  description = "Ephemeral public IP. opentofu/cloudflare reads this from state for the media and games A records."
+  description = "Ephemeral public IP published by tofu-controller for Cloudflare."
   value       = oci_core_instance.fwd.public_ip
 }
 
@@ -9,7 +9,7 @@ output "availability_domain" {
 }
 
 output "image_name" {
-  description = "Ubuntu image actually selected, so a surprise rebuild is traceable."
+  description = "Pinned Ubuntu image used to create the VM."
   value       = data.oci_core_images.ubuntu.images[0].display_name
 }
 

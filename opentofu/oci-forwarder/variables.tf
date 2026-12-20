@@ -21,16 +21,16 @@ variable "boot_volume_gb" {
   default     = 50
 }
 
-variable "availability_domain" {
-  description = "Pin the AD. Leave null to auto-select one whose shape_limit_name quota is above zero."
-  type        = string
-  default     = null
+variable "ad_number" {
+  description = "Existing placement in Ashburn. Moving AD replaces the VM."
+  type        = number
+  default     = 3
 }
 
-variable "shape_limit_name" {
-  description = "OCI limit backing instance_shape, used to find an AD with quota. Must match the shape."
+variable "image_name" {
+  description = "Exact boot image. Changing it can reimage the running instance."
   type        = string
-  default     = "standard-e2-micro-core-count"
+  default     = "Canonical-Ubuntu-24.04-2026.10.27-0"
 }
 
 variable "vcn_cidr" {

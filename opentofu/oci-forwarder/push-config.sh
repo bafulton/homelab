@@ -1,12 +1,12 @@
 #!/usr/bin/env bash
 # Pushes the rendered Traefik config and the game-port firewall rules to the
-# running edge VM, from this module's state.
+# running edge VM, from the controller's state.
 #
 # cloud-init only runs on first boot and the instance ignores user_data, so
 # `tofu apply` alone changes the security list but not the VM. Run this after
 # every apply that changes var.games (README.md, "Game servers"):
 #
-#   source ./env.sh && tofu apply && ./push-config.sh
+#   ./push-config.sh  # after successful reconciliation
 #
 # It keeps a timestamped copy of /etc/traefik before writing, and restarts
 # Traefik only when traefik.yml changed (new entrypoints need a restart;
@@ -19,9 +19,11 @@ host=${1:-edge-forwarder}
 scratch=$(mktemp -d)
 trap 'rm -rf "$scratch"' EXIT
 
-tofu output -raw traefik_static >"$scratch/traefik.yml"
-tofu output -raw traefik_dynamic >"$scratch/dynamic.yml"
-rules=$(tofu output -json game_firewall_rules | jq -r '.[]')
+# Use one state snapshot so the rules and both configs come from the same plan.
+../workspace oci-forwarder --cluster "${KUBE_CONTEXT:-homelab}" -- output -json >"$scratch/outputs"
+jq -erj '.traefik_static.value | strings | select(length > 0)' "$scratch/outputs" >"$scratch/traefik.yml"
+jq -erj '.traefik_dynamic.value | strings | select(length > 0)' "$scratch/outputs" >"$scratch/dynamic.yml"
+rules=$(jq -r '.game_firewall_rules.value | arrays // error("missing firewall rules") | .[]' "$scratch/outputs")
 
 remote() { ssh "ubuntu@$host" "$@"; }
 
