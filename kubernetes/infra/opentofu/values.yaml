@@ -18,6 +18,13 @@ workspaces:
     path: ./opentofu/oci-forwarder
     spec:
       approvePlan: ""
+      varsFrom:
+        - kind: Secret
+          name: oci-credentials
+          varsKeys: ["OCI_TENANCY_OCID:compartment_ocid"]
+        - kind: Secret
+          name: oci-forwarder-credentials
+          varsKeys: [ssh_authorized_key]
       writeOutputsToSecret:
         name: oci-forwarder-outputs
         outputs: [public_ip, game_subdomains]
@@ -143,11 +150,9 @@ bitwarden-secret:
         OCI_USER_OCID: "58e9c947-e56a-46f0-a584-b526016db689"
         OCI_FINGERPRINT: "0ac4a830-3778-4067-a7eb-b526016db6c9"
         OCI_PRIVATE_KEY: "d345e62d-0c4f-46d8-a8ce-b526016db720"
-        # Both modules use the root compartment.
-        TF_VAR_compartment_ocid: "8e3f4f07-1fda-4b9b-b0af-b526016db62a"
     - name: oci-forwarder-credentials
       data:
-        TF_VAR_ssh_authorized_key: "e1213fa6-d252-4d7c-b277-b526016db7df"
+        ssh_authorized_key: "e1213fa6-d252-4d7c-b277-b526016db7df"
         TAILSCALE_TAILNET: catfish-mountain.ts.net
         TAILSCALE_OAUTH_CLIENT_ID: "d2386cfe-9065-46b2-9dd2-b526016db841"
         TAILSCALE_OAUTH_CLIENT_SECRET: "b4febf3a-f2ca-4d7c-8481-b526016db8a1"
