@@ -21,7 +21,7 @@ workspaces:
     spec:
       vars:
         - name: fail
-          value: true
+          value: false
 
 workspaceDefaults:
   # Apply on merge: review happens at the PR, where the branch planner posts
