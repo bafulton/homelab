@@ -108,8 +108,10 @@ labels `name`, `exported_namespace`, `ready` and `branch_planner` (see
 [its values](../kube-state-metrics/values.yaml)). The alert fires when any
 non-branch-planner object here reports `ready="False"`.
 
-To test the alert end to end, set the canary's `fail` variable to `true`: its
-plan then fails on a precondition. Set it back to `false` to resolve.
+To test the alert end to end, add a throwaway workspace whose plan fails, for
+example a `terraform_data` resource with a `lifecycle` precondition that is
+always false. The alert fires within a few minutes of the plan failing, and
+resolves once the workspace plans cleanly or is removed.
 
 ## Troubleshooting
 

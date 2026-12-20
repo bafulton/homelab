@@ -12,16 +12,7 @@ honorNulls: true
 # One Terraform object per workspace, rendered by templates/workspaces.yaml.
 # Each entry needs `name` and `path`; anything under `spec` is merged over
 # workspaceDefaults, so a workspace sets only what it changes.
-workspaces:
-  # Applies one terraform_data resource and nothing outside the cluster. It
-  # proves the pipeline end to end. Set `fail` to "true" to make its plan fail
-  # on purpose and exercise the alert below.
-  - name: canary
-    path: ./opentofu/canary
-    spec:
-      vars:
-        - name: fail
-          value: false
+workspaces: []
 
 workspaceDefaults:
   # Apply on merge: review happens at the PR, where the branch planner posts
