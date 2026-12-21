@@ -69,9 +69,10 @@ minutes; this chart owns the Secret and a Role that lets the workspace patch
 only it. In the login pod, `files/apply-accounts.sh` applies it every 30
 seconds:
 
-- **`/etc/passwd` and `/etc/group`** get one entry per researcher. Only lines
-  of the expected shape are applied, so the Secret can never change a system
-  account. A researcher whose username or UID the image already uses (`slurm`,
+- **`/etc/passwd`, `/etc/group` and `/etc/shadow`** get one entry per
+  researcher (shadow's is `*`: no password, but not locked, which PAM's
+  account check needs). Only lines of the expected shape are applied, so the
+  Secret can never change a system account. A researcher whose username or UID the image already uses (`slurm`,
   say) is skipped and logged, and never joins `slurm-login`: the name would
   resolve to the system account.
 - **Home directories** are created once (`/home/<username>`, mode 700) and

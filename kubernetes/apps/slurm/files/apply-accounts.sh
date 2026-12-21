@@ -1,7 +1,8 @@
 #!/bin/sh
 # Applies the slurm-accounts Secret (mounted at /etc/slurm-accounts) to the
-# login pod: researcher entries in /etc/passwd and /etc/group, starter keys in
-# /etc/ssh/homelab-authorized-keys, and a home directory for each account.
+# login pod: researcher entries in /etc/passwd, /etc/group and /etc/shadow,
+# starter keys in /etc/ssh/homelab-authorized-keys, and a home directory for
+# each account.
 #
 # The Secret, written by the slurm-accounts OpenTofu workspace, holds:
 #   passwd                 name:x:UID:2000:name:/home/name:SHELL, one per
@@ -22,15 +23,17 @@ keys=/etc/ssh/homelab-authorized-keys
 # The image's own entries, saved on the first run of this container.
 [ -f /etc/passwd.image ] || cp -p /etc/passwd /etc/passwd.image
 [ -f /etc/group.image ] || cp -p /etc/group /etc/group.image
+[ -f /etc/shadow.image ] || cp -p /etc/shadow /etc/shadow.image
 
 [ -f "$src/passwd" ] && [ -f "$src/group" ] || exit 0
 
-# Writes stdin to $1 only when it differs, by rename so readers never see a
-# partial file.
+# Writes stdin to $1 with mode $2 (and group $3, if given) only when it
+# differs, by rename so readers never see a partial file.
 replace() {
   tmp="$(mktemp "$1.XXXXXX")"
   cat >"$tmp"
   chmod "$2" "$tmp"
+  [ -z "${3:-}" ] || chgrp "$3" "$tmp"
   if cmp -s "$tmp" "$1"; then rm -f "$tmp"; else mv -f "$tmp" "$1"; fi
 }
 
@@ -74,6 +77,12 @@ group="$(awk -F: -v users="$users" '
 
 { cat /etc/passwd.image; [ -z "$passwd" ] || printf '%s\n' "$passwd"; } | replace /etc/passwd 644
 { cat /etc/group.image; [ -z "$group" ] || printf '%s\n' "$group"; } | replace /etc/group 644
+
+# A shadow entry for each account: "*" is no password, without locking the
+# account. pam_unix's account check fails for a user whose passwd entry
+# points at shadow ("x") but who has no shadow entry, and refuses the login.
+shadow="$(printf '%s\n' "$passwd" | awk -F: '$1 != "" { print $1 ":*:::::::" }')"
+{ cat /etc/shadow.image; [ -z "$shadow" ] || printf '%s\n' "$shadow"; } | replace /etc/shadow 640 shadow
 
 # Starter keys for active researchers only; anyone else's file is removed.
 active="$(printf '%s\n' "$group" | awk -F: '$1 == "slurm-login" { gsub(",", " ", $4); print $4 }')"

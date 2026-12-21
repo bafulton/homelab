@@ -25,4 +25,4 @@ mkdir -p /etc/ssh/homelab-authorized-keys
 chmod 755 /etc/ssh/homelab-authorized-keys
 
 # Accounts before sshd accepts its first connection.
-/usr/local/sbin/homelab-apply-accounts
+/opt/homelab/apply-accounts.sh
