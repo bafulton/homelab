@@ -1,0 +1,18 @@
+[Unit]
+Description=Apply the edge's Traefik config and game firewall rules from instance metadata
+Documentation=file:///usr/local/sbin/edge-config-pull
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/sbin/edge-config-pull
+# Root, because it rewrites iptables and restarts Traefik, but it may write
+# only the Traefik config, the persisted rules and its own state.
+StateDirectory=edge-config
+StateDirectoryMode=0700
+ProtectSystem=strict
+ReadWritePaths=/etc/traefik /etc/iptables /run
+ProtectHome=true
+PrivateTmp=true
+NoNewPrivileges=true

@@ -1,0 +1,492 @@
+#!/usr/bin/python3
+"""Apply the edge's Traefik config and game firewall rules from instance metadata.
+
+OpenTofu publishes one custom metadata key, edge_config_v1: base64 of gzipped
+JSON holding the rendered traefik.yml and dynamic.yml and the game ports
+(cloudinit.tf). A systemd timer runs this every few minutes. Each run:
+
+1. fetches only that key from the instance metadata service (IMDSv2), with
+   bounded timeouts, no proxies and no redirects;
+2. treats the payload as data: it checks the schema, sizes, protocols, port
+   ranges and uniqueness, reserved ports and both YAML documents, and that
+   the Traefik entrypoints match the game ports exactly;
+3. does nothing further when the files and the edge-game iptables rules
+   already match;
+4. otherwise saves the working files and rules, writes the new files, adds
+   and removes only rules commented edge-game, persists the rules, restarts
+   Traefik only when traefik.yml changed (dynamic.yml is watched), and checks
+   that Traefik is active and listening on every entrypoint;
+5. on any activation failure restores the saved files and rules, checks
+   Traefik again and exits non-zero. A payload that failed activation is not
+   retried until the metadata changes, so a bad config cannot restart Traefik
+   every run.
+
+Options, all for operators: --check validates the metadata without changing
+anything, --payload-file reads an encoded payload from a file instead of the
+metadata service, and --fail-activation makes activation fail after staging,
+to exercise the rollback.
+"""
+
+import argparse
+import base64
+import binascii
+import contextlib
+import fcntl
+import hashlib
+import json
+import os
+import re
+import shlex
+import shutil
+import subprocess
+import sys
+import tempfile
+import time
+import urllib.error
+import urllib.request
+import zlib
+
+import yaml
+
+KEY = "edge_config_v1"
+METADATA_URL = f"http://169.254.169.254/opc/v2/instance/metadata/{KEY}"
+VERSION = 1
+
+# OCI caps all metadata together at 32,000 bytes.
+MAX_ENCODED = 32_000
+MAX_DECODED = 256 * 1024
+MAX_YAML = 128 * 1024
+MAX_PORTS = 256
+
+PROTOCOLS = ("tcp", "udp")
+MIN_GAME_PORT = 1024
+# The forwarder's own ports. Its rules are not edge-game rules and are never
+# touched here, so a game may not claim them either.
+RESERVED = {("tcp", 22), ("tcp", 80), ("tcp", 443), ("udp", 41641)}
+
+STATIC_KEYS = {"entryPoints", "providers", "log", "accessLog"}
+DYNAMIC_KEYS = {"tcp", "udp", "http"}
+DYNAMIC_PATH = "/etc/traefik/dynamic.yml"
+COMMENT = "edge-game"
+RULE = re.compile(
+    r"^-A INPUT -p (tcp|udp) -m (?:tcp|udp) --dport (\d+) "
+    r"-m comment --comment edge-game -j ACCEPT$"
+)
+
+# Overridable so the tests can run against a scratch directory.
+ROOT = os.environ.get("EDGE_CONFIG_ROOT", "/")
+FILES = ("traefik.yml", "dynamic.yml")
+
+
+class Invalid(Exception):
+    """The payload is not a config this host will activate."""
+
+
+class ActivationFailed(Exception):
+    """The new config was written but did not come up healthy."""
+
+
+def log(message):
+    print(message, file=sys.stderr, flush=True)
+
+
+def path(*parts):
+    return os.path.join(ROOT, *parts)
+
+
+def traefik_dir():
+    return path("etc", "traefik")
+
+
+def state_dir():
+    return path("var", "lib", "edge-config")
+
+
+# --- fetching ---------------------------------------------------------------
+
+
+class NoRedirect(urllib.request.HTTPRedirectHandler):
+    def redirect_request(self, *args, **kwargs):
+        raise Invalid("the metadata service answered with a redirect")
+
+
+def fetch():
+    opener = urllib.request.build_opener(urllib.request.ProxyHandler({}), NoRedirect())
+    request = urllib.request.Request(METADATA_URL, headers={"Authorization": "Bearer Oracle"})
+    for attempt in range(3):
+        try:
+            with opener.open(request, timeout=5) as response:
+                body = response.read(MAX_ENCODED + 1)
+            break
+        except urllib.error.HTTPError as error:
+            if error.code == 404:
+                raise Invalid(f"metadata key {KEY} is not set") from None
+            if attempt == 2:
+                raise Invalid(f"metadata service returned HTTP {error.code}") from None
+        except (urllib.error.URLError, OSError) as error:
+            if attempt == 2:
+                raise Invalid(f"metadata service unreachable: {error}") from None
+        time.sleep(2)
+    if len(body) > MAX_ENCODED:
+        raise Invalid("payload exceeds the metadata size limit")
+    return body
+
+
+# --- validation -------------------------------------------------------------
+
+
+def decode(encoded):
+    if len(encoded) > MAX_ENCODED:
+        raise Invalid("payload exceeds the metadata size limit")
+    try:
+        compressed = base64.b64decode(encoded.strip(), validate=True)
+    except (binascii.Error, ValueError):
+        raise Invalid("payload is not base64") from None
+    inflater = zlib.decompressobj(wbits=16 + zlib.MAX_WBITS)
+    try:
+        raw = inflater.decompress(compressed, MAX_DECODED + 1)
+    except zlib.error:
+        raise Invalid("payload is not gzip") from None
+    if len(raw) > MAX_DECODED or inflater.unconsumed_tail:
+        raise Invalid("decompressed payload is too large")
+    if not inflater.eof or inflater.unused_data:
+        raise Invalid("payload is truncated or has trailing data")
+    try:
+        return json.loads(raw.decode("utf-8"))
+    except (UnicodeDecodeError, ValueError):
+        raise Invalid("payload is not JSON") from None
+
+
+def is_int(value):
+    return isinstance(value, int) and not isinstance(value, bool)
+
+
+def load_yaml(name, text):
+    if not isinstance(text, str) or not text or len(text.encode()) > MAX_YAML:
+        raise Invalid(f"{name} must be a non-empty string of at most {MAX_YAML} bytes")
+    if "\0" in text:
+        raise Invalid(f"{name} contains a NUL byte")
+    try:
+        document = yaml.safe_load(text)
+    except yaml.YAMLError as error:
+        raise Invalid(f"{name} is not valid YAML: {error}") from None
+    if not isinstance(document, dict):
+        raise Invalid(f"{name} must be a YAML mapping")
+    return document
+
+
+def validate(payload):
+    """Return (traefik.yml text, dynamic.yml text, set of (protocol, port))."""
+    if not isinstance(payload, dict):
+        raise Invalid("payload must be a JSON object")
+    expected = {"version", "traefik_static", "traefik_dynamic", "game_ports"}
+    if set(payload) != expected:
+        raise Invalid(f"payload keys must be exactly {sorted(expected)}")
+    if not is_int(payload["version"]) or payload["version"] != VERSION:
+        raise Invalid(f"unsupported payload version {payload['version']!r}")
+
+    ports = payload["game_ports"]
+    if not isinstance(ports, list) or len(ports) > MAX_PORTS:
+        raise Invalid(f"game_ports must be a list of at most {MAX_PORTS} entries")
+    wanted = set()
+    for entry in ports:
+        if not isinstance(entry, dict) or set(entry) != {"protocol", "port"}:
+            raise Invalid("each game port must be exactly {protocol, port}")
+        protocol, port = entry["protocol"], entry["port"]
+        if protocol not in PROTOCOLS:
+            raise Invalid(f"unsupported protocol {protocol!r}")
+        if not is_int(port) or not MIN_GAME_PORT <= port <= 65535:
+            raise Invalid(f"game port {port!r} is outside {MIN_GAME_PORT}-65535")
+        if (protocol, port) in RESERVED:
+            raise Invalid(f"{protocol}/{port} is reserved for the forwarder")
+        if (protocol, port) in wanted:
+            raise Invalid(f"{protocol}/{port} is listed twice")
+        wanted.add((protocol, port))
+
+    static = load_yaml("traefik_static", payload["traefik_static"])
+    dynamic = load_yaml("traefik_dynamic", payload["traefik_dynamic"])
+
+    if not set(static) <= STATIC_KEYS:
+        raise Invalid(f"traefik_static may only set {sorted(STATIC_KEYS)}")
+    providers = static.get("providers")
+    if not isinstance(providers, dict) or set(providers) != {"file"}:
+        raise Invalid("traefik_static must use the file provider only")
+    file_provider = providers["file"]
+    if not isinstance(file_provider, dict) or file_provider.get("filename") != DYNAMIC_PATH \
+            or not set(file_provider) <= {"filename", "watch"}:
+        raise Invalid(f"the file provider must read {DYNAMIC_PATH}")
+
+    entrypoints = static.get("entryPoints")
+    if not isinstance(entrypoints, dict):
+        raise Invalid("traefik_static has no entryPoints")
+    if not isinstance(entrypoints.get("web"), dict) or entrypoints["web"].get("address") != ":80":
+        raise Invalid("entrypoint web must listen on :80")
+    websecure = entrypoints.get("websecure")
+    if not isinstance(websecure, dict) or websecure.get("address") != ":443":
+        raise Invalid("entrypoint websecure must listen on :443")
+    if "tls" in websecure or "http" in websecure:
+        raise Invalid("websecure must not terminate TLS")
+    declared = set()
+    for name, entrypoint in entrypoints.items():
+        if name in ("web", "websecure"):
+            continue
+        address = entrypoint.get("address") if isinstance(entrypoint, dict) else None
+        match = re.fullmatch(r":(\d+)/(tcp|udp)", address or "")
+        if not match:
+            raise Invalid(f"entrypoint {name} must have an address :<port>/<tcp|udp>")
+        declared.add((match.group(2), int(match.group(1))))
+    if declared != wanted:
+        raise Invalid("traefik_static entrypoints do not match game_ports")
+
+    if not set(dynamic) <= DYNAMIC_KEYS:
+        raise Invalid(f"traefik_dynamic may only set {sorted(DYNAMIC_KEYS)}")
+    for kind, section in dynamic.items():
+        if not isinstance(section, dict):
+            raise Invalid(f"traefik_dynamic {kind} must be a mapping")
+        routers = section.get("routers") or {}
+        if not isinstance(routers, dict):
+            raise Invalid(f"traefik_dynamic {kind}.routers must be a mapping")
+        for name, router in routers.items():
+            used = router.get("entryPoints") if isinstance(router, dict) else None
+            if not isinstance(used, list) or not used or not set(used) <= set(entrypoints):
+                raise Invalid(f"router {kind}.{name} uses an undeclared entrypoint")
+
+    return payload["traefik_static"], payload["traefik_dynamic"], wanted
+
+
+# --- host state -------------------------------------------------------------
+
+
+def run(*argv, check=True):
+    return subprocess.run(argv, check=check, capture_output=True, text=True, timeout=60)
+
+
+def read_files():
+    contents = {}
+    for name in FILES:
+        try:
+            with open(os.path.join(traefik_dir(), name), encoding="utf-8") as f:
+                contents[name] = f.read()
+        except FileNotFoundError:
+            contents[name] = None
+    return contents
+
+
+def write_file(name, text):
+    """Replace one file atomically, keeping the old owner and mode."""
+    target = os.path.join(traefik_dir(), name)
+    try:
+        info = os.stat(target)
+        mode, uid, gid = info.st_mode & 0o7777, info.st_uid, info.st_gid
+    except FileNotFoundError:
+        mode, uid, gid = 0o644, 0, 0
+    fd, staged = tempfile.mkstemp(prefix=f".{name}.", dir=traefik_dir())
+    try:
+        with os.fdopen(fd, "w", encoding="utf-8") as f:
+            f.write(text)
+            f.flush()
+            os.fsync(f.fileno())
+        os.chmod(staged, mode)
+        if os.geteuid() == 0:
+            os.chown(staged, uid, gid)
+        os.replace(staged, target)
+    except BaseException:
+        with contextlib.suppress(FileNotFoundError):
+            os.unlink(staged)
+        raise
+
+
+def edge_rules():
+    """Every INPUT rule commented edge-game, as (iptables -S line, key or None)."""
+    rules = []
+    for line in run("iptables", "-w", "-S", "INPUT").stdout.splitlines():
+        if f"--comment {COMMENT}" not in line:
+            continue
+        match = RULE.match(line)
+        rules.append((line, (match.group(1), int(match.group(2))) if match else None))
+    return rules
+
+
+def rules_match(wanted):
+    keys = [key for _, key in edge_rules()]
+    return None not in keys and len(keys) == len(set(keys)) and set(keys) == wanted
+
+
+def set_rules(wanted):
+    """Make the edge-game rules exactly `wanted`, adding before removing."""
+    current = edge_rules()
+    present = {key for _, key in current}
+    for protocol, port in sorted(wanted - present):
+        run("iptables", "-w", "-I", "INPUT", "1", "-p", protocol, "--dport", str(port),
+            "-m", "comment", "--comment", COMMENT, "-j", "ACCEPT")
+    seen = set()
+    for line, key in current:
+        if key in wanted and key not in seen:
+            seen.add(key)
+            continue
+        run("iptables", "-w", "-D", *shlex.split(line)[1:])
+    run("netfilter-persistent", "save")
+
+
+def listening():
+    ports = set()
+    for protocol, flag in (("tcp", "-t"), ("udp", "-u")):
+        for line in run("ss", "-H", "-l", "-n", flag).stdout.splitlines():
+            fields = line.split()
+            if len(fields) >= 4:
+                port = fields[3].rsplit(":", 1)[-1]
+                if port.isdigit():
+                    ports.add((protocol, int(port)))
+    return ports
+
+
+def healthy(wanted, timeout):
+    """Traefik is active and listening on 80, 443 and every game port."""
+    expected = {("tcp", 80), ("tcp", 443)} | wanted
+    deadline = time.monotonic() + timeout
+    while True:
+        active = run("systemctl", "is-active", "--quiet", "traefik", check=False).returncode == 0
+        missing = expected - listening() if active else expected
+        if not missing:
+            return True
+        if time.monotonic() >= deadline:
+            log("traefik is not active" if not active else
+                "traefik is not listening on " +
+                ", ".join(f"{p}/{n}" for p, n in sorted(missing)))
+            return False
+        time.sleep(1)
+
+
+# --- activation -------------------------------------------------------------
+
+
+def save_previous(files, rules):
+    """Keep the working files and rules, replacing any earlier copy at once."""
+    os.makedirs(state_dir(), mode=0o700, exist_ok=True)
+    staged = tempfile.mkdtemp(prefix=".previous.", dir=state_dir())
+    for name, text in files.items():
+        if text is not None:
+            shutil.copy2(os.path.join(traefik_dir(), name), os.path.join(staged, name))
+    with open(os.path.join(staged, "rules.json"), "w", encoding="utf-8") as f:
+        json.dump(sorted(rules), f)
+    previous = os.path.join(state_dir(), "previous")
+    if os.path.isdir(previous):
+        shutil.rmtree(previous)
+    os.rename(staged, previous)
+
+
+def marker(name):
+    return os.path.join(state_dir(), name)
+
+
+def read_marker(name):
+    try:
+        with open(marker(name), encoding="ascii") as f:
+            return f.read().strip()
+    except FileNotFoundError:
+        return None
+
+
+def write_marker(name, value):
+    os.makedirs(state_dir(), mode=0o700, exist_ok=True)
+    with open(marker(name), "w", encoding="ascii") as f:
+        f.write(value + "\n")
+
+
+def activate(static, dynamic, wanted, fail=False):
+    """Apply the config. Return True when something changed."""
+    current = read_files()
+    restart = current["traefik.yml"] != static
+    if not restart and current["dynamic.yml"] == dynamic and rules_match(wanted):
+        return False
+
+    old_rules = {key for _, key in edge_rules() if key is not None}
+    save_previous(current, old_rules)
+    log(f"applying: traefik.yml {'changed' if restart else 'unchanged'}, "
+        f"dynamic.yml {'changed' if current['dynamic.yml'] != dynamic else 'unchanged'}, "
+        f"{len(wanted)} game ports")
+    try:
+        # traefik.yml is read only at start, so it is safe to write first.
+        write_file("traefik.yml", static)
+        write_file("dynamic.yml", dynamic)
+        set_rules(wanted)
+        if restart:
+            run("systemctl", "restart", "traefik")
+            log("traefik.yml changed: restarted Traefik")
+        if fail:
+            raise ActivationFailed("activation failure requested with --fail-activation")
+        if not healthy(wanted, timeout=30):
+            raise ActivationFailed("Traefik did not come up with the new config")
+    except Exception as error:
+        log(f"activation failed: {error}; restoring the previous config")
+        rollback(current, old_rules, restart)
+        raise ActivationFailed(str(error)) from None
+    return True
+
+
+def rollback(files, rules, restarted):
+    previous = os.path.join(state_dir(), "previous")
+    for name in FILES:
+        if files[name] is None:
+            with contextlib.suppress(FileNotFoundError):
+                os.unlink(os.path.join(traefik_dir(), name))
+            continue
+        with open(os.path.join(previous, name), encoding="utf-8") as f:
+            write_file(name, f.read())
+    set_rules(rules)
+    inactive = run("systemctl", "is-active", "--quiet", "traefik", check=False).returncode != 0
+    if restarted or inactive:
+        run("systemctl", "restart", "traefik", check=False)
+    if healthy(rules, timeout=30):
+        log("rollback complete: Traefik is healthy on the previous config")
+    else:
+        log("ROLLBACK UNHEALTHY: Traefik is not serving the previous config")
+
+
+# --- main -------------------------------------------------------------------
+
+
+def main(argv=None):
+    parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    parser.add_argument("--check", action="store_true", help="validate only")
+    parser.add_argument("--payload-file", help="read the encoded payload from this file")
+    parser.add_argument("--fail-activation", action="store_true",
+                        help="fail after staging, to exercise the rollback")
+    args = parser.parse_args(argv)
+
+    os.makedirs(path("run", "lock"), exist_ok=True)
+    with open(path("run", "lock", "edge-config-pull.lock"), "w") as lock:
+        fcntl.flock(lock, fcntl.LOCK_EX)
+        try:
+            if args.payload_file:
+                with open(args.payload_file, "rb") as f:
+                    encoded = f.read(MAX_ENCODED + 1)
+            else:
+                encoded = fetch()
+            digest = hashlib.sha256(encoded.strip()).hexdigest()
+            static, dynamic, wanted = validate(decode(encoded))
+        except Invalid as error:
+            log(f"refusing payload, nothing changed: {error}")
+            return 1
+        if args.check:
+            log(f"payload {digest[:12]} is valid: {len(wanted)} game ports")
+            return 0
+        if read_marker("failed") == digest and not args.payload_file:
+            log(f"payload {digest[:12]} failed activation before; waiting for new metadata")
+            return 1
+        try:
+            changed = activate(static, dynamic, wanted, fail=args.fail_activation)
+        except ActivationFailed:
+            if not args.payload_file:
+                write_marker("failed", digest)
+            return 1
+        if not args.payload_file:
+            with contextlib.suppress(FileNotFoundError):
+                os.unlink(marker("failed"))
+            write_marker("applied", digest)
+        log(f"payload {digest[:12]} {'applied' if changed else 'already in place'}")
+        return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

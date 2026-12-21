@@ -10,6 +10,8 @@ package_update: true
 packages:
   - iptables-persistent
   - curl
+  # edge-config-pull validates the Traefik YAML before activating it.
+  - python3-yaml
 
 write_files:
   - path: /etc/traefik/traefik.yml
@@ -50,6 +52,24 @@ write_files:
 
       [Install]
       WantedBy=multi-user.target
+
+  # Keeps /etc/traefik and the edge-game firewall rules in step with the
+  # edge_config_v1 instance metadata key, which OpenTofu updates in place.
+  # The first run finds what this file already wrote and changes nothing.
+  - path: /usr/local/sbin/edge-config-pull
+    permissions: "0755"
+    encoding: b64
+    content: ${puller_b64}
+
+  - path: /etc/systemd/system/edge-config-pull.service
+    permissions: "0644"
+    encoding: b64
+    content: ${puller_service_b64}
+
+  - path: /etc/systemd/system/edge-config-pull.timer
+    permissions: "0644"
+    encoding: b64
+    content: ${puller_timer_b64}
 
   # Dead man's switch. Every 2 minutes, request the public hostname - which
   # hairpins out through this VM's own public IP, so it exercises public DNS,
@@ -130,7 +150,7 @@ runcmd:
   - iptables -I INPUT 1 -p tcp --dport 443 -j ACCEPT
   - iptables -I INPUT 1 -p tcp --dport 80 -j ACCEPT
   - iptables -I INPUT 1 -p udp --dport 41641 -j ACCEPT
-  # Game ports (games.tf). The edge-game comment lets push-config.sh replace
+  # Game ports (games.tf). The edge-game comment lets edge-config-pull replace
   # exactly these rules when the list of games changes.
 %{ for p in game_ports ~}
   - iptables -I INPUT 1 -p ${p.protocol} --dport ${p.port} -m comment --comment edge-game -j ACCEPT
@@ -151,3 +171,4 @@ runcmd:
   - systemctl daemon-reload
   - systemctl enable --now traefik
   - systemctl enable --now edge-healthcheck.timer
+  - systemctl enable --now edge-config-pull.timer
