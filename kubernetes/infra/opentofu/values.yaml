@@ -85,7 +85,7 @@ workspaces:
   - name: tailscale
     path: ./opentofu/tailscale
     spec:
-      approvePlan: plan-main-249f9bf3ff  # the reviewed policy change
+      approvePlan: ""  # manual until a follow-up plan shows no changes
       vars:
         - name: memberships_file
           value: /people/memberships.json
@@ -185,7 +185,6 @@ source:
   # one revision so that approving a manual plan by name in Git does not
   # itself produce a new revision and a new plan. See README.md.
   # commit: <full sha>
-  commit: 249f9bf3ff3fe385d277ff414bec98d184e6da1f
   interval: 1m
 
 flux2:
