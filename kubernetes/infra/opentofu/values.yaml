@@ -58,7 +58,6 @@ workspaces:
   - name: pocket-id
     path: ./opentofu/pocket-id
     spec:
-      approvePlan: ""
       runnerPodTemplate:
         spec:
           envFrom:
