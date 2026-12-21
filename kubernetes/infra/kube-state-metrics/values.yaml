@@ -22,9 +22,10 @@ kube-state-metrics:
   # Flux-style status metrics for OpenTofu's objects
   # (kubernetes/infra/opentofu): tofu-controller exports no condition metrics
   # of its own. One gotk_resource_info series per Terraform or GitRepository
-  # object, labeled with its Ready status, and each Terraform object's last
-  # successful run as gotk_last_successful_reconcile_timestamp_seconds. The
-  # OpenTofu Workspace Failing and Stale alerts read them.
+  # object, labeled with its Ready status (and, for Terraform, the Ready
+  # reason), and each Terraform object's last successful run as
+  # gotk_last_successful_reconcile_timestamp_seconds. The OpenTofu Workspace
+  # Failing and Stale alerts read them.
   customResourceState:
     enabled: true
     config:
@@ -46,6 +47,7 @@ kube-state-metrics:
                 labelsFromPath:
                   exported_namespace: [metadata, namespace]
                   ready: [status, conditions, "[type=Ready]", status]
+                  reason: [status, conditions, "[type=Ready]", reason]
                   suspended: [spec, suspend]
                   branch_planner: [metadata, labels, infra.weave.works/branch-planner]
               - name: last_successful_reconcile_timestamp_seconds

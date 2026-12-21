@@ -308,6 +308,9 @@ bitwarden-secret:
 # The controller's runs are minutes apart, so a single failed run fires: a
 # failed plan or apply is worth hearing about even if the retry succeeds.
 # Branch planner objects are left out; a PR's failing plan shows on the PR.
+# So is DependencyNotReady: a workspace reports Ready=False while a workspace
+# it depends on (cloudflare on oci-forwarder) is mid-run, which happens on
+# every new revision. A dependency that is really failing fires on its own.
 signoz-alerts:
   enabled: true
   alerts:
@@ -318,7 +321,7 @@ signoz-alerts:
         error.
       severity: warning
       type: promql
-      query: 'max by (customresource_kind, exported_namespace, name) (gotk_resource_info{exported_namespace="opentofu", ready="False", branch_planner!="true"})'
+      query: 'max by (customresource_kind, exported_namespace, name) (gotk_resource_info{exported_namespace="opentofu", ready="False", reason!="DependencyNotReady", branch_planner!="true"})'
       op: ">"
       threshold: 0
       legend: "{{customresource_kind}} {{name}}"
