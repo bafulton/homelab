@@ -20,21 +20,3 @@ output "game_subdomains" {
     [for name, game in var.games : "*.${name}" if game.subdomains],
   ))
 }
-
-# What push-config.sh writes to the running VM. cloud-init only runs on first
-# boot, so these are how a change to var.games reaches the edge without a
-# rebuild (and a new public IP). Neither holds a secret.
-output "traefik_static" {
-  description = "Rendered /etc/traefik/traefik.yml."
-  value       = local.traefik_static
-}
-
-output "traefik_dynamic" {
-  description = "Rendered /etc/traefik/dynamic.yml."
-  value       = local.traefik_dynamic
-}
-
-output "game_firewall_rules" {
-  description = "Host iptables ACCEPT rules for the game ports, as \"<protocol> <port>\"."
-  value       = [for p in local.game_ports : "${p.protocol} ${p.port}"]
-}

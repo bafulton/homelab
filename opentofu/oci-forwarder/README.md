@@ -164,18 +164,10 @@ To make a game public, all in one change:
 3. **The game.** Turn on its own access control - a whitelist or server
    password. These ports are open to the whole internet.
 
-After merging and verifying the cluster plan, push the config to the running VM:
-
-```sh
-./push-config.sh  # reads the controller state
-```
-
-`tofu apply` alone is not enough, because the instance ignores `user_data`
-(see [Rebuilding](#rebuilding)). `push-config.sh` writes the rendered
-`traefik.yml` and `dynamic.yml` from this state, replaces the host firewall's
-game rules (tagged `edge-game`), and restarts Traefik when the entrypoints
-changed. It backs up `/etc/traefik` first. The restart drops connections in
-flight, Jellyfin included, for a second or two.
+After merging, the controller updates the instance metadata in place and the
+VM applies it within about five minutes (see [Config pull](#config-pull)). A
+new port adds a Traefik entrypoint, so Traefik restarts once, dropping
+connections in flight, Jellyfin included, for a second or two.
 
 Then test from outside the tailnet. For a TCP port:
 
@@ -190,13 +182,49 @@ listening. Test UDP by joining the game.
 Every player reaches the game from the forwarder's tailnet address, so a
 game's own IP bans and per-IP limits see one client. Use account whitelists.
 
+## Config pull
+
+The rendered `traefik.yml`, `dynamic.yml` and game ports reach the running VM
+as one custom instance metadata key, `edge_config_v1`: base64 of gzipped JSON
+(`local.edge_config` in `cloudinit.tf`). It holds no credentials and nothing
+executable. Changing it is an in-place metadata update: same instance, same
+public IP, no reboot.
+
+On the VM, `edge-config-pull.timer` runs
+[`edge-config-pull`](templates/edge-config-pull) every five minutes. It fetches
+only that key over IMDSv2 and validates everything before activating any of it:
+schema, sizes, protocols, port ranges and uniqueness, the forwarder's reserved
+ports, both YAML documents, and that the Traefik entrypoints match the game
+ports. When the files and rules already match it does nothing. Otherwise it
+saves the working config to `/var/lib/edge-config/previous`, writes the files,
+adds and removes only the iptables rules commented `edge-game`, persists them,
+and restarts Traefik only if `traefik.yml` changed (`dynamic.yml` is watched).
+If Traefik is then not active and listening on every entrypoint, it restores
+the saved files and rules and exits with an error. It does not retry that
+payload until the metadata changes.
+
+```sh
+ssh ubuntu@edge-forwarder 'systemctl list-timers edge-config-pull.timer; journalctl -u edge-config-pull -n 5 -o cat'
+ssh ubuntu@edge-forwarder 'sudo edge-config-pull --check'   # validate the metadata, change nothing
+```
+
+To exercise the rollback, give it a copy of the payload with a comment added
+to `traefik_dynamic` and `--payload-file FILE --fail-activation`: it writes
+the files, fails, and restores them, without restarting Traefik.
+
+The script accepts exactly the fields above. A new field, a new Traefik
+provider or another top-level setting needs a new key version and a puller that
+understands it. Changing the puller itself is a rebuild, or a one-off copy of
+`templates/edge-config-pull*` to `/usr/local/sbin` and `/etc/systemd/system`.
+The offline tests run with
+`python3 -m unittest opentofu/oci-forwarder/test_edge_config_pull.py`.
+
 ## Rebuilding
 
 cloud-init only runs on first boot, and the instance ignores `user_data`
-changes, so **editing a template changes nothing on the running VM** - a plain
-`tofu plan` reports "No changes". `push-config.sh` pushes the rendered Traefik
-config and game firewall rules to the running VM; anything else in the
-templates needs a rebuild. For an intentional replacement, check the boot
+changes, so **editing any other template changes nothing on the running VM**:
+only the [config pull](#config-pull) reaches it, and everything else needs a
+rebuild. For an intentional replacement, check the boot
 image, prepare a fresh enrollment key and remove `prevent_destroy` only for
 the reviewed replacement. Reinstate it before resuming reconciliation.
 
@@ -276,7 +304,5 @@ of the same document.
 The target is now the [apps gateway](../../kubernetes/infra/traefik-apps/README.md),
 `cluster-apps.catfish-mountain.ts.net:8443`, tagged `tag:k8s-apps`. The edge never
 receives a grant to the admin gateway. Retain the per-hostname SNI listeners and
-public exposure canary. Changing `var.upstream` updates cloud-init for future
-provisioning; it does not change the running VM's ignored `user_data`. The rollout
-backs up and updates `/etc/traefik/dynamic.yml` explicitly, avoiding an unnecessary
-VM/public-IP replacement.
+public exposure canary. Changing `var.upstream` changes `dynamic.yml`, so the
+[config pull](#config-pull) applies it to the running VM without a replacement.
