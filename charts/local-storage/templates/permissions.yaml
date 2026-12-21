@@ -34,6 +34,10 @@ spec:
       restartPolicy: OnFailure
       nodeSelector:
         kubernetes.io/hostname: {{ $pvc.node }}
+      {{- with $pvc.tolerations }}
+      tolerations:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
       containers:
         - name: fix-permissions
           image: "{{ $.Values.permissionsImage.repository }}:{{ $.Values.permissionsImage.tag }}"

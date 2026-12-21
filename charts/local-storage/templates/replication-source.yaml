@@ -20,8 +20,23 @@ spec:
   restic:
     repository: {{ .backup.repository }}
     copyMethod: Direct
+    {{- if .backup.cache }}
+    # The cache's static PersistentVolume, from templates/cache-pv.yaml.
+    cacheStorageClassName: {{ include "local-storage.cacheClass" . }}
+    cacheCapacity: {{ .backup.cache.size | default "1Gi" }}
+    {{- else }}
     {{- with .backup.cacheStorageClassName }}
     cacheStorageClassName: {{ . }}
+    {{- end }}
+    {{- end }}
+    {{- with .backup.excludeCaches }}
+    # Skips directories holding a CACHEDIR.TAG file.
+    exclude:
+      caches: {{ . }}
+    {{- end }}
+    {{- with .tolerations }}
+    moverTolerations:
+      {{- toYaml . | nindent 6 }}
     {{- end }}
     {{- with .backup.retain }}
     retain:

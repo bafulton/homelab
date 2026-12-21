@@ -46,6 +46,16 @@ these charts, including dependencies, since they override the generated
 metadata. The labels appear in the generated Argo CD Application, outside
 the Helm render.
 
+`namespaceAnnotations` works the same way for annotations an operator reads
+from the namespace, with the same single owner. For example, VolSync only
+runs its movers as root in a namespace that allows it:
+
+```yaml
+# VolSync backs up home directories owned by many users.
+namespaceAnnotations:
+  volsync.backube/privileged-movers: "true"
+```
+
 Generated namespaces survive application removal. Review any remaining
 labels and other occupants when retiring an app or moving policy ownership.
 Before replacing an existing tracked Namespace manifest, protect it against

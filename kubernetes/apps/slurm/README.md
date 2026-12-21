@@ -2,7 +2,35 @@
 
 A small Slurm cluster on the research node, for multi-hour and multi-day
 simulations. Researchers SSH to the login node and use the standard Slurm
-tools (`sbatch`, `srun`, `squeue`, `scancel`).
+tools (`sbatch`, `srun`, `squeue`, `scancel`, `sacct`).
+
+Slinky's [slurm-operator](../../infra/slurm-operator/README.md) turns the
+resources this chart's `slurm` dependency renders into pods. Everything here
+runs on `research`:
+
+| Component | What it is |
+|---|---|
+| `slurm-controller` | slurmctld, the scheduler. State on `slurm-state` |
+| `slurm-worker-gpu` | One slurmd: the compute node, with the GPU |
+| `slurm-login-main` | The login node: sshd plus the Slurm client tools |
+| `slurm-accounting` + `slurm-mariadb` | slurmdbd and its database: job history for `sacct` |
+| `slurm-restapi` | slurmrestd, which the operator talks to |
+
+## Compute
+
+One Slurm node, partition `main` (the default, no time limit):
+
+- **16 CPUs.** The slurmd container has no CPU limit, so Slurm offers every
+  CPU thread. Its 14-CPU request keeps the node's other pods their share when
+  jobs saturate the machine.
+- **26 GiB for jobs.** The container's memory request and limit are 26.5 GiB.
+  `POD_MEMORY` gives jobs 26 GiB of it and leaves the rest to slurmd and
+  slurmstepd. A job that doesn't ask for memory gets 1 GiB per CPU.
+- **1 GPU** (`--gres=gpu:1`). cgroups confine every job to what it was
+  allocated, so a job that didn't ask for the GPU can't open it.
+
+A job asking for more than is free waits in the queue (`squeue` shows
+`Resources`); one asking for more than the node has is rejected at submission.
 
 ## Login endpoint
 
@@ -28,8 +56,93 @@ Host slurm slurm.fultonhuffman.com
     HostName slurm.catfish-mountain.ts.net
 ```
 
+## Accounts and SSH
+
+Researchers are the members of Pocket ID's `role-researchers` group. Their
+username is their Pocket ID username, and their UID is the `uid` custom claim
+(2001-2999, never reused); everyone's primary group is `role-researchers`
+(GID 2000).
+
+The `slurm-accounts` OpenTofu workspace writes the accounts into the
+`slurm-accounts` Secret. In the login pod, `files/apply-accounts.sh` applies it
+every 30 seconds:
+
+- **`/etc/passwd` and `/etc/group`** get one entry per researcher. Only lines
+  of the expected shape are applied, so the Secret can never change a system
+  account.
+- **Home directories** are created once (`/home/<username>`, mode 700) and
+  never touched after.
+- **Keys:** sshd reads the researcher's own `~/.ssh/authorized_keys`, then the
+  starter key from their Pocket ID `ssh_keys` claim, which the sync keeps in
+  `/etc/ssh/homelab-authorized-keys/` (root-owned, outside the home). Add
+  someone with a starter key; they add their own keys from there.
+- **Revocation:** sshd only admits the `slurm-login` group, the *enabled*
+  researchers. Disabling someone in Pocket ID, or removing them from
+  `role-researchers`, takes them out of it within a minute or two, whatever
+  keys their home directory still holds. A disabled account keeps its UID, so
+  its files keep their owner. Sessions already open are not ended.
+
+Compute pods need no accounts: Slurm hands each job its user's details
+(`LaunchParameters=enable_nss_slurm`).
+
+The SSH host keys are generated on the first start into `slurm-state`
+(`files/10-homelab.sh`) and reused after that, so clients never see the host
+key change. Passwords and root login are off.
+
 ## Storage
 
-The research node's volumes (home, results, controller state and scratch),
-what is backed up and how scratch is cleaned up are described in
+Paths are the same in the login and compute pods:
+
+| Path | Volume | Backed up |
+|---|---|---|
+| `/home/<username>` | `research` volume, `home/` | daily |
+| `/research/results` | `research` volume, `results/`, shared by `role-researchers` | daily |
+| `/scratch` | NVMe scratch, `slurm/` | no |
+| slurmctld state, MariaDB dump, SSH host keys | `slurm-state` volume | daily |
+
+`/research/results` is group-writable with the setgid bit, so everything in it
+belongs to `role-researchers`. `/scratch` works like `/tmp`: anyone can create
+a directory, only its owner can remove it.
+
+The volume layout, scratch policy and backup scope are in
 [docs/research-node-storage.md](../../../docs/research-node-storage.md).
+
+## Backups
+
+VolSync backs up both volumes to Garage with restic, daily, keeping 3 daily and
+2 weekly snapshots:
+
+| Time (UTC) | What |
+|---|---|
+| 06:30 | `slurm-mariadb-dump` writes `mariadb-dump/slurm_acct_db.sql.gz` |
+| 06:45 | `slurm-state` backup (the live MariaDB files are skipped) |
+| 07:00 | `slurm-research` backup |
+
+The live database files are excluded (their directory holds a `CACHEDIR.TAG`),
+because a copy taken mid-write may not restore. The dump is a consistent
+snapshot. The mover runs as root to read every home directory, which the
+namespace allows (`namespaceAnnotations` in `values.yaml`). Each mover's
+restic cache is on scratch. The "VolSync Backup Out Of Sync" alert fires when
+a backup fails or falls behind.
+
+To restore the database, load the dump into an empty MariaDB:
+
+```sh
+gunzip -c slurm_acct_db.sql.gz | kubectl -n slurm exec -i deploy/slurm-mariadb -- \
+  sh -c 'mariadb -u slurm -p"$MARIADB_PASSWORD" slurm_acct_db'
+```
+
+## Network traffic
+
+For network policies, every flow the cluster needs:
+
+| From | To | Port |
+|---|---|---|
+| Tailscale proxy | login | 22 |
+| login, compute | slurmctld | 6817 |
+| slurmctld | slurmd | 6818 |
+| slurmctld | slurmdbd | 6819 |
+| slurmdbd, dump job | MariaDB | 3306 |
+| compute | login (interactive `srun`) | 60001-60100 |
+| operator (`slinky`) | slurmrestd, slurmctld | 6820, 6817 |
+| VolSync movers | Garage | 3900 |

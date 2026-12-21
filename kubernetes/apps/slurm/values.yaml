@@ -1,6 +1,16 @@
 # Slurm for the research node. Researchers reach the login node with
 # ordinary OpenSSH at slurm.fultonhuffman.com. See README.md.
 
+# slurmd runs privileged (Slinky's design: it manages job cgroups and
+# devices), and the volumes below are hostPaths.
+podSecurity:
+  enforce: privileged
+
+# The backups read home directories owned by every researcher, so VolSync's
+# mover runs as root.
+namespaceAnnotations:
+  volsync.backube/privileged-movers: "true"
+
 login:
   # The tailnet entry point: slurm.catfish-mountain.ts.net. The tag is the
   # target of opentofu/tailscale/policy.hujson.tftpl's group:role-researchers TCP 22 grant, and
@@ -11,3 +21,324 @@ login:
   # The LoginSet whose pods serve SSH. The slurm chart names it
   # <release>-login-<loginsets key>, so this is the "main" LoginSet.
   loginSetName: slurm-login-main
+
+# The job history database (slurmdbd's MariaDB). templates/mariadb.yaml.
+mariadb:
+  image:
+    repository: docker.io/library/mariadb
+    tag: 12.3.4@sha256:b34e1f2b9d369e43e98f3345357ad009bbbe05ccba97c83f1ee616b6f614d021
+  # A clean dump onto slurm-state shortly before its daily backup, so a
+  # restore loads the dump rather than database files copied mid-write.
+  dumpSchedule: "30 6 * * *"
+
+# The research node's volumes, all hostPaths on its two SSDs. See
+# docs/research-node-storage.md for the layout and backup policy.
+local-storage:
+  pvcs:
+    # home/ and results/, mounted at /home and /research/results in the login
+    # and compute pods.
+    - name: slurm-research
+      path: /var/mnt/research
+      size: 500Gi
+      node: research
+      tolerations: &research-tolerations
+        - key: dedicated
+          operator: Equal
+          value: research
+          effect: NoSchedule
+      backup:
+        schedule: "0 7 * * *"  # Daily at 07:00 UTC, after slurm-state
+        repository: volsync-slurm-research-restic
+        cache:
+          path: /var/mnt/scratch/volsync/slurm-research
+        retain:
+          daily: 3
+          weekly: 2
+    # The whole slurm-state volume, for its backup only: the pods mount the
+    # directories below. The live MariaDB files are skipped (their directory
+    # holds a CACHEDIR.TAG); the daily dump is what gets backed up.
+    - name: slurm-state
+      path: /var/mnt/slurm-state
+      size: 10Gi
+      node: research
+      tolerations: *research-tolerations
+      backup:
+        schedule: "45 6 * * *"  # Daily at 06:45 UTC, after the database dump
+        repository: volsync-slurm-state-restic
+        cache:
+          path: /var/mnt/scratch/volsync/slurm-state
+        excludeCaches: true
+        retain:
+          daily: 3
+          weekly: 2
+    # slurmctld's StateSaveLocation. slurmctld runs as slurm (401).
+    - name: slurm-controller-state
+      path: /var/mnt/slurm-state/slurmctld
+      size: 4Gi
+      node: research
+      tolerations: *research-tolerations
+      permissions:
+        owner: "401:401"
+        mode: "700"
+    # MariaDB's data directory. The image's mysql user is 999.
+    - name: slurm-mariadb
+      path: /var/mnt/slurm-state/mariadb
+      size: 2Gi
+      node: research
+      tolerations: *research-tolerations
+      permissions:
+        owner: "999:999"
+        mode: "700"
+    - name: slurm-mariadb-dump
+      path: /var/mnt/slurm-state/mariadb-dump
+      size: 1Gi
+      node: research
+      tolerations: *research-tolerations
+      permissions:
+        owner: "999:999"
+        mode: "700"
+    # The login node's SSH host keys, generated on first start.
+    - name: slurm-login-state
+      path: /var/mnt/slurm-state/login
+      size: 100Mi
+      node: research
+      tolerations: *research-tolerations
+      permissions:
+        owner: "0:0"
+        mode: "700"
+    # /scratch: anyone may create a directory, only its owner may remove it.
+    # Not backed up.
+    - name: slurm-scratch
+      path: /var/mnt/scratch/slurm
+      size: 100Gi
+      node: research
+      tolerations: *research-tolerations
+      permissions:
+        owner: "0:0"
+        mode: "1777"
+
+bitwarden-secret:
+  secrets:
+    - name: slurm-mariadb
+      data:
+        password: 8255c0b0-3625-4fd0-bfb7-b52700cf2b3d
+    # Same Garage key and restic password as the other VolSync backups; a
+    # separate repository path keeps the snapshots apart.
+    - name: volsync-slurm-research-restic
+      data:
+        RESTIC_REPOSITORY: "s3:http://garage.garage.svc.cluster.local:3900/volsync-backups/slurm-research"
+        AWS_ACCESS_KEY_ID: "GK692f81c1982632383b08d5ff"
+        AWS_SECRET_ACCESS_KEY: "154f9f3f-ec4f-40d8-8ae1-b4e701515074"
+        RESTIC_PASSWORD: "c269bac3-9ea9-4463-b24c-b41e0025330d"
+    - name: volsync-slurm-state-restic
+      data:
+        RESTIC_REPOSITORY: "s3:http://garage.garage.svc.cluster.local:3900/volsync-backups/slurm-state"
+        AWS_ACCESS_KEY_ID: "GK692f81c1982632383b08d5ff"
+        AWS_SECRET_ACCESS_KEY: "154f9f3f-ec4f-40d8-8ae1-b4e701515074"
+        RESTIC_PASSWORD: "c269bac3-9ea9-4463-b24c-b41e0025330d"
+
+slurm:
+  clusterName: research
+
+  # Settings the operator does not generate. Resources are tracked by cgroups
+  # and allocated per CPU thread and MiB, so the 16 CPUs match `nproc`.
+  controller:
+    extraConf: |
+      SelectType=select/cons_tres
+      SelectTypeParameters=CR_CPU_Memory
+      ProctrackType=proctrack/cgroup
+      TaskPlugin=task/cgroup,task/affinity
+      JobAcctGatherType=jobacct_gather/cgroup
+      GresTypes=gpu
+      # Jobs resolve their user from Slurm, so compute pods need no accounts.
+      LaunchParameters=enable_nss_slurm
+      # A job that does not ask for memory gets 1 GiB per CPU, not the whole
+      # node.
+      DefMemPerCPU=1024
+      # Fixed so that network policies can allow interactive srun.
+      SrunPortRange=60001-60100
+    persistence:
+      existingClaim: slurm-controller-state
+    slurmctld:
+      resources:
+        requests:
+          cpu: 100m
+          memory: 256Mi
+        limits:
+          memory: 1Gi
+    podSpec:
+      nodeSelector: &research-node
+        kubernetes.io/hostname: research
+      tolerations: *research-tolerations
+
+  # Replaces the operator's default cgroup.conf: jobs are confined to the CPUs,
+  # memory and devices they were allocated, so a job that did not ask for the
+  # GPU cannot open it.
+  configFiles:
+    cgroup.conf: |
+      CgroupPlugin=cgroup/v2
+      IgnoreSystemd=yes
+      ConstrainCores=yes
+      ConstrainRAMSpace=yes
+      ConstrainDevices=yes
+    gres.conf: |
+      Name=gpu File=/dev/nvidia0
+
+  restapi:
+    slurmrestd:
+      resources:
+        requests:
+          cpu: 50m
+          memory: 128Mi
+        limits:
+          memory: 512Mi
+    podSpec:
+      nodeSelector: *research-node
+      tolerations: *research-tolerations
+
+  accounting:
+    enabled: true
+    storageConfig:
+      host: slurm-mariadb
+      port: 3306
+      database: slurm_acct_db
+      username: slurm
+      passwordKeyRef:
+        name: slurm-mariadb
+        key: password
+    slurmdbd:
+      resources:
+        requests:
+          cpu: 50m
+          memory: 128Mi
+        limits:
+          memory: 512Mi
+    podSpec:
+      nodeSelector: *research-node
+      tolerations: *research-tolerations
+
+  loginsets:
+    main:
+      login:
+        resources:
+          # Shells, editors and VS Code Remote servers for every connected
+          # researcher.
+          requests:
+            cpu: 100m
+            memory: 1Gi
+          limits:
+            memory: 3Gi
+        volumeMounts:
+          - name: research
+            mountPath: /home
+            subPath: home
+          - name: research
+            mountPath: /research/results
+            subPath: results
+          - name: scratch
+            mountPath: /scratch
+          - name: login-state
+            mountPath: /etc/ssh/homelab-host-keys
+          - name: accounts
+            mountPath: /etc/slurm-accounts
+            readOnly: true
+          - name: login-config
+            mountPath: /usr/local/entrypoint.d
+            readOnly: true
+          - name: login-config-files
+            mountPath: /etc/ssh/sshd_config.d/10-homelab.conf
+            subPath: sshd.conf
+            readOnly: true
+          - name: login-config-files
+            mountPath: /etc/supervisor/conf.d/homelab-accounts.conf
+            subPath: supervisord.conf
+            readOnly: true
+          - name: login-config-files
+            mountPath: /usr/local/sbin/homelab-apply-accounts
+            subPath: apply-accounts.sh
+            readOnly: true
+      podSpec:
+        nodeSelector: *research-node
+        tolerations: *research-tolerations
+        volumes:
+          - name: research
+            persistentVolumeClaim:
+              claimName: slurm-research
+          - name: scratch
+            persistentVolumeClaim:
+              claimName: slurm-scratch
+          - name: login-state
+            persistentVolumeClaim:
+              claimName: slurm-login-state
+          # Written by the slurm-accounts OpenTofu workspace. Optional, so the
+          # login pod starts (with no researcher accounts) before it exists.
+          - name: accounts
+            secret:
+              secretName: slurm-accounts
+              optional: true
+              defaultMode: 0444
+          - name: login-config
+            configMap:
+              name: slurm-login-config
+              defaultMode: 0755
+              items:
+                - key: 10-homelab.sh
+                  path: 10-homelab.sh
+          - name: login-config-files
+            configMap:
+              name: slurm-login-config
+              defaultMode: 0755
+      # Reached through the tailnet Service in templates/login-tailscale.yaml.
+      service:
+        spec:
+          type: ClusterIP
+
+  nodesets:
+    gpu:
+      replicas: 1
+      # One GPU, and the CPU and memory of the Slurm node. With no CPU limit
+      # Slurm offers all 16 CPU threads; the request keeps the rest of the
+      # node's pods their share under load. Jobs get POD_MEMORY (26 GiB);
+      # the container's extra 512 MiB is for slurmd and slurmstepd.
+      slurmd:
+        resources:
+          requests:
+            cpu: "14"
+            memory: 26.5Gi
+            nvidia.com/gpu: 1
+          limits:
+            memory: 26.5Gi
+            nvidia.com/gpu: 1
+        env:
+          - name: POD_MEMORY
+            value: "26624"
+        volumeMounts:
+          - name: research
+            mountPath: /home
+            subPath: home
+          - name: research
+            mountPath: /research/results
+            subPath: results
+          - name: scratch
+            mountPath: /scratch
+      extraConf: Gres=gpu:1
+      podSpec:
+        runtimeClassName: nvidia
+        nodeSelector: *research-node
+        tolerations: *research-tolerations
+        volumes:
+          - name: research
+            persistentVolumeClaim:
+              claimName: slurm-research
+          - name: scratch
+            persistentVolumeClaim:
+              claimName: slurm-scratch
+
+  partitions:
+    main:
+      enabled: true
+      nodesets:
+        - gpu
+      configMap:
+        Default: "YES"
+        MaxTime: UNLIMITED

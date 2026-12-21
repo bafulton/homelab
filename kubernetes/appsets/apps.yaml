@@ -42,12 +42,20 @@ spec:
           {{- if and (get . "syncPolicy") (index .syncPolicy "serverSideApply") }}
           - ServerSideApply=true
           {{- end }}
-        {{- with (get . "podSecurity") }}
+        {{- if or (get . "podSecurity") (get . "namespaceAnnotations") }}
         managedNamespaceMetadata:
+          {{- with (get . "podSecurity") }}
           labels:
             {{- range $mode, $level := . }}
             pod-security.kubernetes.io/{{ $mode }}: {{ $level | quote }}
             {{- end }}
+          {{- end }}
+          {{- with (get . "namespaceAnnotations") }}
+          annotations:
+            {{- range $key, $value := . }}
+            {{ $key }}: {{ $value | quote }}
+            {{- end }}
+          {{- end }}
         {{- end }}
       {{- if or (get . "skipCrds") (get . "honorNulls") }}
       source:

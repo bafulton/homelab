@@ -1,0 +1,46 @@
+{{- /*
+A static PersistentVolume for a backup's restic cache, for any entry with
+`backup.cache`. VolSync always creates a cache claim for its mover
+(volsync-src-<name>-cache); on a node without a dynamic provisioner, this
+volume is what that claim binds to. It is pre-bound to the claim by name, so
+no other claim can take it.
+
+The cache only speeds up the next backup, and restic rebuilds it when it is
+missing, so the directory is created on demand (DirectoryOrCreate). Keep it on
+a disposable disk.
+*/ -}}
+{{- range $pvc := $.Values.pvcs }}
+{{- with $pvc.backup }}
+{{- with .cache }}
+{{- if not .path }}
+{{- fail (printf "local-storage %s: backup.cache.path is required" $pvc.name) }}
+{{- end }}
+---
+apiVersion: v1
+kind: PersistentVolume
+metadata:
+  name: {{ $pvc.name }}-volsync-cache
+spec:
+  capacity:
+    storage: {{ .size | default "1Gi" }}
+  accessModes:
+    - ReadWriteOnce
+  persistentVolumeReclaimPolicy: Retain
+  storageClassName: {{ include "local-storage.cacheClass" $ }}
+  claimRef:
+    namespace: {{ $.Release.Namespace }}
+    name: volsync-src-{{ $pvc.name }}-cache
+  hostPath:
+    path: {{ .path }}
+    type: DirectoryOrCreate
+  nodeAffinity:
+    required:
+      nodeSelectorTerms:
+        - matchExpressions:
+            - key: kubernetes.io/hostname
+              operator: In
+              values:
+                - {{ $pvc.node }}
+{{- end }}
+{{- end }}
+{{- end }}

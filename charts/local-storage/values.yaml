@@ -5,6 +5,7 @@ pvcs: []
   #   size: 100Gi                    # Storage size (required)
   #   node: beelink                  # Node with the hostPath (required)
   #   accessMode: ReadWriteOnce      # Access mode (default: ReadWriteOnce)
+  #   tolerations: []                # For the node's taints (permissions Job, backup mover)
   #   permissions:                   # Optional: create the directory and set its owner
   #     owner: "1000:1000"           #   uid:gid the app runs as (required)
   #     mode: "755"                  #   (default: 755)
@@ -14,6 +15,10 @@ pvcs: []
   #     retain:
   #       weekly: 3                  # Weekly backups to keep
   #       monthly: 1                 # Monthly backups to keep
+  #     cache:                       # Static restic cache volume, where no
+  #       path: /var/mnt/scratch/x   #   storage class can provision one
+  #       size: 1Gi
+  #     excludeCaches: true          # Skip directories with a CACHEDIR.TAG
 
 # Image for the `permissions` Jobs. Renovate reads a repository/tag pair only
 # under a key ending in "image".

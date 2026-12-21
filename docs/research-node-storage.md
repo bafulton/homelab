@@ -32,13 +32,14 @@ intermediate output, unpacked inputs, temporary checkpoints.
 - **Not backed up, by design.** Anything worth keeping is copied to
   `results/` on the `research` volume before the job ends.
 - **Nothing is deleted automatically.** Jobs work in their own directory under
-  `/var/mnt/scratch` and remove it when they finish. Leftovers are cleaned up
-  by hand.
+  `/scratch` (`/var/mnt/scratch/slurm` on the node) and remove it when they
+  finish. Leftovers are cleaned up by hand.
 - **Full-disk warning.** The SigNoz alert "Data Drive Almost Full" fires when
   any `/var/mnt/*` volume, scratch included, stays above 90%.
 
-To see what is using scratch, run `du -sh /var/mnt/scratch/* | sort -h` in any
-pod on the node that mounts it.
+To see what is using scratch, run `du -sh /scratch/* | sort -h` on the login
+node. `/var/mnt/scratch/volsync` holds the backups' restic caches, which
+restic rebuilds if they are lost.
 
 ## Backups
 
@@ -58,9 +59,10 @@ can be downloaded or regenerated belongs in scratch, not in `home/`.
 Backups use the cluster's standard path for node-local data: a `local-storage`
 PersistentVolume over each mount, backed up by VolSync with restic to Garage on
 rpi5 (see [`charts/local-storage`](../charts/local-storage/README.md)). Garage
-is at home, so the backup is off-site from the university. The
+is at home, so the backup is off-site from the university. Both run daily and
+keep 3 daily and 2 weekly snapshots; the schedule is in
+[the Slurm README](../kubernetes/apps/slurm/README.md#backups). The
 "VolSync Backup Out Of Sync" alert fires when a backup fails or falls behind.
 
-**Status:** the `research` and `slurm-state` backups are not configured yet.
-They are set up with the Slurm deployment, once the directories and their
-owners exist; until then nothing on this node is backed up.
+In `slurm-state`, the job history database is backed up as its daily dump: the
+live MariaDB files are excluded, since a copy taken mid-write may not restore.
