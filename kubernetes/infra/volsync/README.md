@@ -73,3 +73,4 @@ also fires if the metric stops arriving.
 | App | Volume | Schedule | Retention |
 |-----|--------|----------|-----------|
 | jellyfin | `jellyfin-media` | Sundays 3am EST | 3 weekly, 1 monthly |
+| slurm | `slurm-state` | Daily 06:45 UTC | 3 daily, 2 weekly |

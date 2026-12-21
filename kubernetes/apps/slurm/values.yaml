@@ -6,8 +6,8 @@
 podSecurity:
   enforce: privileged
 
-# The backups read home directories owned by every researcher, so VolSync's
-# mover runs as root.
+# The slurm-state backup reads directories owned by slurm, mysql and root,
+# so VolSync's mover runs as root.
 namespaceAnnotations:
   volsync.backube/privileged-movers: "true"
 
@@ -44,7 +44,8 @@ mariadb:
 local-storage:
   pvcs:
     # home/ and results/, mounted at /home and /research/results in the login
-    # and compute pods.
+    # and compute pods. Not backed up through VolSync: it is copied to the
+    # research archive drive instead (docs/research-node-storage.md).
     - name: slurm-research
       path: /var/mnt/research
       size: 500Gi
@@ -54,14 +55,6 @@ local-storage:
           operator: Equal
           value: research
           effect: NoSchedule
-      backup:
-        schedule: "0 7 * * *"  # Daily at 07:00 UTC, after slurm-state
-        repository: volsync-slurm-research-restic
-        cache:
-          path: /var/mnt/scratch/volsync/slurm-research
-        retain:
-          daily: 3
-          weekly: 2
     # The whole slurm-state volume, for its backup only: the pods mount the
     # directories below. The live MariaDB files are skipped (their directory
     # holds a CACHEDIR.TAG); the daily dump is what gets backed up.
@@ -132,12 +125,6 @@ bitwarden-secret:
         password: 8255c0b0-3625-4fd0-bfb7-b52700cf2b3d
     # Same Garage key and restic password as the other VolSync backups; a
     # separate repository path keeps the snapshots apart.
-    - name: volsync-slurm-research-restic
-      data:
-        RESTIC_REPOSITORY: "s3:http://garage.garage.svc.cluster.local:3900/volsync-backups/slurm-research"
-        AWS_ACCESS_KEY_ID: "GK692f81c1982632383b08d5ff"
-        AWS_SECRET_ACCESS_KEY: "154f9f3f-ec4f-40d8-8ae1-b4e701515074"
-        RESTIC_PASSWORD: "c269bac3-9ea9-4463-b24c-b41e0025330d"
     - name: volsync-slurm-state-restic
       data:
         RESTIC_REPOSITORY: "s3:http://garage.garage.svc.cluster.local:3900/volsync-backups/slurm-state"

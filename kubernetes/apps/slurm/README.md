@@ -97,10 +97,10 @@ Paths are the same in the login and compute pods:
 
 | Path | Volume | Backed up |
 |---|---|---|
-| `/home/<username>` | `research` volume, `home/` | daily |
-| `/research/results` | `research` volume, `results/`, shared by `role-researchers` | daily |
+| `/home/<username>` | `research` volume, `home/` | to the research archive |
+| `/research/results` | `research` volume, `results/`, shared by `role-researchers` | to the research archive |
 | `/scratch` | NVMe scratch, `slurm/` | no |
-| slurmctld state, MariaDB dump, SSH host keys | `slurm-state` volume | daily |
+| slurmctld state, MariaDB dump, SSH host keys | `slurm-state` volume | daily, to Garage |
 
 `/research/results` is group-writable with the setgid bit, so everything in it
 belongs to `role-researchers`. `/scratch` works like `/tmp`: anyone can create
@@ -111,20 +111,23 @@ The volume layout, scratch policy and backup scope are in
 
 ## Backups
 
-VolSync backs up both volumes to Garage with restic, daily, keeping 3 daily and
-2 weekly snapshots:
+Home directories and results are copied to the research archive drive, not
+backed up here; see
+[docs/research-node-storage.md](../../../docs/research-node-storage.md#backups).
+
+VolSync backs up `slurm-state` to Garage with restic, daily, keeping 3 daily
+and 2 weekly snapshots:
 
 | Time (UTC) | What |
 |---|---|
 | 06:30 | `slurm-mariadb-dump` writes `mariadb-dump/slurm_acct_db.sql.gz` |
 | 06:45 | `slurm-state` backup (the live MariaDB files are skipped) |
-| 07:00 | `slurm-research` backup |
 
 The live database files are excluded (their directory holds a `CACHEDIR.TAG`),
 because a copy taken mid-write may not restore. The dump is a consistent
-snapshot. The mover runs as root to read every home directory, which the
-namespace allows (`namespaceAnnotations` in `values.yaml`). Each mover's
-restic cache is on scratch. The "VolSync Backup Out Of Sync" alert fires when
+snapshot. The mover runs as root to read directories owned by slurm, mysql
+and root, which the namespace allows (`namespaceAnnotations` in
+`values.yaml`). Its restic cache is on scratch. The "VolSync Backup Out Of Sync" alert fires when
 a backup fails or falls behind.
 
 To restore the database, load the dump into an empty MariaDB:
