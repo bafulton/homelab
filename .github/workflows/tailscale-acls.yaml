@@ -1,10 +1,7 @@
 name: Tailscale ACLs
 
+# Tests policy changes only; it never applies the policy to the tailnet.
 on:
-  push:
-    branches: [main]
-    paths:
-      - 'tailscale/policy.hujson'
   # Validate stacked PRs before they are retargeted to main.
   pull_request:
     paths:
@@ -46,19 +43,9 @@ jobs:
           echo "token=$ACCESS_TOKEN" >> "$GITHUB_OUTPUT"
 
       - name: Test ACL
-        if: github.event_name == 'pull_request'
         uses: tailscale/gitops-acl-action@v1
         with:
           api-key: ${{ steps.tailscale_token.outputs.token }}
           tailnet: ${{ vars.TS_TAILNET }}
           policy-file: tailscale/policy.hujson
           action: test
-
-      - name: Apply ACL
-        if: github.event_name == 'push'
-        uses: tailscale/gitops-acl-action@v1
-        with:
-          api-key: ${{ steps.tailscale_token.outputs.token }}
-          tailnet: ${{ vars.TS_TAILNET }}
-          policy-file: tailscale/policy.hujson
-          action: apply
