@@ -85,7 +85,7 @@ workspaces:
   - name: tailscale
     path: ./opentofu/tailscale
     spec:
-      approvePlan: ""  # manual until the policy change is verified
+      approvePlan: plan-main-249f9bf3ff  # the reviewed policy change
       vars:
         - name: memberships_file
           value: /people/memberships.json
