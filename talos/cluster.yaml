@@ -2,7 +2,8 @@
 #
 # This file holds what varies per node at install time (role, disk, image);
 # the machine config itself lives in patches/. Renovate bumps the two versions
-# below, and opentofu/oci-node and the compatibility CI job read talosVersion.
+# below, and opentofu/oci-node/build-oci-image.sh and the compatibility CI job
+# read talosVersion.
 
 clusterName: homelab
 endpoint: https://beelink.catfish-mountain.ts.net:6443

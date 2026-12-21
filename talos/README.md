@@ -191,7 +191,7 @@ while small direct queries that skip the search list (e.g. `dig`) still work, wh
 makes it look intermittent. A home router's search domain NXDOMAINs instead, so libc
 falls through to the bare name — which is why only remote nodes hit this. Fix it at the
 source in the provider module: give the subnet a DHCP options set with the Internet+VCN
-resolver but **no SearchDomain** (see `opentofu/oci-node/network.tf`), then re-lease
+resolver but **no SearchDomain** (see `opentofu/oci-node/modules/oci-talos-worker/network.tf`), then re-lease
 (reboot) once. The node leases a clean `resolv.conf` (cluster.local searches only) and
 resolves like any home node. Note: Talos's `machine.network.disableSearchDomain` does
 **not** fix this — it only suppresses the hostname-derived search domain, not the

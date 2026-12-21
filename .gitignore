@@ -22,6 +22,9 @@ opentofu/**/*.tfstate*
 opentofu/**/.terraform/
 opentofu/**/tfplan
 opentofu/**/*.tfplan
+# Var files can hold machine configs and other secrets
+opentofu/**/*.tfvars
+opentofu/**/*.tfvars.json
 memory/
 
 # Static site build artefacts (sites/yak-shave)

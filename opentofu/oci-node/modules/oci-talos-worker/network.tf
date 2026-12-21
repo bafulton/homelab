@@ -1,32 +1,36 @@
-resource "oci_core_vcn" "node" {
+resource "oci_core_vcn" "this" {
   compartment_id = var.compartment_ocid
   display_name   = "${var.name}-vcn"
   cidr_blocks    = [var.vcn_cidr]
-  dns_label      = "ocifree"
+  dns_label      = local.dns_label
+
+  lifecycle {
+    prevent_destroy = true
+  }
 }
 
-resource "oci_core_internet_gateway" "node" {
+resource "oci_core_internet_gateway" "this" {
   compartment_id = var.compartment_ocid
-  vcn_id         = oci_core_vcn.node.id
+  vcn_id         = oci_core_vcn.this.id
   display_name   = "${var.name}-igw"
   enabled        = true
 }
 
-resource "oci_core_route_table" "node" {
+resource "oci_core_route_table" "this" {
   compartment_id = var.compartment_ocid
-  vcn_id         = oci_core_vcn.node.id
+  vcn_id         = oci_core_vcn.this.id
   display_name   = "${var.name}-rt"
 
   route_rules {
     destination       = "0.0.0.0/0"
     destination_type  = "CIDR_BLOCK"
-    network_entity_id = oci_core_internet_gateway.node.id
+    network_entity_id = oci_core_internet_gateway.this.id
   }
 }
 
-resource "oci_core_security_list" "node" {
+resource "oci_core_security_list" "this" {
   compartment_id = var.compartment_ocid
-  vcn_id         = oci_core_vcn.node.id
+  vcn_id         = oci_core_vcn.this.id
   display_name   = "${var.name}-sl"
 
   # Unrestricted egress: Tailscale must reach its coordination server (and DERP
@@ -64,17 +68,17 @@ resource "oci_core_security_list" "node" {
 }
 
 # DHCP options WITHOUT a SearchDomain. Because the VCN has a dns_label, OCI's
-# default DHCP set hands instances the search domain "<vcn_dns_label>.oraclevcn.com"
-# (here ocifree.oraclevcn.com). OCI's internal resolver SERVFAILs (not NXDOMAIN)
-# for bogus names under it, so with the pod resolver's ndots:5 every libc
-# getaddrinfo tries "<name>.ocifree.oraclevcn.com" first, hits SERVFAIL, and aborts
-# the whole lookup - external names fail to resolve in pods on this node. Keeping
+# default DHCP set hands instances the search domain "<vcn_dns_label>.oraclevcn.com".
+# OCI's internal resolver SERVFAILs (not NXDOMAIN) for bogus names under it, so
+# with the pod resolver's ndots:5 every libc getaddrinfo tries
+# "<name>.<vcn_dns_label>.oraclevcn.com" first, hits SERVFAIL, and aborts the
+# whole lookup - external names fail to resolve in pods on this node. Keeping
 # the Internet+VCN resolver but omitting SearchDomain gives a clean resolv.conf
 # (cluster.local searches only), so names resolve like any other node. Standard
 # remote-node setting; each cloud provider neutralizes its own DNS injection here.
-resource "oci_core_dhcp_options" "node" {
+resource "oci_core_dhcp_options" "this" {
   compartment_id = var.compartment_ocid
-  vcn_id         = oci_core_vcn.node.id
+  vcn_id         = oci_core_vcn.this.id
   display_name   = "${var.name}-dhcp"
 
   options {
@@ -84,14 +88,18 @@ resource "oci_core_dhcp_options" "node" {
   # Intentionally no `type = "SearchDomain"` option.
 }
 
-resource "oci_core_subnet" "node" {
+resource "oci_core_subnet" "this" {
   compartment_id             = var.compartment_ocid
-  vcn_id                     = oci_core_vcn.node.id
+  vcn_id                     = oci_core_vcn.this.id
   display_name               = "${var.name}-subnet"
   cidr_block                 = var.vcn_cidr
-  route_table_id             = oci_core_route_table.node.id
-  security_list_ids          = [oci_core_security_list.node.id]
-  dhcp_options_id            = oci_core_dhcp_options.node.id
+  route_table_id             = oci_core_route_table.this.id
+  security_list_ids          = [oci_core_security_list.this.id]
+  dhcp_options_id            = oci_core_dhcp_options.this.id
   prohibit_public_ip_on_vnic = false
   dns_label                  = "node"
+
+  lifecycle {
+    prevent_destroy = true
+  }
 }

@@ -85,8 +85,6 @@ def main():
                 (work / path.name).symlink_to(path)
         if (ROOT / "modules").is_dir():
             (work.parent / "modules").symlink_to(ROOT / "modules")
-        if args.name == "oci-node":
-            (scratch / "talos").symlink_to(ROOT.parent / "talos")
 
         def tofu(*argv, **kwargs):
             return subprocess.run(["tofu", *argv], cwd=work, env=env, **kwargs).returncode

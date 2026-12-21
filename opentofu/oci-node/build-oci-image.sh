@@ -1,16 +1,18 @@
 #!/usr/bin/env bash
 # Build & import the OCI custom boot image for the `ocifree` Talos node.
 #
+# Usage: ./build-oci-image.sh [vX.Y.Z]   (default: talosVersion in talos/cluster.yaml)
+#
 # Idempotent: the image is named for the Talos version (talos-<version>-arm64)
 # and tagged with the extension schematic, so it rebuilds when EITHER the Talos
-# version (talos/cluster.yaml) OR the extension set below changes. Safe to run any time.
+# version OR the extension set below changes. Safe to run any time.
 #
 # WHEN TO RUN
-#   - Before the first `tofu apply` of opentofu/oci-node/.
-#   - After a Talos version bump or an extension change here, so a future
-#     *reprovision* boots a current image.
+#   - Before launching a worker: build the version set as that worker's
+#     talos_version in variables.tf.
 #   Routine in-place upgrades (tuppr via the installer image) do NOT need this -
-#   the OCI custom image is only used at first boot / reprovision.
+#   the OCI custom image is only used at launch. Keep the image a running
+#   worker launched from: its plan looks it up by name.
 #
 # The extension set below MUST match ocifree's `schematic` in talos/cluster.yaml
 # (installed as factory.talos.dev/installer/<schematic>:<version>).
@@ -41,7 +43,8 @@ YAML
 
 command -v yq >/dev/null || { echo "yq not found" >&2; exit 1; }
 command -v qemu-img >/dev/null || { echo "qemu-img not found (brew install qemu)" >&2; exit 1; }
-VERSION="$(yq -r '.talosVersion' "$CLUSTER_FILE")"            # e.g. v1.14.4
+VERSION="${1:-$(yq -r '.talosVersion' "$CLUSTER_FILE")}"       # e.g. v1.14.4
+[[ "$VERSION" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "bad Talos version: $VERSION" >&2; exit 1; }
 IMG_NAME="talos-${VERSION}-${ARCH}"                          # talos-v1.14.4-arm64
 COMPARTMENT="$(awk -F= '/^tenancy=/{print $2}' "$HOME/.oci/config")"  # root compartment
 REGION="$(awk -F= '/^region=/{print $2}' "$HOME/.oci/config")"
@@ -49,7 +52,7 @@ REGION="$(awk -F= '/^region=/{print $2}' "$HOME/.oci/config")"
 [ -n "$REGION" ]      || { echo "no region= in ~/.oci/config" >&2; exit 1; }
 IAAS="https://iaas.${REGION}.oraclecloud.com"
 
-echo "Talos version (cluster.yaml): $VERSION"
+echo "Talos version:             $VERSION"
 echo "Target image:              $IMG_NAME"
 
 # Custom image imports default to a legacy amd64 shape list that omits the

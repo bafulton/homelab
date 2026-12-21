@@ -54,6 +54,28 @@ workspaces:
                 name: oci-credentials
             - secretRef:
                 name: oci-forwarder-credentials
+  - name: oci-node
+    path: ./opentofu/oci-node
+    spec:
+      suspend: true
+      approvePlan: ""
+      varsFrom:
+        - kind: Secret
+          name: oci-credentials
+          varsKeys: ["OCI_TENANCY_OCID:compartment_ocid"]
+      # Worker machine configs, as {"worker_configs": {"<name>": "<yaml>"}}.
+      # OpenTofu loads the file automatically; it never leaves the runner.
+      fileMappings:
+        - location: workspace
+          path: workers.auto.tfvars.json
+          secretRef:
+            name: oci-node-worker-configs
+            key: workers.auto.tfvars.json
+      runnerPodTemplate:
+        spec:
+          envFrom:
+            - secretRef:
+                name: oci-credentials
   - name: pocket-id
     path: ./opentofu/pocket-id
     spec:
@@ -193,6 +215,11 @@ bitwarden-secret:
         TAILSCALE_OAUTH_CLIENT_ID: "d2386cfe-9065-46b2-9dd2-b526016db841"
         TAILSCALE_OAUTH_CLIENT_SECRET: "b4febf3a-f2ca-4d7c-8481-b526016db8a1"
         HEALTHCHECKSIO_API_KEY: "53627836-1ab1-47d6-a90c-b3e0003ceefd"
+    # Generated Talos worker configs (talos/generate-configs.sh), one per
+    # worker in opentofu/oci-node. No CA private keys.
+    - name: oci-node-worker-configs
+      data:
+        workers.auto.tfvars.json: "a9bf8189-8ba2-4fdb-a770-b5260187eb1d"
     # A Clients-only API key: no users, groups or other API keys.
     - name: pocket-id-credentials
       data:

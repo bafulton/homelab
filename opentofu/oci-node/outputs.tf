@@ -1,29 +1,45 @@
+output "workers" {
+  description = "Per worker: instance OCID, public and private IPs, availability domain, boot image and tailnet hostname."
+  value = {
+    for name, w in module.worker : name => {
+      instance_id         = w.instance_id
+      public_ip           = w.public_ip
+      private_ip          = w.private_ip
+      availability_domain = w.availability_domain
+      talos_image         = w.talos_image
+      tailnet_hostname    = "${name}.catfish-mountain.ts.net"
+    }
+  }
+}
+
+# ocifree's values under the original single-worker output names.
+
 output "instance_id" {
   description = "OCID of the ocifree instance."
-  value       = oci_core_instance.node.id
+  value       = module.worker["ocifree"].instance_id
 }
 
 output "public_ip" {
-  description = "Public IP (Tailscale direct path)."
-  value       = oci_core_instance.node.public_ip
+  description = "ocifree's public IP (Tailscale direct path)."
+  value       = module.worker["ocifree"].public_ip
 }
 
 output "private_ip" {
-  description = "OCI VCN private IP. Not the Kubernetes node IP - that's the Tailscale address."
-  value       = oci_core_instance.node.private_ip
+  description = "ocifree's OCI VCN private IP. Not the Kubernetes node IP - that's the Tailscale address."
+  value       = module.worker["ocifree"].private_ip
 }
 
 output "availability_domain" {
-  description = "AD the instance landed in (auto-selected by A1 capacity)."
-  value       = local.availability_domain
+  description = "ocifree's availability domain."
+  value       = module.worker["ocifree"].availability_domain
 }
 
 output "tailnet_hostname" {
-  description = "How to reach it once Tailscale is up: talosctl -n ocifree.catfish-mountain.ts.net"
-  value       = "${var.name}.catfish-mountain.ts.net"
+  description = "How to reach ocifree once Tailscale is up: talosctl -n ocifree.catfish-mountain.ts.net"
+  value       = "ocifree.catfish-mountain.ts.net"
 }
 
 output "talos_image" {
-  description = "The boot image used (keyed on the talos/cluster.yaml Talos version)."
-  value       = local.talos_image_name
+  description = "The boot image ocifree launched from."
+  value       = module.worker["ocifree"].talos_image
 }
