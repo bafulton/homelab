@@ -84,6 +84,25 @@ for state access, migration, etcd restore or a fresh rebuild.
 [Terraform object](https://flux-iac.github.io/tofu-controller/References/terraform/),
 for example `writeOutputsToSecret` to publish outputs for other apps.
 
+## Approving a manual plan
+
+A workspace with `approvePlan: ""` plans and waits. The plan is named after
+the source revision (`plan-main-<sha prefix>`), and every commit to `main` is
+a new revision, so the commit approving a plan would itself trigger a new plan
+under a new name. Hold the source still while approving:
+
+1. Set `source.commit` to the full SHA of the revision the pending plan was
+   made at (`.status.lastPlannedRevision` on the Terraform object). Wait for
+   the GitRepository to report that revision and the workspace to show a
+   pending plan for it. Pinning can produce one extra plan on the way.
+2. Review that pending plan, the one in `tfplan-default-<name>`, and record
+   its `plan-hash` annotation. Set `approvePlan` to the exact name the
+   `TerraformPlanSucceed` event prints, after checking the hash is unchanged.
+   The controller applies it.
+3. Remove `source.commit`, and set `approvePlan` back to `""` or `auto`.
+
+While pinned, no workspace sees new commits, so keep the pin short.
+
 ## Branch planner
 
 Workspaces default to private. Run `opentofu/workspace NAME --validate` without
