@@ -16,7 +16,7 @@ mock_provider "tailscale" {
   mock_data "tailscale_device" {
     defaults = {
       addresses  = ["100.100.100.53", "fd7a:115c:a1e0::35"]
-      tags       = ["tag:k8s-research-dns"]
+      tags       = ["tag:k8s-research-dns", "tag:k8s"]
       authorized = true
     }
   }
@@ -73,6 +73,27 @@ run "renders_synced_groups_and_identity_tests" {
   }
 }
 
+run "routes_private_zone_to_cluster_only" {
+  command = plan
+
+  override_data {
+    target = data.tailscale_device.cluster_dns
+    values = {
+      addresses  = ["100.100.100.54", "fd7a:115c:a1e0::36"]
+      tags       = ["tag:k8s"]
+      authorized = true
+    }
+  }
+
+  assert {
+    condition = (
+      tailscale_dns_split_nameservers.cluster[0].domain == "catfish-mountain.com" &&
+      tailscale_dns_split_nameservers.cluster[0].nameservers == toset(["100.100.100.54"])
+    )
+    error_message = "The private zone must use only cluster-dns's tailnet IPv4 address."
+  }
+}
+
 run "bootstrap_needs_no_pocket_id" {
   command = plan
 
@@ -86,7 +107,7 @@ run "bootstrap_needs_no_pocket_id" {
     error_message = "Bootstrap renders the synced groups empty."
   }
   assert {
-    condition     = length(local.identity_tests) == 0 && length(tailscale_dns_split_nameservers.research) == 0
+    condition     = length(local.identity_tests) == 0 && length(tailscale_dns_split_nameservers.research) == 0 && length(tailscale_dns_split_nameservers.cluster) == 0
     error_message = "Bootstrap has no identity tests and no split DNS."
   }
   assert {
@@ -202,4 +223,19 @@ run "rejects_an_untagged_resolver" {
   }
 
   expect_failures = [tailscale_dns_split_nameservers.research]
+}
+
+run "rejects_wrong_cluster_resolver_tag" {
+  command = plan
+
+  override_data {
+    target = data.tailscale_device.cluster_dns
+    values = {
+      addresses  = ["100.100.100.53"]
+      tags       = ["tag:k8s-research-dns"]
+      authorized = true
+    }
+  }
+
+  expect_failures = [tailscale_dns_split_nameservers.cluster]
 }

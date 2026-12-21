@@ -150,7 +150,7 @@ data "tailscale_acl" "current" {
   count = var.bootstrap ? 0 : 1
 }
 
-# The policy and split DNS entry predate this workspace, and a blank state
+# The policy and split DNS entries predate this workspace, and a blank state
 # recovers them the same way.
 import {
   for_each = var.import_existing ? toset(["acl"]) : toset([])
@@ -215,6 +215,38 @@ resource "tailscale_dns_split_nameservers" "research" {
         length([for address in data.tailscale_device.research_dns[0].addresses : address if can(regex("^100\\.", address))]) == 1
       )
       error_message = "research-dns must be an authorized device tagged tag:k8s-research-dns with one tailnet IPv4 address."
+    }
+  }
+}
+
+# catfish-mountain.com resolves only through the cluster-dns proxy
+# (kubernetes/infra/coredns). Its address follows the proxy device.
+data "tailscale_device" "cluster_dns" {
+  count = var.bootstrap ? 0 : 1
+  name  = "cluster-dns.catfish-mountain.ts.net"
+}
+
+import {
+  for_each = var.import_existing && !var.bootstrap ? toset(["catfish-mountain.com"]) : toset([])
+  to       = tailscale_dns_split_nameservers.cluster[0]
+  id       = each.value
+}
+
+resource "tailscale_dns_split_nameservers" "cluster" {
+  count       = var.bootstrap ? 0 : 1
+  domain      = "catfish-mountain.com"
+  nameservers = [for address in data.tailscale_device.cluster_dns[0].addresses : address if can(regex("^100\\.", address))]
+
+  lifecycle {
+    prevent_destroy = true
+
+    precondition {
+      condition = (
+        contains(data.tailscale_device.cluster_dns[0].tags, "tag:k8s") &&
+        data.tailscale_device.cluster_dns[0].authorized &&
+        length([for address in data.tailscale_device.cluster_dns[0].addresses : address if can(regex("^100\\.", address))]) == 1
+      )
+      error_message = "cluster-dns must be an authorized device tagged tag:k8s with one tailnet IPv4 address."
     }
   }
 }

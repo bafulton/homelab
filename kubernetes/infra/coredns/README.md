@@ -1,8 +1,9 @@
 # Tailnet split DNS
 
 This CoreDNS deployment is exposed as `cluster-dns.catfish-mountain.ts.net` through
-a Tailscale LoadBalancer Service. Configure its Tailscale IP as the restricted
-nameserver for `catfish-mountain.com` in the tailnet DNS settings. It is separate
+a Tailscale LoadBalancer Service. The [Tailscale workspace](../../../opentofu/tailscale/)
+uses its tailnet IPv4 address as the restricted nameserver for
+`catfish-mountain.com`. This deployment is separate
 from Kubernetes' built-in `kube-dns` service.
 
 Explicit administrative records (`argocd`, `longhorn`, `garage`, `signoz`,

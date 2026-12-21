@@ -56,7 +56,7 @@ variable "removal_authorizations" {
 }
 
 variable "import_existing" {
-  description = "Adopt the tailnet's existing policy and split DNS entry. Off only in tofu test, which cannot import."
+  description = "Adopt the tailnet's existing policy and split DNS entries. Off only in tofu test, which cannot import."
   type        = bool
   default     = true
   nullable    = false

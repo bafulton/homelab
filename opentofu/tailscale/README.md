@@ -1,6 +1,6 @@
 # Tailnet policy
 
-The tailnet policy file and the `slurm.fultonhuffman.com` split DNS entry,
+The tailnet policy file and both split DNS routes (`catfish-mountain.com` and `slurm.fultonhuffman.com`),
 applied from the cluster. The policy is
 [`policy.hujson.tftpl`](policy.hujson.tftpl); its group members come from
 Pocket ID. The admin console's policy editor is locked, and changes made
@@ -9,9 +9,10 @@ there or through the API are reverted within the hour.
 | Resource | Manages |
 |---|---|
 | `tailscale_acl.policy` | The whole policy file |
+| `tailscale_dns_split_nameservers.cluster` | `catfish-mountain.com` → the `cluster-dns` proxy’s tailnet IPv4 address, read from that device |
 | `tailscale_dns_split_nameservers.research` | `slurm.fultonhuffman.com` → the `research-dns` proxy's tailnet IPv4 address, read from that device |
 
-Every other DNS setting (MagicDNS, `catfish-mountain.com` split DNS, global
+Every other DNS setting (MagicDNS, global
 nameservers, search paths) stays as set in the admin console.
 
 ## Access model
@@ -223,7 +224,7 @@ including all its tests, against the real tailnet before anything is written.
 ## Rollback
 
 Suspend the workspace as in the emergency steps above and wait for runners to
-exit. Restore the last good policy and split DNS entry from a private backup
+exit. Restore the last good policy and split DNS entries from a private backup
 through the API, verify access, then fix the template and resume with manual
 approval, approving only a plan with no changes before returning to `auto`.
 Keep one writer at a time. Never apply a default or reset policy, and never
