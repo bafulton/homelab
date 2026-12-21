@@ -9,6 +9,9 @@ spec:
   url: {{ .Values.source.url }}
   ref:
     branch: {{ .Values.source.branch }}
+    {{- with .Values.source.commit }}
+    commit: {{ . | quote }}
+    {{- end }}
   interval: {{ .Values.source.interval }}
   ignore: |
     /*

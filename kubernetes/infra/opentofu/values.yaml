@@ -37,7 +37,7 @@ workspaces:
   - name: oci-forwarder
     path: ./opentofu/oci-forwarder
     spec:
-      approvePlan: plan-main-bd81b337f7
+      approvePlan: ""
       varsFrom:
         - kind: Secret
           name: oci-credentials
@@ -97,6 +97,10 @@ workspaceDefaults:
 source:
   url: https://github.com/bafulton/homelab
   branch: main
+  # Optional full commit SHA on that branch. A pin holds every workspace at
+  # one revision so that approving a manual plan by name in Git does not
+  # itself produce a new revision and a new plan. See README.md.
+  commit: bf1b53ddc07c5bcdd4b3aae194831332c5a7a8eb
   interval: 1m
 
 flux2:
