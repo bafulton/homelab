@@ -81,6 +81,7 @@ bitwarden-secret:
 | `pvcs[].size` | Storage size (informational for hostPath) | Required |
 | `pvcs[].node` | Node name for PV nodeAffinity | Required |
 | `pvcs[].accessMode` | Access mode | `ReadWriteOnce` |
+| `pvcs[].tolerations` | Tolerations for the node's taints, used by the permissions Job and the backup mover | - |
 
 ### Permissions (optional)
 
@@ -98,8 +99,11 @@ bitwarden-secret:
 | `pvcs[].backup.schedule` | Cron schedule for backups | Required |
 | `pvcs[].backup.manual` | Run once now; **suspends the schedule while set** | - |
 | `pvcs[].backup.repository` | Name of the restic credentials Secret | Required |
-| `pvcs[].backup.retain.weekly` | Weekly backups to keep | - |
-| `pvcs[].backup.retain.monthly` | Monthly backups to keep | - |
+| `pvcs[].backup.retain` | restic retention, e.g. `daily`, `weekly`, `monthly` | - |
+| `pvcs[].backup.cacheStorageClassName` | Storage class for the restic cache claim | - |
+| `pvcs[].backup.cache.path` | hostPath for the restic cache, on a node with no dynamic provisioner (replaces `cacheStorageClassName`) | - |
+| `pvcs[].backup.cache.size` | Size of that cache volume | `1Gi` |
+| `pvcs[].backup.excludeCaches` | Skip directories that hold a `CACHEDIR.TAG` file | `false` |
 
 ## How It Works
 
@@ -108,6 +112,23 @@ bitwarden-secret:
 3. If `backup` is configured, a **VolSync ReplicationSource** is created that reads the live PVC directly (`copyMethod: Direct`) and backs it up via restic on schedule
 
 `copyMethod: Direct` reads the live PVC without needing a CSI snapshot — safe for read-mostly volumes like media libraries.
+
+### Backups on a node without a dynamic provisioner
+
+VolSync's mover always uses a cache claim, `volsync-src-<name>-cache`. Where
+no storage class can provision one on the volume's node, set `backup.cache`:
+the chart creates a static hostPath PersistentVolume pre-bound to that claim.
+The cache is disposable, so put it on a scratch disk. If the claim is ever
+deleted, the volume is left `Released` and cannot bind again: delete the
+`<name>-volsync-cache` PersistentVolume too and let Argo CD recreate it.
+
+A node with a taint needs `tolerations` on the entry, so that the permissions
+Job and the mover can run there.
+
+To back up files owned by many users, the mover must run as root, which
+VolSync only allows in a namespace annotated
+`volsync.backube/privileged-movers: "true"` (see `namespaceAnnotations` in
+`kubernetes/README.md`).
 
 ### Permissions
 
@@ -147,3 +168,4 @@ token is gone, so do not leave it in place.
 
 For each entry with `backup`:
 - **ReplicationSource**: `<name>` (VolSync, restic, Direct copy method)
+- **PersistentVolume** (with `backup.cache`): `<name>-volsync-cache`, the restic cache

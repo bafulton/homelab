@@ -20,13 +20,26 @@ def main() -> None:
             if not isinstance(values, dict):
                 errors.append(f"{path.relative_to(ROOT)}: values must be a mapping")
                 continue
-            if "podSecurity" in values:
+            source = path.relative_to(ROOT)
+            if "podSecurity" in values or "namespaceAnnotations" in values:
                 template = path.parent / "templates" / "namespace.yaml"
                 if template.exists():
                     errors.append(
-                        f"{template.relative_to(ROOT)}: a Namespace manifest overrides podSecurity"
+                        f"{template.relative_to(ROOT)}: a Namespace manifest overrides the generated namespace metadata"
                     )
-                source = path.relative_to(ROOT)
+                namespace = values.get("namespace") or path.parent.name
+                if namespace in owners:
+                    errors.append(
+                        f"{source}: {owners[namespace]} already owns the namespace metadata for {namespace}"
+                    )
+                owners[namespace] = source
+            if "namespaceAnnotations" in values:
+                annotations = values["namespaceAnnotations"]
+                if not isinstance(annotations, dict) or not annotations:
+                    errors.append(f"{source}: namespaceAnnotations must be a nonempty mapping")
+                elif not all(isinstance(key, str) and isinstance(value, str) for key, value in annotations.items()):
+                    errors.append(f"{source}: namespaceAnnotations keys and values must be strings")
+            if "podSecurity" in values:
                 security = values["podSecurity"]
                 if not isinstance(security, dict) or not security:
                     errors.append(f"{source}: podSecurity must be a nonempty mapping")
@@ -38,12 +51,6 @@ def main() -> None:
                             errors.append(
                                 f"{source}: podSecurity.{mode} must be one of {sorted(POD_SECURITY_LEVELS)}"
                             )
-                namespace = values.get("namespace") or path.parent.name
-                if namespace in owners:
-                    errors.append(
-                        f"{source}: {owners[namespace]} already owns Pod Security for {namespace}"
-                    )
-                owners[namespace] = source
             if "serverSideApply" in values:
                 errors.append(
                     f"{path.relative_to(ROOT)}: put serverSideApply under syncPolicy"

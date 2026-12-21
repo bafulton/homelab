@@ -169,12 +169,24 @@
       "automerge": false
     },
     {
-      "description": "Slinky's slurm-operator chart and its CRDs in one PR (the operator expects the CRDs of its own release).",
+      "description": "Slinky's slurm-operator chart, its CRDs and the slurm cluster chart in one PR (the operator expects the CRDs and cluster chart of its own release).",
       "matchDepNames": [
         "slurm-operator",
-        "slurm-operator-crds"
+        "slurm-operator-crds",
+        "slurm"
       ],
       "groupName": "slurm-operator"
+    },
+    {
+      "description": "MariaDB (Slurm's job history database): patch updates automerge; minor and major updates by hand, since MariaDB upgrades its data files in place and cannot go back. Check that the daily dump in slurm-state is recent before merging",
+      "matchPackageNames": [
+        "docker.io/library/mariadb"
+      ],
+      "matchUpdateTypes": [
+        "major",
+        "minor"
+      ],
+      "automerge": false
     },
     {
       "description": "Time Machine, by hand, never automerge: the rollout restarts Samba, and a Mac mid-backup has its sparsebundle cut off under it, which can leave the backup failing verification. Merge when no backup is running (smbstatus -L shows no open .sparsebundle files)",

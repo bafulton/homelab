@@ -29,7 +29,7 @@ class PodSecurityTests(unittest.TestCase):
         self.chart("apps/other", podSecurity={"enforce": "privileged"})
         metadata.main()
         self.chart("apps/shared", podSecurity={"audit": "restricted"})
-        with self.assertRaisesRegex(SystemExit, "already owns Pod Security for shared"):
+        with self.assertRaisesRegex(SystemExit, "already owns the namespace metadata for shared"):
             metadata.main()
 
     def test_invalid_policies(self):
@@ -46,3 +46,19 @@ class PodSecurityTests(unittest.TestCase):
         (chart / "templates/namespace.yaml").write_text("kind: Namespace\n")
         with self.assertRaisesRegex(SystemExit, "namespace.yaml"):
             metadata.main()
+
+    def test_namespace_annotations(self):
+        self.chart("apps/example", podSecurity={"enforce": "privileged"},
+                   namespaceAnnotations={"volsync.backube/privileged-movers": "true"})
+        metadata.main()
+        self.chart("apps/other", namespace="example",
+                   namespaceAnnotations={"example.io/key": "value"})
+        with self.assertRaisesRegex(SystemExit, "already owns the namespace metadata for example"):
+            metadata.main()
+
+    def test_invalid_namespace_annotations(self):
+        for annotations in (None, {}, "true", {"example.io/key": True}):
+            with self.subTest(annotations=annotations):
+                self.chart("apps/example", namespaceAnnotations=annotations)
+                with self.assertRaisesRegex(SystemExit, "namespaceAnnotations"):
+                    metadata.main()

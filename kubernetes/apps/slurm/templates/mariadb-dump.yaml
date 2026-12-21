@@ -1,0 +1,70 @@
+# A consistent dump of the job history database onto slurm-state, shortly
+# before that volume's daily backup. One dump is kept on disk; older ones live
+# in the backup's snapshots.
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: slurm-mariadb-dump
+  namespace: {{ .Release.Namespace }}
+spec:
+  schedule: {{ .Values.mariadb.dumpSchedule | quote }}
+  timeZone: Etc/UTC
+  concurrencyPolicy: Forbid
+  successfulJobsHistoryLimit: 1
+  failedJobsHistoryLimit: 3
+  jobTemplate:
+    spec:
+      backoffLimit: 2
+      activeDeadlineSeconds: 1800
+      template:
+        spec:
+          restartPolicy: Never
+          nodeSelector:
+            kubernetes.io/hostname: research
+          tolerations:
+            - key: dedicated
+              operator: Equal
+              value: research
+              effect: NoSchedule
+          securityContext:
+            runAsUser: 999
+            runAsGroup: 999
+            runAsNonRoot: true
+            seccompProfile:
+              type: RuntimeDefault
+          containers:
+            - name: dump
+              image: "{{ .Values.mariadb.image.repository }}:{{ .Values.mariadb.image.tag }}"
+              command:
+                - bash
+                - -c
+                - |
+                  set -euo pipefail
+                  mariadb-dump --host=slurm-mariadb --user=slurm \
+                    --single-transaction --quick --routines --triggers slurm_acct_db \
+                    | gzip -c > /dump/.slurm_acct_db.sql.gz.tmp
+                  mv -f /dump/.slurm_acct_db.sql.gz.tmp /dump/slurm_acct_db.sql.gz
+                  ls -l /dump/slurm_acct_db.sql.gz
+              env:
+                - name: MYSQL_PWD
+                  valueFrom:
+                    secretKeyRef:
+                      name: slurm-mariadb
+                      key: password
+              securityContext:
+                allowPrivilegeEscalation: false
+                capabilities:
+                  drop: [ALL]
+              resources:
+                requests:
+                  cpu: 50m
+                  memory: 64Mi
+                limits:
+                  memory: 512Mi
+              volumeMounts:
+                - name: dump
+                  mountPath: /dump
+          volumes:
+            - name: dump
+              persistentVolumeClaim:
+                claimName: slurm-mariadb-dump

@@ -1,0 +1,18 @@
+# The login pod's additions to the Slinky login image: persistent host keys,
+# the sshd policy, the researcher accounts and the login notice. See files/ and README.md.
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: slurm-login-config
+  namespace: {{ .Release.Namespace }}
+data:
+  10-homelab.sh: |-
+{{ .Files.Get "files/10-homelab.sh" | indent 4 }}
+  apply-accounts.sh: |-
+{{ .Files.Get "files/apply-accounts.sh" | indent 4 }}
+  login-notice.sh: |-
+{{ .Files.Get "files/login-notice.sh" | indent 4 }}
+  sshd.conf: |-
+{{ .Files.Get "files/sshd.conf" | indent 4 }}
+  supervisord.conf: |-
+{{ .Files.Get "files/supervisord.conf" | indent 4 }}
