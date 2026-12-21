@@ -185,6 +185,7 @@ source:
   # one revision so that approving a manual plan by name in Git does not
   # itself produce a new revision and a new plan. See README.md.
   # commit: <full sha>
+  commit: 81511d48085d4869466ad80ad9bfad03759d3bad
   interval: 1m
 
 flux2:
