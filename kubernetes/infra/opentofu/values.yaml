@@ -37,7 +37,6 @@ workspaces:
   - name: oci-forwarder
     path: ./opentofu/oci-forwarder
     spec:
-      approvePlan: plan-main-383b9cd7f9
       varsFrom:
         - kind: Secret
           name: oci-credentials
@@ -100,7 +99,7 @@ source:
   # Optional full commit SHA on that branch. A pin holds every workspace at
   # one revision so that approving a manual plan by name in Git does not
   # itself produce a new revision and a new plan. See README.md.
-  commit: 383b9cd7f9c8cc3e539c2eb3b1c84c91003ccfb7
+  # commit: <full sha>
   interval: 1m
 
 flux2:

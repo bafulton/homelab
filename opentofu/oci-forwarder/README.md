@@ -24,7 +24,10 @@ Tailscale Service. See [Game servers](#game-servers).
 
 ## Reconciliation
 
-The cluster runs this workspace with the Kubernetes backend. Keep plans private.
+The cluster runs this workspace with the Kubernetes backend and applies its
+plans automatically. Keep plans private. `prevent_destroy` stops any plan that
+would replace the VM, and a Traefik or game-port change is an in-place
+metadata update the VM pulls (see [Config pull](#config-pull)).
 The runner reads OCI credentials and edge-specific variables from Bitwarden
 through External Secrets. Only `public_ip` and `game_subdomains` are published
 in `oci-forwarder-outputs` for DNS. The auth key and healthcheck URL are
