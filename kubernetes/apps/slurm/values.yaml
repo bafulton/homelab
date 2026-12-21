@@ -18,6 +18,18 @@ ignoreDifferences:
     name: slurm-accounts
     jsonPointers:
       - /data
+  # The Slurm chart generates these keys at random on first install and,
+  # under Helm, reuses them through lookup, which Argo CD's rendering lacks:
+  # every render brings a new random key, and the Secrets are immutable. Keep
+  # the live keys.
+  - kind: Secret
+    name: slurm-auth-slurm
+    jsonPointers:
+      - /data
+  - kind: Secret
+    name: slurm-auth-jwt
+    jsonPointers:
+      - /data
 
 login:
   # The tailnet entry point: slurm.catfish-mountain.ts.net. The tag is the
