@@ -35,10 +35,55 @@ run "renders_the_account_files" {
   }
 }
 
-run "refuses_no_enabled_researchers" {
+run "revokes_the_last_enabled_researcher" {
   command = plan
   variables {
     accounts_file = "tests/fixtures/none-active.json"
+  }
+
+  assert {
+    condition     = endswith(kubernetes_secret_v1_data.accounts.data["group"], "slurm-login:x:1999:\n")
+    error_message = "With every researcher disabled, slurm-login must be empty."
+  }
+  assert {
+    condition     = toset(keys(kubernetes_secret_v1_data.accounts.data)) == toset(["group", "passwd"])
+    error_message = "With every researcher disabled, no starter keys remain."
+  }
+  assert {
+    condition     = !strcontains(kubernetes_secret_v1_data.accounts.data["passwd"], "/bin/bash")
+    error_message = "With every researcher disabled, every shell is nologin."
+  }
+}
+
+run "refuses_an_empty_group" {
+  command = plan
+  variables {
+    accounts_file = "tests/fixtures/empty.json"
+  }
+  expect_failures = [kubernetes_secret_v1_data.accounts]
+}
+
+run "applies_an_empty_group_when_allowed" {
+  command = plan
+  variables {
+    accounts_file        = "tests/fixtures/empty.json"
+    allow_no_researchers = true
+  }
+
+  assert {
+    condition = (
+      toset(keys(kubernetes_secret_v1_data.accounts.data)) == toset(["group", "passwd"]) &&
+      kubernetes_secret_v1_data.accounts.data["passwd"] == "" &&
+      kubernetes_secret_v1_data.accounts.data["group"] == "role-researchers:x:2000:\nslurm-login:x:1999:\n"
+    )
+    error_message = "An allowed empty group removes every account and key."
+  }
+}
+
+run "refuses_a_system_username" {
+  command = plan
+  variables {
+    accounts_file = "tests/fixtures/reserved-name.json"
   }
   expect_failures = [kubernetes_secret_v1_data.accounts]
 }

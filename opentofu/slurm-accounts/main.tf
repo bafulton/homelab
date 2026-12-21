@@ -28,11 +28,21 @@ locals {
     }
   ], [])
   usernames = [for account in local.accounts : account.username]
-  uids      = [for account in local.accounts : account.uid]
-  active    = [for account in local.accounts : account.username if account.active]
+  # System accounts' and the researcher groups' names; see RESERVED_USERNAMES
+  # in people_sync.py, which this keeps in step with.
+  reserved_usernames = [
+    "root", "daemon", "bin", "sys", "sync", "games", "man", "lp", "mail", "news",
+    "uucp", "proxy", "www-data", "backup", "list", "irc", "gnats", "nobody", "_apt",
+    "messagebus", "sshd", "systemd-network", "systemd-resolve", "systemd-timesync",
+    "ubuntu", "admin", "slurm", "slurmrestd", "munge", "mysql", "mariadb",
+    "role-researchers", "slurm-login",
+  ]
+  uids   = [for account in local.accounts : account.uid]
+  active = [for account in local.accounts : account.username if account.active]
 
-  # people-sync checks all of this already; checking again here means a bad
-  # file can never reach the login node, whoever wrote it.
+  # people-sync checks all of this already, and each key's encoding as well;
+  # checking again here means a bad file can never reach the login node,
+  # whoever wrote it.
   people_valid = try(
     local.people.version == 1 &&
     length(local.accounts) == length(local.people.accounts) &&
@@ -41,6 +51,7 @@ locals {
     alltrue([
       for account in local.accounts :
       can(regex("^[a-z_][a-z0-9_-]{0,31}$", account.username)) &&
+      !contains(local.reserved_usernames, account.username) &&
       account.uid >= 2001 && account.uid <= 2999 && floor(account.uid) == account.uid &&
       (account.active || length(account.ssh_keys) == 0) &&
       alltrue([for key in account.ssh_keys : can(regex("^(ssh-ed25519|ssh-rsa|ecdsa-sha2-nistp(256|384|521)|sk-ssh-ed25519@openssh\\.com|sk-ecdsa-sha2-nistp256@openssh\\.com) [A-Za-z0-9+/]+={0,3}( [ -~]*)?$", key))])
@@ -88,9 +99,11 @@ resource "kubernetes_secret_v1_data" "accounts" {
       condition     = local.people_fresh
       error_message = "The accounts file is older than accounts_max_age (or from the future). Rerun people-sync."
     }
+    # Members who are all disabled are a real answer, and apply (that is how
+    # the last researcher is revoked). No members at all may be a bad read.
     precondition {
-      condition     = length(local.active) > 0
-      error_message = "The accounts file has no enabled researcher. The last applied accounts stay in place."
+      condition     = length(local.accounts) > 0 || var.allow_no_researchers
+      error_message = "Pocket ID lists nobody in role-researchers. Set allow_no_researchers only if that is intended; the last applied accounts stay in place."
     }
   }
 }

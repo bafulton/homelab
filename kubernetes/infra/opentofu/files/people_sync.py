@@ -19,8 +19,12 @@ only enabled members carry keys:
 
 The UID is the `uid` custom claim, decimal, 2001-2999. It must be unique among
 every user that has one, members or not, so a UID is never handed out twice
-while its previous owner is still in Pocket ID. `ssh_keys` is the starter key
-claim: one OpenSSH public key per line, with no options.
+while its previous owner is still in Pocket ID. The username must not be a
+system account's (RESERVED_USERNAMES). `ssh_keys` is the starter key claim: one
+OpenSSH public key per line, with no options, whose encoded key must be
+well formed and of the type it names. A group with no members, or with no
+enabled ones, is written as it is; the slurm-accounts workspace decides
+whether to apply that.
 
 Raw user records, claims and tokens never leave this process. Any doubt about
 the data - an HTTP error, an inconsistent page, a duplicate or malformed
@@ -57,6 +61,16 @@ USER_AGENT = "homelab-people-sync"
 EMAIL = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
 # Unix login names, as the Slurm login node accepts them.
 USERNAME = re.compile(r"^[a-z_][a-z0-9_-]{0,31}$")
+# Names a login image's system accounts and groups use (Debian and Ubuntu base
+# accounts, Slurm's, the database's) and the two researcher groups. The login
+# node also skips any name its image has; refusing these here fails the run
+# instead, so the mistake is seen. Keep in step with opentofu/slurm-accounts.
+RESERVED_USERNAMES = frozenset("""
+    root daemon bin sys sync games man lp mail news uucp proxy www-data backup
+    list irc gnats nobody _apt messagebus sshd systemd-network systemd-resolve
+    systemd-timesync ubuntu admin slurm slurmrestd munge mysql mariadb
+    role-researchers slurm-login
+""".split())
 UID_MIN, UID_MAX = 2001, 2999
 # One OpenSSH public key: type, base64 blob, optional comment. No options, so
 # a claim can never add command= or from= restrictions (or lift them).
@@ -64,6 +78,18 @@ SSH_KEY = re.compile(
     r"^(ssh-ed25519|ssh-rsa|ecdsa-sha2-nistp(256|384|521)|sk-ssh-ed25519@openssh\.com"
     r"|sk-ecdsa-sha2-nistp256@openssh\.com) [A-Za-z0-9+/]+={0,3}( [ -~]*)?$"
 )
+# The fields after the type name in each key type's encoding, as
+# (exact value or None for any, exact length or None for any).
+KEY_FIELDS = {
+    "ssh-ed25519": [(None, 32)],
+    "sk-ssh-ed25519@openssh.com": [(None, 32), (None, None)],
+    "ssh-rsa": [(None, None), (None, None)],
+    "ecdsa-sha2-nistp256": [(b"nistp256", None), (None, 65)],
+    "ecdsa-sha2-nistp384": [(b"nistp384", None), (None, 97)],
+    "ecdsa-sha2-nistp521": [(b"nistp521", None), (None, 133)],
+    "sk-ecdsa-sha2-nistp256@openssh.com": [(b"nistp256", None), (None, 65), (None, None)],
+}
+MIN_RSA_BITS = 2048
 
 
 class SyncError(Exception):
@@ -205,6 +231,35 @@ def claims(index, user):
     return out
 
 
+def is_public_key(line):
+    """One OpenSSH public key line whose encoded key matches the type it names."""
+    if not SSH_KEY.match(line):
+        return False
+    kind, blob = line.split(" ")[:2]
+    try:
+        data = base64.b64decode(blob, validate=True)
+    except ValueError:
+        return False
+    fields = []
+    while data:
+        if len(data) < 4 or len(data) < 4 + int.from_bytes(data[:4], "big"):
+            return False
+        length = int.from_bytes(data[:4], "big")
+        fields.append(data[4:4 + length])
+        data = data[4 + length:]
+    expected = KEY_FIELDS[kind]
+    if len(fields) != 1 + len(expected) or fields[0] != kind.encode():
+        return False
+    for field, (value, length) in zip(fields[1:], expected):
+        if not field or (value is not None and field != value) or (length is not None and len(field) != length):
+            return False
+    if kind.startswith("ecdsa-") or kind.startswith("sk-ecdsa-"):
+        return fields[2][0] == 4  # an uncompressed point
+    if kind == "ssh-rsa":
+        return len(fields[2].lstrip(b"\0")) * 8 >= MIN_RSA_BITS
+    return True
+
+
 def parse_uid(index, value):
     if not re.fullmatch(r"[0-9]{4}", value) or not UID_MIN <= int(value) <= UID_MAX:
         raise SyncError(f"user {index} has a uid claim outside {UID_MIN}-{UID_MAX}")
@@ -228,6 +283,8 @@ def slurm_accounts(users, group):
         username = user.get("username")
         if not isinstance(username, str) or not USERNAME.match(username):
             raise SyncError(f"user {index} is a member of {group} with no valid Unix username")
+        if username in RESERVED_USERNAMES:
+            raise SyncError(f"user {index} is a member of {group} with a system account's username")
         if username in usernames:
             raise SyncError(f"user {index} repeats a username")
         usernames.add(username)
@@ -237,12 +294,10 @@ def slurm_accounts(users, group):
             line = line.strip()
             if not line:
                 continue
-            if not SSH_KEY.match(line):
-                raise SyncError(f"user {index} has an ssh_keys line that is not one OpenSSH public key")
+            if not is_public_key(line):
+                raise SyncError(f"user {index} has an ssh_keys line that is not one valid OpenSSH public key")
             keys.append(line)
         accounts.append({"username": username, "uid": uid, "active": active, "ssh_keys": keys if active else []})
-    if not any(account["active"] for account in accounts):
-        raise SyncError(f"{group} has no enabled members")
     return sorted(accounts, key=lambda account: account["uid"])
 
 

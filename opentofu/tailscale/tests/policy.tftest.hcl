@@ -170,6 +170,29 @@ run "allows_an_intended_empty_group" {
   }
 }
 
+# Revoking the last researcher: one removal (no review needed) and an empty
+# group, allowed in the same change. The grant to the SSH proxy then admits
+# nobody.
+run "revokes_the_last_researcher" {
+  command = plan
+  variables {
+    memberships_file     = "tests/fixtures/empty-researchers.json"
+    allowed_empty_groups = ["role-researchers"]
+  }
+
+  override_data {
+    target = data.tailscale_acl.current
+    values = {
+      json = "{\"groups\":{\"group:role-household\":[\"admin@example.test\",\"member@example.test\"],\"group:role-researchers\":[\"researcher@example.test\"]}}"
+    }
+  }
+
+  assert {
+    condition     = jsondecode(regex("\"groups\": (\\{[^\\n]*\\}),", tailscale_acl.policy.acl)[0])["group:role-researchers"] == []
+    error_message = "With its last member revoked, group:role-researchers must be empty."
+  }
+}
+
 run "allows_one_person_to_leave" {
   command = plan
 

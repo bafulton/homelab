@@ -15,6 +15,17 @@ variable "accounts_max_age" {
   nullable    = false
 }
 
+variable "allow_no_researchers" {
+  description = <<-EOT
+    Apply an accounts file with nobody in role-researchers, removing every
+    account. Without it an empty group fails the plan, in case the read was
+    wrong. Members who are all disabled need no override.
+  EOT
+  type        = bool
+  default     = false
+  nullable    = false
+}
+
 variable "namespace" {
   description = "The Slurm namespace."
   type        = string
