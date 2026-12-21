@@ -10,14 +10,14 @@
 #                          slurm-login:x:1999:<active researchers>
 #   authorized_keys.<name> the starter key(s) for an active researcher
 #
-# Only lines of exactly that shape are applied, so nothing in the Secret can
-# change a system account. Without the Secret, or with a file missing, the
-# accounts already applied stay as they are.
+# Only lines of exactly that shape are applied, and never one whose name or ID
+# the image already uses, so nothing in the Secret can change, or log in as, a
+# system account. Without the Secret, or with a file missing, the accounts
+# already applied stay as they are.
 set -eu
 
 src=/etc/slurm-accounts
 keys=/etc/ssh/homelab-authorized-keys
-name_re='[a-z_][a-z0-9_-]{0,31}'
 
 # The image's own entries, saved on the first run of this container.
 [ -f /etc/passwd.image ] || cp -p /etc/passwd /etc/passwd.image
@@ -34,14 +34,43 @@ replace() {
   if cmp -s "$tmp" "$1"; then rm -f "$tmp"; else mv -f "$tmp" "$1"; fi
 }
 
-# The name check is spelled out for awk, which may be mawk (no {m,n}).
+# A researcher whose name or UID the image already has (slurm, say) is
+# skipped: sshd and NSS would resolve the name to the image's account, so the
+# group membership and starter key would reach it. The name check is spelled
+# out for awk, which may be mawk (no {m,n}).
 passwd="$(awk -F: '
+  FNR == NR { taken_name[$1] = 1; taken_uid[$3] = 1; next }
   NF == 7 && length($1) <= 32 && $1 ~ /^[a-z_][a-z0-9_-]*$/ && $2 == "x" &&
   $3 ~ /^[0-9]+$/ && $3 >= 2001 && $3 <= 2999 &&
   $4 == "2000" && $5 == $1 && $6 == "/home/" $1 &&
-  ($7 == "/bin/bash" || $7 == "/usr/sbin/nologin") { print }
-' "$src/passwd")"
-group="$(grep -E "^(role-researchers:x:2000|slurm-login:x:1999):(${name_re}(,${name_re})*)?\$" "$src/group" || true)"
+  ($7 == "/bin/bash" || $7 == "/usr/sbin/nologin") {
+    if ($1 in taken_name || $3 in taken_uid || $1 in seen_name || $3 in seen_uid) {
+      print "homelab-accounts: skipped " $1 ": name or UID already in use" > "/dev/stderr"
+      next
+    }
+    seen_name[$1] = 1; seen_uid[$3] = 1
+    print
+  }
+' /etc/passwd.image "$src/passwd")"
+users=" $(printf '%s\n' "$passwd" | cut -d: -f1 | tr '\n' ' ') "
+
+# The two researcher groups, unless the image already has the name or GID,
+# with members limited to the accounts above.
+group="$(awk -F: -v users="$users" '
+  FNR == NR { taken_name[$1] = 1; taken_gid[$3] = 1; next }
+  NF == 4 && $2 == "x" && !($1 in seen) &&
+  (($1 == "role-researchers" && $3 == "2000") || ($1 == "slurm-login" && $3 == "1999")) {
+    seen[$1] = 1
+    if ($1 in taken_name || $3 in taken_gid) {
+      print "homelab-accounts: skipped group " $1 ": name or GID already in use" > "/dev/stderr"
+      next
+    }
+    n = split($4, member, ","); members = ""
+    for (i = 1; i <= n; i++)
+      if (index(users, " " member[i] " ")) members = members (members == "" ? "" : ",") member[i]
+    print $1 ":x:" $3 ":" members
+  }
+' /etc/group.image "$src/group")"
 
 { cat /etc/passwd.image; [ -z "$passwd" ] || printf '%s\n' "$passwd"; } | replace /etc/passwd 644
 { cat /etc/group.image; [ -z "$group" ] || printf '%s\n' "$group"; } | replace /etc/group 644

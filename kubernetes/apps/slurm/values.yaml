@@ -44,8 +44,8 @@ mariadb:
 local-storage:
   pvcs:
     # home/ and results/, mounted at /home and /research/results in the login
-    # and compute pods. Not backed up through VolSync: it is copied to the
-    # research archive drive instead (docs/research-node-storage.md).
+    # and compute pods. Not backed up yet: research data belongs to the
+    # research archive's backups (docs/research-node-storage.md).
     - name: slurm-research
       path: /var/mnt/research
       size: 500Gi
@@ -251,6 +251,10 @@ slurm:
           - name: login-config-files
             mountPath: /usr/local/sbin/homelab-apply-accounts
             subPath: apply-accounts.sh
+            readOnly: true
+          - name: login-config-files
+            mountPath: /etc/profile.d/homelab-login-notice.sh
+            subPath: login-notice.sh
             readOnly: true
       podSpec:
         nodeSelector: *research-node

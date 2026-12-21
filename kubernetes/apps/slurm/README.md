@@ -71,7 +71,9 @@ seconds:
 
 - **`/etc/passwd` and `/etc/group`** get one entry per researcher. Only lines
   of the expected shape are applied, so the Secret can never change a system
-  account.
+  account. A researcher whose username or UID the image already uses (`slurm`,
+  say) is skipped and logged, and never joins `slurm-login`: the name would
+  resolve to the system account.
 - **Home directories** are created once (`/home/<username>`, mode 700) and
   never touched after.
 - **Keys:** sshd reads the researcher's own `~/.ssh/authorized_keys`, then the
@@ -82,7 +84,9 @@ seconds:
   researchers. Disabling someone in Pocket ID, or removing them from
   `role-researchers`, takes them out of it within about 15 minutes, whatever
   keys their home directory still holds. A disabled account keeps its UID, so
-  its files keep their owner. Sessions already open are not ended.
+  its files keep their owner. Sessions already open are not ended. Removing
+  the last researcher takes one more step; see
+  [Revocation](../../../opentofu/slurm-accounts/README.md#revocation).
 
 Compute pods need no accounts: Slurm hands each job its user's details
 (`LaunchParameters=enable_nss_slurm`).
@@ -97,8 +101,8 @@ Paths are the same in the login and compute pods:
 
 | Path | Volume | Backed up |
 |---|---|---|
-| `/home/<username>` | `research` volume, `home/` | to the research archive |
-| `/research/results` | `research` volume, `results/`, shared by `role-researchers` | to the research archive |
+| `/home/<username>` | `research` volume, `home/` | not yet |
+| `/research/results` | `research` volume, `results/`, shared by `role-researchers` | not yet |
 | `/scratch` | NVMe scratch, `slurm/` | no |
 | slurmctld state, MariaDB dump, SSH host keys | `slurm-state` volume | daily, to Garage |
 
@@ -111,9 +115,10 @@ The volume layout, scratch policy and backup scope are in
 
 ## Backups
 
-Home directories and results are copied to the research archive drive, not
-backed up here; see
-[docs/research-node-storage.md](../../../docs/research-node-storage.md#backups).
+This app backs up the cluster's own state, not research data. Home
+directories and results are not backed up yet (see
+[docs/research-node-storage.md](../../../docs/research-node-storage.md#backups)),
+and `files/login-notice.sh` tells researchers so at every interactive login.
 
 VolSync backs up `slurm-state` to Garage with restic, daily, keeping 3 daily
 and 2 weekly snapshots:

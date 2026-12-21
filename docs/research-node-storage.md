@@ -15,7 +15,7 @@ So a Talos reinstall, reset or repair, which always happens on the system disk
 | EPHEMERAL | NVMe | 100 GiB | `/var` | Container images, kubelet and pod data | No |
 | scratch | NVMe | rest of the NVMe (~135 GiB) | `/var/mnt/scratch` | Job working files | No |
 | slurm-state | 860 EVO | 10 GiB | `/var/mnt/slurm-state` | Slurm controller state | Yes, to Garage |
-| research | 860 EVO | 500 GiB | `/var/mnt/research` | `home/`, `results/` | Yes, to the research archive |
+| research | 860 EVO | 500 GiB | `/var/mnt/research` | `home/`, `results/` | Not yet |
 
 About 420 GiB of the 860 EVO is unallocated. Volumes can grow but never shrink,
 so `research` grows into that space when it needs to (raise its `minSize` and
@@ -47,29 +47,19 @@ Backups are per volume: a volume is either backed up in full or not at all.
 
 | Volume | Where | Why |
 |---|---|---|
-| `research` | The research archive | Home directories and results: research data, kept with the rest of the archive |
+| `research` | Not yet | Research data: its backups belong to the research archive, not to this node |
 | `slurm-state` | Garage | Small, and losing it loses the job queue and job history |
 | `scratch`, EPHEMERAL | Nowhere | Both hold only data that can be recreated or rerun |
 
 Inside a backed-up volume everything is included, so large data that can be
 downloaded or regenerated belongs in scratch, not in `home/`.
 
-### research: to the research archive
+### research: not backed up yet
 
-`research` is copied to the archive drive attached to this node, and the
-archive's own sync carries it to the drive at home. Only one backup system
-covers it, and it uses no Garage space.
-
-The copy must flow outward only: an edit to it on the home drive must never
-sync back and overwrite `/var/mnt/research`. Either the backup area is left
-out of the archive drives' two-way sync, or the copy job never writes to the
-source.
-
-**Status:** not set up yet. Until the copy job and the archive sync both
-exist, `research` has no backup. A copy to the local drive alone protects
-against SSD failure and against files deleted at the source. Protection
-against losing the machine, or against a bad copy overwriting the good one,
-comes from the home drive and the archive's versioning.
+Home directories and results are research data, and their backups belong to
+the research archive's backup setup rather than to this node. Until that
+covers them, nothing in `home/` or `results/` has a copy. The login node says
+so at every interactive login (`files/login-notice.sh` in the Slurm app).
 
 ### slurm-state: to Garage
 
