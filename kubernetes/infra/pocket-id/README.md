@@ -62,6 +62,15 @@ Two kinds of group, told apart by their name:
 | `app-jellyfin` | Jellyfin sign-in |
 | `app-jellyfin-admin` | Jellyfin administrator |
 
+## Clients in OpenTofu
+
+The OIDC clients' callbacks, client type, PKCE and allowed groups are
+reconciled from [`opentofu/pocket-id`](../../../opentofu/pocket-id/README.md),
+so edits to those fields in the admin UI are reverted within the hour. Secrets,
+token lifetimes, consent, claim mapping and API access stay in the admin UI,
+as does everything about People Sync. Users and group memberships are never
+managed there.
+
 ## Granting and Revoking Access
 
 Each OIDC client in **OIDC Clients** has **Allowed User Groups** set to its
@@ -81,4 +90,6 @@ the service's README covers revoking those.
    a description saying what membership grants.
 2. Store the client ID and secret in Bitwarden and reference them with the
    `bitwarden-secret` chart in that app.
-3. Document the client in the service's README.
+3. Add the client to [`opentofu/pocket-id/clients.tf`](../../../opentofu/pocket-id/clients.tf)
+   with its ID, so OpenTofu adopts it without touching its secret.
+4. Document the client in the service's README.

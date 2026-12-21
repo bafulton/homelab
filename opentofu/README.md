@@ -17,6 +17,7 @@ Workspaces are applied one of two ways:
 |---|---|---|
 | [`cloudflare/`](cloudflare/README.md) | Cluster | Zones, DNS records, and the Cloudflare Tunnel that fronts the public domains |
 | [`oci-forwarder/`](oci-forwarder/README.md) | Cluster | The Oracle Cloud micro VM that serves `media.fultonhuffman.com` without putting video on Cloudflare's CDN |
+| [`pocket-id/`](pocket-id/README.md) | Cluster | The Pocket ID OIDC clients: callbacks, client type, PKCE and allowed groups |
 | [`oci-node/`](oci-node/README.md) | By hand | `ocifree`, the Oracle Cloud Ampere A1 Talos worker that joins the cluster over Tailscale |
 
 See the [workstation and recovery guide](recovery.md) before handing state to the cluster.
@@ -35,6 +36,8 @@ Each module picks up what it needs from the environment rather than from files
 in the repo:
 
 - **`cloudflare/`** needs `CLOUDFLARE_API_TOKEN`, from Bitwarden.
+- **`pocket-id/`** needs `POCKETID_API_TOKEN`, a Clients-only Pocket ID API
+  key, from Bitwarden.
 - **`oci-forwarder/`** reads OCI credentials from `~/.oci/config` directly, and
   gets its Tailscale and Healthchecks.io credentials plus two non-secret locals
   from `source ./env.sh` - that script holds only lookups and is safe to read.

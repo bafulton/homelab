@@ -55,6 +55,15 @@ workspaces:
                 name: oci-credentials
             - secretRef:
                 name: oci-forwarder-credentials
+  - name: pocket-id
+    path: ./opentofu/pocket-id
+    spec:
+      approvePlan: ""
+      runnerPodTemplate:
+        spec:
+          envFrom:
+            - secretRef:
+                name: pocket-id-credentials
 
 workspaceDefaults:
   # Override with approvePlan: "" during adoption.
