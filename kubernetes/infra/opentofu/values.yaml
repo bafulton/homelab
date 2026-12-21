@@ -85,7 +85,6 @@ workspaces:
   - name: tailscale
     path: ./opentofu/tailscale
     spec:
-      approvePlan: ""  # manual until a follow-up plan shows no changes
       vars:
         - name: memberships_file
           value: /people/memberships.json
