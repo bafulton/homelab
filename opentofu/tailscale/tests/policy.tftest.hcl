@@ -153,7 +153,7 @@ run "allows_one_person_to_leave" {
   command = plan
 
   override_data {
-    target = data.tailscale_acl.current[0]
+    target = data.tailscale_acl.current
     values = {
       json = "{\"groups\":{\"group:role-household\":[\"admin@example.test\",\"member@example.test\",\"former@example.test\"],\"group:role-researchers\":[\"admin@example.test\",\"member@example.test\",\"researcher@example.test\",\"former@example.test\"]}}"
     }
@@ -193,7 +193,7 @@ run "rejects_an_untagged_resolver" {
   command = plan
 
   override_data {
-    target = data.tailscale_device.research_dns[0]
+    target = data.tailscale_device.research_dns
     values = {
       addresses  = ["100.100.100.53"]
       tags       = ["tag:k8s"]
