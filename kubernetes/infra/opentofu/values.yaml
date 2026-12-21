@@ -222,6 +222,17 @@ bitwarden-secret:
     - name: pocket-id-credentials
       data:
         POCKETID_API_TOKEN: "91804b3b-ce05-41df-903a-b52601883c34"
+    # Policy File Write and DNS Write only: no device, key or tag scopes.
+    - name: tailscale-credentials
+      data:
+        TAILSCALE_TAILNET: catfish-mountain.ts.net
+        TAILSCALE_OAUTH_CLIENT_ID: "5a3510f5-7763-41af-9a54-b5270003dff9"
+        TAILSCALE_OAUTH_CLIENT_SECRET: "929f1381-6d56-4eea-9c44-b5270003fa4c"
+    # The Pocket ID People Sync client's secret (users:read). Its client ID is
+    # a literal in the tailscale workspace.
+    - name: people-sync-credentials
+      data:
+        POCKET_ID_CLIENT_SECRET: "3bc4d407-ea1d-4bd2-b38e-b526003212b8"
     - name: homelab-planner-token
       data:
         githubAppID: "6307273"
