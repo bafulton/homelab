@@ -169,7 +169,7 @@
       "automerge": false
     },
     {
-      "description": "Slinky's slurm-operator chart and its CRDs in one PR (the operator expects the CRDs of its own release). Minor and patch updates automerge after CI like everything else; majors wait for a read of Slinky's upgrade notes",
+      "description": "Slinky's slurm-operator chart and its CRDs in one PR (the operator expects the CRDs of its own release). Minor and patch updates automerge after CI; majors are merged by hand after reading Slinky's upgrade notes",
       "matchDepNames": [
         "slurm-operator",
         "slurm-operator-crds"
