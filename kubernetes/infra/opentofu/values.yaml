@@ -85,7 +85,7 @@ workspaces:
   - name: tailscale
     path: ./opentofu/tailscale
     spec:
-      approvePlan: ""  # manual until adoption is verified
+      approvePlan: plan-main-0c2c38164a  # the unchanged adoption import
       vars:
         - name: memberships_file
           value: /people/memberships.json
