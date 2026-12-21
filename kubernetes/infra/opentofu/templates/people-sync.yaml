@@ -1,0 +1,10 @@
+# The tailscale workspace's init container (see values.yaml): reads Pocket ID
+# group memberships into the runner pod before OpenTofu plans.
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: people-sync
+  namespace: {{ .Release.Namespace }}
+data:
+  people_sync.py: |-
+{{ .Files.Get "files/people_sync.py" | indent 4 }}

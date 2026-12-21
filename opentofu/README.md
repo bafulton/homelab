@@ -16,6 +16,7 @@ to add one.
 | [`oci-forwarder/`](oci-forwarder/README.md) | Cluster | The Oracle Cloud micro VM that serves `media.fultonhuffman.com` without putting video on Cloudflare's CDN |
 | [`pocket-id/`](pocket-id/README.md) | Cluster | The Pocket ID OIDC clients: callbacks, client type, PKCE and allowed groups |
 | [`oci-node/`](oci-node/README.md) | Cluster | The Oracle Cloud Talos workers, today `ocifree` (Ampere A1), that join the cluster over Tailscale |
+| [`tailscale/`](tailscale/README.md) | Cluster | The tailnet policy, with groups synced from Pocket ID, and the `slurm.fultonhuffman.com` split DNS entry |
 
 See the [workstation and recovery guide](recovery.md) before handing state to the cluster.
 
@@ -40,6 +41,10 @@ in the repo:
   from `source ./env.sh` - that script holds only lookups and is safe to read.
 - **`oci-node/`** reads `~/.oci/config` the same way, and needs the worker
   machine configs as a private var file (see its README).
+- **`tailscale/`** needs `TAILSCALE_OAUTH_CLIENT_ID`,
+  `TAILSCALE_OAUTH_CLIENT_SECRET` and `TAILSCALE_TAILNET`, a trust credential
+  with Policy File Write and DNS Write only, from Bitwarden, plus a memberships
+  file written by Pocket ID's People Sync client (see its README).
 
 No OCIDs, tokens, or keys belong in a committed `.tf` or `.tfvars` file.
 

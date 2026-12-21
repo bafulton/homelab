@@ -1,0 +1,42 @@
+name: Tailnet Policy
+
+# Credential-free checks of opentofu/tailscale: the policy template renders,
+# its membership guards hold, and people-sync rejects untrustworthy Pocket ID
+# data, all against synthetic identities. The live policy tests run against
+# the real tailnet in every cluster plan.
+on:
+  pull_request:
+    paths:
+      - 'opentofu/tailscale/**'
+      - 'kubernetes/infra/opentofu/files/**'
+      - '.github/workflows/tailnet-policy.yaml'
+  push:
+    branches: [main]
+    paths:
+      - 'opentofu/tailscale/**'
+      - 'kubernetes/infra/opentofu/files/**'
+      - '.github/workflows/tailnet-policy.yaml'
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v7
+      - uses: opentofu/setup-opentofu@v2
+        with:
+          tofu_version: 1.12.1
+          tofu_wrapper: false
+      - name: tofu fmt, validate and test
+        working-directory: opentofu/tailscale
+        run: |
+          tofu fmt -check -recursive
+          tofu init -backend=false -input=false
+          tofu validate
+          tofu test
+      - uses: actions/setup-python@v7
+        with:
+          python-version: '3.15'
+      - name: people-sync
+        run: python -m unittest discover -s kubernetes/infra/opentofu/files -v

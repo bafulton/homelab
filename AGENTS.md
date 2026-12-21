@@ -173,7 +173,7 @@ podSecurity:
   - Administrative names resolve to the dedicated `cluster-admin` proxy and require `group:role-admins`; the apps LAN VIP cannot serve them
   - Specific public exceptions defined in `opentofu/cloudflare/variables.tf` (`public_subdomains`)
 - `*.fultonhuffman.com`, `*.yak-shave.com`, `*.benfulton.me` → Public services
-  - Exception: `slurm.fultonhuffman.com` is tailnet-only SSH. Split DNS sends that exact name to `research-dns`, which points it at the Slurm login proxy (`tag:k8s-research`). See `tailscale/README.md` ("Research access")
+  - Exception: `slurm.fultonhuffman.com` is tailnet-only SSH. Split DNS sends that exact name to `research-dns`, which points it at the Slurm login proxy (`tag:k8s-research`). See `opentofu/tailscale/README.md` ("Research access")
 
 **Cloudflare Tunnel routing** is explicitly controlled:
 - Wildcard routing for public domains only

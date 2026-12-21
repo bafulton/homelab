@@ -3,7 +3,7 @@
 
 login:
   # The tailnet entry point: slurm.catfish-mountain.ts.net. The tag is the
-  # target of tailscale/policy.hujson's group:role-researchers TCP 22 grant, and
+  # target of opentofu/tailscale/policy.hujson.tftpl's group:role-researchers TCP 22 grant, and
   # research-dns points slurm.fultonhuffman.com at this proxy's address.
   tailscale:
     hostname: slurm

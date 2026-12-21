@@ -9,7 +9,7 @@ tools (`sbatch`, `srun`, `squeue`, `scancel`).
 The login node is `slurm.catfish-mountain.ts.net`, a Tailscale Service tagged
 `tag:k8s-research` that forwards TCP 22 to the login pods' SSH port. Only
 `group:role-researchers` (and administrators) can reach it; see
-[the tailnet README](../../../tailscale/README.md#research-access).
+[the tailnet policy README](../../../opentofu/tailscale/README.md#research-access).
 
 `slurm.fultonhuffman.com` names the same proxy on the tailnet through
 [research-dns](../../infra/research-dns/README.md), which publishes this

@@ -20,7 +20,7 @@ selects the backend by Host/SNI.
 
 ## Tags and authorization
 
-The operator itself uses `tag:k8s-operator`. In [the tailnet policy](../../../tailscale/policy.hujson),
+The operator itself uses `tag:k8s-operator`. In [the tailnet policy](../../../opentofu/tailscale/README.md),
 that tag owns the proxy tags so it can provision them. Tag ownership does not
 itself grant network access. Service annotations explicitly set the
 operator's default proxy tag:
@@ -40,7 +40,7 @@ Only `group:role-admins` can reach admin TCP 443. `group:role-household` may use
 apps on TCP 80 and DNS on TCP/UDP 53. `group:role-researchers` may reach only the
 Slurm login proxy on TCP 22 and the research resolver on TCP/UDP 53. The OCI edge
 gets apps TCP 8443 and the forwarded game ports only. See
-[the tailnet README](../../../tailscale/README.md). Do not add `tag:k8s` to the admin proxy. Proxy tags are set at provisioning;
+[the tailnet policy README](../../../opentofu/tailscale/README.md). Do not add `tag:k8s` to the admin proxy. Proxy tags are set at provisioning;
 changing an existing Service annotation does not reliably retag an existing
 identity—see [upstream tag documentation](https://tailscale.com/docs/kubernetes-operator/reference/tags).
 ## Credentials and lifecycle

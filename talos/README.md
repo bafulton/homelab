@@ -92,7 +92,7 @@ Pod-to-pod traffic *between locations* (home ↔ the cloud node) rides Tailscale
 **subnet routes**, not a separate overlay. Every node runs `--accept-routes
 --snat-subnet-routes=false` and advertises its own pod `/24` via
 `--advertise-routes` (set in each node's patch, `patches/nodes/<node>.yaml`; auto-approved for
-`tag:k8s-node` by `tailscale/policy.hujson`). Each node then installs the
+`tag:k8s-node` by `opentofu/tailscale/policy.hujson.tftpl`). Each node then installs the
 others' pod `/24`s into Tailscale's routing table 52 and cross-node pod traffic
 flows natively — `--snat-subnet-routes=false` preserves the real pod source IP.
 

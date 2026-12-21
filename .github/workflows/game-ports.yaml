@@ -7,7 +7,7 @@ on:
   pull_request:
     paths:
       - 'opentofu/oci-forwarder/variables.tf'
-      - 'tailscale/policy.hujson'
+      - 'opentofu/tailscale/policy.hujson.tftpl'
       - 'kubernetes/apps/game-ports/values.yaml'
       - '.github/scripts/check_game_ports.py'
       - '.github/workflows/game-ports.yaml'
@@ -15,7 +15,7 @@ on:
     branches: [main]
     paths:
       - 'opentofu/oci-forwarder/variables.tf'
-      - 'tailscale/policy.hujson'
+      - 'opentofu/tailscale/policy.hujson.tftpl'
       - 'kubernetes/apps/game-ports/values.yaml'
       - '.github/scripts/check_game_ports.py'
       - '.github/workflows/game-ports.yaml'

@@ -41,7 +41,7 @@ Two kinds of group, told apart by their name:
 - **`role-*`: who someone is.** A role can grant access in several systems,
   but only where those permissions always go together. Each role has a
   tailnet group with the same name and the same members (`role-admins` is
-  `group:role-admins`; see [tailscale/README.md](../../../tailscale/README.md)).
+  `group:role-admins`; see [opentofu/tailscale](../../../opentofu/tailscale/README.md)).
   No other group reaches the tailnet. Its friendly name starts with "Role:"
   and its description ends with "Synced to Tailscale.".
 - **`app-*`: one OIDC client.** Membership opens that one service, and an

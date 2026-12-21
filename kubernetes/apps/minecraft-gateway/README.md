@@ -30,7 +30,7 @@ One pod runs both:
   same servers by the same names.
 
 The pod's Service is a Tailscale LoadBalancer, `game-minecraft`, tagged
-`tag:k8s-games`, the target of the edge's grant in `tailscale/policy.hujson`.
+`tag:k8s-games`, the target of the edge's grant in `opentofu/tailscale/policy.hujson.tftpl`.
 The edge forwards these ports to it (`opentofu/oci-forwarder`,
 `var.games`):
 

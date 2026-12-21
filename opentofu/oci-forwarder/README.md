@@ -163,7 +163,7 @@ To make a game public, all in one change:
    }
    ```
 2. **The tailnet grant.** Add the same ports, protocol included, to the
-   `tag:edge` → `tag:k8s-games` grant in `tailscale/policy.hujson`.
+   `tag:edge` → `tag:k8s-games` grant in `opentofu/tailscale/policy.hujson.tftpl`.
 3. **The game.** Turn on its own access control - a whitelist or server
    password. These ports are open to the whole internet.
 
@@ -275,7 +275,7 @@ can reach it. cloud-init opens and persists the rules.
 device's network map to peers its grants permit, so `beelink` and `rpi5`
 (`tag:k8s-node`) do not resolve from here at all - name lookups fail with
 "server misbehaving". Only `tag:k8s` devices and tailnet members are visible.
-That is the restriction in `tailscale/policy.hujson` working.
+That is the restriction in `opentofu/tailscale/policy.hujson.tftpl` working.
 
 **Traefik requires tailscaled**, because the upstream is a MagicDNS name it
 cannot resolve before the tunnel is up.
@@ -297,10 +297,9 @@ Letters and spaces only.
 ## What is not here
 
 The `media.fultonhuffman.com` DNS record lives in `opentofu/cloudflare`,
-keeping all Cloudflare resources in one place. The tailnet policy lives in
-`tailscale/policy.hujson`, applied by its own GitHub Actions workflow - do not
-add a `tailscale_acl` resource here, it would fight that workflow for ownership
-of the same document.
+keeping all Cloudflare resources in one place. The tailnet policy is the
+`opentofu/tailscale` workspace's - do not add a `tailscale_acl` resource here,
+it would fight that workspace for ownership of the same document.
 
 ## Ingress upstream
 

@@ -20,7 +20,7 @@
 namespace: minecraft-gateway
 
 # The edge forwarder's upstream, game-<key> in its var.games. The tag is the
-# target of tailscale/policy.hujson's tag:edge grant.
+# target of opentofu/tailscale/policy.hujson.tftpl's tag:edge grant.
 tailscale:
   hostname: game-minecraft
   tags: tag:k8s-games

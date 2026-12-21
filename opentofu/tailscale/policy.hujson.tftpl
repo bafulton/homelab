@@ -1,17 +1,15 @@
 {
-  // People are authorized by group; endpoints are identified by tag. Group
-  // membership is independent of Tailscale admin-console roles. A new tailnet
-  // member is in no group and so reaches only their own devices. Each group
-  // has the name of a Pocket ID `role-*` group and the same members
-  // (kubernetes/infra/pocket-id/README.md, "Groups").
-  "groups": {
-    // Operate the cluster: dashboards, nodes, the operator, DNS and the edge.
-    "group:role-admins": ["fulton.benjamin@gmail.com"],
-    // Use household apps and reach one another's devices.
-    "group:role-household": ["fulton.benjamin@gmail.com", "emilie.s.huffman@gmail.com"],
-    // SSH to the Slurm login node (slurm.fultonhuffman.com).
-    "group:role-researchers": ["fulton.benjamin@gmail.com", "emilie.s.huffman@gmail.com"],
-  },
+  // GENERATED: this policy is applied by OpenTofu from
+  // opentofu/tailscale/policy.hujson.tftpl in the homelab repo. Edits made
+  // here are reverted within the hour; change the template instead.
+  //
+  // People are authorized by group; endpoints are identified by tag.
+  // Administrators are the tailnet's admins (autogroup:admin), so recovering
+  // admin access never depends on Pocket ID. Every other group has the name
+  // of a Pocket ID `role-*` group, and its members are generated from that
+  // group's enabled members (kubernetes/infra/pocket-id/README.md, "Groups").
+  // A member in no group reaches only their own devices.
+  "groups": ${groups},
 
   // Define grants that govern access for users, groups, autogroups, tags,
   // Tailscale IP addresses, and subnet ranges.
@@ -30,14 +28,14 @@
     },
     // Wholly administrative web interfaces share one dedicated proxy identity.
     {
-      "src": ["group:role-admins"],
+      "src": ["autogroup:admin"],
       "dst": ["tag:k8s-admin"],
       "ip": ["tcp:443"],
     },
     // Human operations for cluster nodes, the operator, CoreDNS, the edge and
     // the research endpoints.
     {
-      "src": ["group:role-admins"],
+      "src": ["autogroup:admin"],
       "dst": [
         "tag:k8s-node",
         "tag:k8s-operator",
@@ -142,34 +140,20 @@
     },
   ],
 
-  // Guard the new network boundary. No grants are inferred from DNS/Host names.
+  // Guard the network boundary. No grants are inferred from DNS/Host names.
+  // A group source is tested as a representative member of that group alone.
+  // The generated tests at the end test each synced person as themselves,
+  // with their real tailnet role.
   "tests": [
-    // Administrator: dashboards, node APIs, and every household and research path.
+    // Household: apps, both split-DNS resolvers and one another's devices. No
+    // dashboards, node or Talos APIs, operator, edge, game servers or Slurm.
     {
-      "src": "fulton.benjamin@gmail.com",
-      "accept": [
-        "tag:k8s-admin:443",
-        "tag:k8s-apps:80",
-        "tag:k8s-node:6443",
-        "tag:k8s-node:50000",
-        "tag:k8s:53",
-        "tag:k8s-research:22",
-        "tag:k8s-research-dns:53",
-        "emilie.s.huffman@gmail.com:22",
-      ],
-      "deny": ["tag:k8s-admin:80", "tag:k8s-admin:8080", "tag:k8s-admin:8443", "tag:k8s-apps:443"],
-    },
-    // Household member and researcher: apps, both split-DNS resolvers, Slurm
-    // SSH and household devices. No dashboards, node or Talos APIs, operator,
-    // edge, game servers, or Slurm daemon ports.
-    {
-      "src": "emilie.s.huffman@gmail.com",
+      "src": "group:role-household",
       "accept": [
         "tag:k8s-apps:80",
         "tag:k8s:53",
-        "tag:k8s-research:22",
         "tag:k8s-research-dns:53",
-        "fulton.benjamin@gmail.com:22",
+        "group:role-household:22",
       ],
       "deny": [
         "tag:k8s-admin:443",
@@ -180,17 +164,24 @@
         "tag:k8s:80",
         "tag:edge:22",
         "tag:k8s-games:25565",
-        "tag:k8s-research:80",
-        "tag:k8s-research:6817",
-        "tag:k8s-research:6818",
+        "tag:k8s-research:22",
         "tag:k8s-research-dns:22",
       ],
     },
-    // Paths every researcher has and lacks, whatever their other groups.
+    // Researchers: Slurm SSH and its resolver, and nothing else.
     {
       "src": "group:role-researchers",
       "accept": ["tag:k8s-research:22", "tag:k8s-research-dns:53"],
-      "deny": ["tag:k8s-admin:443", "tag:k8s-node:50000", "tag:k8s-research:6817"],
+      "deny": [
+        "tag:k8s-admin:443",
+        "tag:k8s-apps:80",
+        "tag:k8s:53",
+        "tag:k8s-node:50000",
+        "tag:k8s-research:80",
+        "tag:k8s-research:6817",
+        "tag:k8s-research:6818",
+        "group:role-household:22",
+      ],
     },
     {
       "src": "tag:edge",
@@ -210,20 +201,25 @@
       "src": "tag:k8s-node",
       "deny": ["tag:k8s-admin:443", "tag:k8s-research:22"],
     },
+    // Generated from Pocket ID: role-admins members accept every
+    // administrative path; everyone else in a synced group is denied them.
+    ${identity_tests}
   ],
 
   // Tailscale SSH: administrators operate nodes; nobody else does.
   "sshTests": [
     {
-      "src": "fulton.benjamin@gmail.com",
-      "dst": ["tag:k8s-node", "tag:edge"],
-      "accept": ["root"],
-    },
-    {
-      "src": "emilie.s.huffman@gmail.com",
+      "src": "group:role-household",
       "dst": ["tag:k8s-node", "tag:edge"],
       "deny": ["root"],
     },
+    {
+      "src": "group:role-researchers",
+      "dst": ["tag:k8s-node", "tag:edge"],
+      "deny": ["root"],
+    },
+    // Generated from Pocket ID, as above.
+    ${identity_ssh_tests}
   ],
 
   // Auto-approve each node's advertised pod-CIDR subnet route, so routes
@@ -249,10 +245,10 @@
       "dst": ["autogroup:self"],
       "users": ["autogroup:nonroot", "root"],
     },
-    // Only homelab administrators may operate nodes through Tailscale SSH.
+    // Only tailnet admins may operate nodes through Tailscale SSH.
     {
       "action": "accept",
-      "src": ["group:role-admins"],
+      "src": ["autogroup:admin"],
       "dst": ["tag:k8s-node"],
       "users": ["autogroup:nonroot", "root"],
     },
@@ -260,7 +256,7 @@
     // the OCI serial console.
     {
       "action": "accept",
-      "src": ["group:role-admins"],
+      "src": ["autogroup:admin"],
       "dst": ["tag:edge"],
       "users": ["autogroup:nonroot", "root"],
     },

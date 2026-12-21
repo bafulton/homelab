@@ -7,7 +7,7 @@ Tailscale LoadBalancer Service tagged `tag:k8s-research-dns`.
 The shared `cluster-dns` resolver serves every `catfish-mountain.com` name and
 forwards everything else to public resolvers. A dedicated resolver lets
 researchers look up the Slurm name without being granted that. The
-[tailnet policy](../../../tailscale/policy.hujson) gives `group:role-household` and
+[tailnet policy](../../../opentofu/tailscale/README.md) gives `group:role-household` and
 `group:role-researchers` TCP/UDP 53 to this tag only.
 
 ## Record
@@ -27,9 +27,11 @@ address, so update the record whenever that happens.
 
 ## Tailnet DNS setting
 
-In [Admin Console → DNS](https://login.tailscale.com/admin/dns), add a custom
-nameserver set to this proxy's Tailscale IPv4 address and restrict it to the
-domain `slurm.fultonhuffman.com`. Leave every other DNS setting unchanged.
+The [`opentofu/tailscale`](../../../opentofu/tailscale/README.md) workspace
+restricts a custom nameserver to the domain `slurm.fultonhuffman.com` and sets
+it to this proxy's Tailscale IPv4 address, read from the
+`research-dns.catfish-mountain.ts.net` device on every run, so it follows the
+proxy if the Service is recreated.
 
 ## Verification
 

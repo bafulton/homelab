@@ -82,6 +82,71 @@ workspaces:
           envFrom:
             - secretRef:
                 name: pocket-id-credentials
+  - name: tailscale
+    path: ./opentofu/tailscale
+    spec:
+      approvePlan: ""  # manual until adoption is verified
+      vars:
+        - name: memberships_file
+          value: /people/memberships.json
+      runnerPodTemplate:
+        spec:
+          envFrom:
+            - secretRef:
+                name: tailscale-credentials
+          # people-sync writes the synced groups' enabled members, and nothing
+          # else from Pocket ID, before every run. It fails the run, without
+          # writing, on any doubt about the data. See files/people_sync.py.
+          initContainers:
+            - name: people-sync
+              image: python:3.15.3-alpine@sha256:13776e2caf0d34b5e76aedb7cec8682d4912b694e2cfda15ec7391124c1d211b
+              command: ["python3", "-I", "/opt/people-sync/people_sync.py"]
+              env:
+                - name: POCKET_ID_CLIENT_ID
+                  value: 79405ae8-1ff4-41ee-86b2-dddf676760fb  # People Sync
+                - name: POCKET_ID_CLIENT_SECRET
+                  valueFrom:
+                    secretKeyRef:
+                      name: people-sync-credentials
+                      key: POCKET_ID_CLIENT_SECRET
+                - name: PEOPLE_SYNC_GROUPS
+                  value: role-admins,role-household,role-researchers
+                - name: PEOPLE_SYNC_OUTPUT
+                  value: /people/memberships.json
+              securityContext:
+                runAsNonRoot: true
+                runAsUser: 65532
+                runAsGroup: 65532
+                allowPrivilegeEscalation: false
+                readOnlyRootFilesystem: true
+                capabilities:
+                  drop: [ALL]
+                seccompProfile:
+                  type: RuntimeDefault
+              resources:
+                requests:
+                  cpu: 10m
+                  memory: 32Mi
+                limits:
+                  memory: 128Mi
+              volumeMounts:
+                - name: people
+                  mountPath: /people
+                - name: people-sync
+                  mountPath: /opt/people-sync
+                  readOnly: true
+          volumes:
+            - name: people
+              emptyDir:
+                medium: Memory
+                sizeLimit: 1Mi
+            - name: people-sync
+              configMap:
+                name: people-sync
+          volumeMounts:
+            - name: people
+              mountPath: /people
+              readOnly: true
 
 workspaceDefaults:
   # Override with approvePlan: "" during adoption.
@@ -258,3 +323,20 @@ signoz-alerts:
       op: ">"
       threshold: 0
       legend: "{{customresource_kind}} {{name}}"
+    # Every workspace succeeds at least hourly. A workspace that stops running
+    # at all - controller down, stuck lock, left suspended - never fails, so
+    # the alert above never fires; for the tailscale workspace that means
+    # Pocket ID changes silently stop reaching the tailnet.
+    - name: OpenTofu Workspace Stale
+      description: >-
+        An OpenTofu workspace has not finished a run successfully in 3 hours,
+        so drift and (for tailscale) Pocket ID membership changes are not
+        being applied. `kubectl -n opentofu get terraform` shows its state; a
+        suspended workspace fires this until it is resumed.
+      severity: warning
+      type: promql
+      query: 'time() - max by (name) (gotk_last_successful_reconcile_timestamp_seconds{exported_namespace="opentofu", branch_planner!="true"})'
+      op: ">"
+      threshold: 10800
+      for: 10m0s
+      legend: "{{name}}"

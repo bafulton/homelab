@@ -25,7 +25,7 @@ can span the internet without making the home half depend on it.
 
 Every node runs `--accept-routes` and `--snat-subnet-routes=false`, and
 advertises its own pod `/24` as a Tailscale subnet route (autoApproved for
-`tag:k8s-node`, see `tailscale/policy.hujson`). So each node installs every
+`tag:k8s-node`, see `opentofu/tailscale/policy.hujson.tftpl`). So each node installs every
 other node's pod `/24` into Tailscale's own routing table (table 52, selected by
 `ip rule` priority 5270), and cross-node pod traffic rides Tailscale natively -
 no second WireGuard layer, no reconcile loop, no path flap. `snat=false`

@@ -85,7 +85,7 @@ do (`.github/scripts/check_game_ports.py`):
 1. `pools` in `values.yaml`, for the gateway's entrypoints.
 2. `var.games` in `opentofu/oci-forwarder/variables.tf`, for the edge, as
    port ranges.
-3. The `tag:edge` → `tag:k8s-games` grant in `tailscale/policy.hujson`.
+3. The `tag:edge` → `tag:k8s-games` grant in `opentofu/tailscale/policy.hujson.tftpl`.
 
 A new game also needs its own `operator.portPools` entry and
 `gamePorts.hostnames` entry in the gameplane app, naming its template; the

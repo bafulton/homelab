@@ -1,0 +1,18 @@
+{
+  "version": 1,
+  "generated_at": "2026-01-01T00:00:00Z",
+  "groups": {
+    "role-admins": [
+      "admin@example.test"
+    ],
+    "role-household": [
+      "admin@example.test",
+      "member@example.test"
+    ],
+    "role-researchers": [
+      "admin@example.test",
+      "member@example.test",
+      "researcher@example.test"
+    ]
+  }
+}

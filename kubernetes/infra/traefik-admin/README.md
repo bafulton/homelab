@@ -46,7 +46,7 @@ session.
   `letsencrypt-production` ClusterIssuer. The apps instance has a separate copy.
 - `skipCrds: true` leaves the single CRD owner, `traefik-crds`, unchanged.
 
-Tailscale policy is in [policy.hujson](../../../tailscale/policy.hujson).
+Tailscale policy is in [opentofu/tailscale](../../../opentofu/tailscale/README.md).
 Do not add the broadly used `tag:k8s` to this proxy. The operator can assign this
 tag, but is not itself granted access to the administrative frontend.
 

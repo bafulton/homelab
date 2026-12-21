@@ -61,7 +61,7 @@ variable "games" {
     entry with `to` is the range of ports from port to to, inclusive.
     opentofu/cloudflare reads game_subdomains from this state for the A
     records, and every port also needs the tag:edge grant in
-    tailscale/policy.hujson. See README.md, "Game servers".
+    opentofu/tailscale/policy.hujson.tftpl. See README.md, "Game servers".
   EOT
   type = map(object({
     upstream   = optional(string)
@@ -157,7 +157,7 @@ variable "upstream" {
 }
 
 variable "tailnet_tag" {
-  description = "Tag this host registers with. The grant in tailscale/policy.hujson limits it to tag:k8s on tcp:8443."
+  description = "Tag this host registers with. The grants in opentofu/tailscale/policy.hujson.tftpl limit it to tag:k8s-apps on tcp:8443 and the game ports."
   type        = string
   default     = "tag:edge"
 }

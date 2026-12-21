@@ -25,7 +25,7 @@ Because routing and addressing both follow whichever Service actually holds
 a port, adding a pool-routed game needs no change to the control flow here:
 just its range and hostname in values.yaml, its loadBalancerClass and
 hostname in the gameplane app's operator.portPools/gamePorts, var.games
-(opentofu/oci-forwarder) and the tag:edge grant (tailscale/policy.hujson).
+(opentofu/oci-forwarder) and the tag:edge grant (opentofu/tailscale/policy.hujson.tftpl).
 
 It also runs the canary check: every pass it sends a UDP packet to the
 canary's public address (templates/canary.yaml, a static echo Service of

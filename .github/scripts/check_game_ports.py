@@ -1,7 +1,7 @@
 """Check that the public game ports agree everywhere they are listed.
 
 A game port is forwarded by the OCI edge (opentofu/oci-forwarder, var.games),
-allowed by the tag:edge grant in tailscale/policy.hujson, and, for Valheim,
+allowed by the tag:edge grant in opentofu/tailscale/policy.hujson.tftpl, and, for Valheim,
 Factorio and game-ports' canary, routed by the game-ports app
 (kubernetes/apps/game-ports, pools and canary). A port missing from any one
 of them fails quietly, as a server nobody can reach, so this checks that:
@@ -22,7 +22,7 @@ import yaml
 
 ROOT = Path(__file__).resolve().parents[2]
 EDGE = ROOT / "opentofu/oci-forwarder/variables.tf"
-POLICY = ROOT / "tailscale/policy.hujson"
+POLICY = ROOT / "opentofu/tailscale/policy.hujson.tftpl"
 GAME_PORTS = ROOT / "kubernetes/apps/game-ports/values.yaml"
 
 
@@ -74,9 +74,15 @@ def strip_hujson(text):
     return re.sub(r",(\s*[}\]])", r"\1", "".join(out))
 
 
+def untemplate(text):
+    """The policy template with its generated parts (groups, identity tests) left empty."""
+    text = re.sub(r'"groups": \$\{\w+\}', '"groups": {}', text)
+    return re.sub(r"\$\{\w+\}", "", text)
+
+
 def grant_ports():
     """The ports of the tag:edge to tag:k8s-games grant: {"udp:2456", ...}."""
-    policy = json.loads(strip_hujson(POLICY.read_text()))
+    policy = json.loads(strip_hujson(untemplate(POLICY.read_text())))
     grants = [
         g for g in policy.get("grants", [])
         if g.get("src") == ["tag:edge"] and g.get("dst") == ["tag:k8s-games"]

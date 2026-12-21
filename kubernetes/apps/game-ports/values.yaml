@@ -8,7 +8,7 @@
 #     reaches the gateway's Tailscale Service, game-ports.
 
 # Ranges must match the gameplane app's operator.portPools, var.games
-# (opentofu/oci-forwarder) and the tag:edge grant in tailscale/policy.hujson;
+# (opentofu/oci-forwarder) and the tag:edge grant in opentofu/tailscale/policy.hujson.tftpl;
 # CI checks that they all agree (.github/scripts/check_game_ports.py).
 # Hostnames must match the gameplane app's gamePorts.hostnames: the
 # controller publishes them as each pool Service's load-balancer address
@@ -34,7 +34,7 @@ poolLabel: gameplane.local/port-pool
 loadBalancerClass: homelab.io/game-ports
 
 # The edge forwarder's upstream on the tailnet. The tag is the target of
-# tailscale/policy.hujson's tag:edge grant.
+# opentofu/tailscale/policy.hujson.tftpl's tag:edge grant.
 tailscale:
   hostname: game-ports
   tags: tag:k8s-games
