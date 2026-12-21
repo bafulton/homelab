@@ -77,7 +77,6 @@ local-storage:
       tolerations: *research-tolerations
       backup:
         schedule: "45 6 * * *"  # Daily at 06:45 UTC, after the database dump
-        manual: restore-test-20261221
         repository: volsync-slurm-state-restic
         cache:
           path: /var/mnt/scratch/volsync/slurm-state
