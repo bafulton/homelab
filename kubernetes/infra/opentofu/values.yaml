@@ -182,6 +182,10 @@ bitwarden-secret:
         TAILSCALE_OAUTH_CLIENT_ID: "d2386cfe-9065-46b2-9dd2-b526016db841"
         TAILSCALE_OAUTH_CLIENT_SECRET: "b4febf3a-f2ca-4d7c-8481-b526016db8a1"
         HEALTHCHECKSIO_API_KEY: "53627836-1ab1-47d6-a90c-b3e0003ceefd"
+    # A Clients-only API key: no users, groups or other API keys.
+    - name: pocket-id-credentials
+      data:
+        POCKETID_API_TOKEN: "91804b3b-ce05-41df-903a-b52601883c34"
     - name: homelab-planner-token
       data:
         githubAppID: "6307273"
