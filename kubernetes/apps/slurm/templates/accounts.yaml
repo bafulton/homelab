@@ -1,0 +1,36 @@
+# The researcher accounts the login pod applies (files/apply-accounts.sh).
+# This chart owns the Secret; the slurm-accounts OpenTofu workspace fills in
+# its data from Pocket ID, as the only field manager of `data` (Argo CD
+# ignores it, see ignoreDifferences in values.yaml).
+apiVersion: v1
+kind: Secret
+metadata:
+  name: slurm-accounts
+  namespace: {{ .Release.Namespace }}
+type: Opaque
+---
+# The workspace's runner may read and patch that one Secret, nothing else.
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: slurm-accounts-writer
+  namespace: {{ .Release.Namespace }}
+rules:
+  - apiGroups: [""]
+    resources: [secrets]
+    resourceNames: [slurm-accounts]
+    verbs: [get, patch]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: slurm-accounts-writer
+  namespace: {{ .Release.Namespace }}
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: Role
+  name: slurm-accounts-writer
+subjects:
+  - kind: ServiceAccount
+    name: tf-runner
+    namespace: opentofu

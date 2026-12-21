@@ -63,9 +63,11 @@ username is their Pocket ID username, and their UID is the `uid` custom claim
 (2001-2999, never reused); everyone's primary group is `role-researchers`
 (GID 2000).
 
-The `slurm-accounts` OpenTofu workspace writes the accounts into the
-`slurm-accounts` Secret. In the login pod, `files/apply-accounts.sh` applies it
-every 30 seconds:
+The [`slurm-accounts`](../../../opentofu/slurm-accounts/README.md) OpenTofu
+workspace writes the accounts into the `slurm-accounts` Secret every 15
+minutes; this chart owns the Secret and a Role that lets the workspace patch
+only it. In the login pod, `files/apply-accounts.sh` applies it every 30
+seconds:
 
 - **`/etc/passwd` and `/etc/group`** get one entry per researcher. Only lines
   of the expected shape are applied, so the Secret can never change a system
@@ -78,7 +80,7 @@ every 30 seconds:
   someone with a starter key; they add their own keys from there.
 - **Revocation:** sshd only admits the `slurm-login` group, the *enabled*
   researchers. Disabling someone in Pocket ID, or removing them from
-  `role-researchers`, takes them out of it within a minute or two, whatever
+  `role-researchers`, takes them out of it within about 15 minutes, whatever
   keys their home directory still holds. A disabled account keeps its UID, so
   its files keep their owner. Sessions already open are not ended.
 

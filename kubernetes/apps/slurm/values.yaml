@@ -11,6 +11,14 @@ podSecurity:
 namespaceAnnotations:
   volsync.backube/privileged-movers: "true"
 
+# The slurm-accounts OpenTofu workspace writes this Secret's data
+# (templates/accounts.yaml).
+ignoreDifferences:
+  - kind: Secret
+    name: slurm-accounts
+    jsonPointers:
+      - /data
+
 login:
   # The tailnet entry point: slurm.catfish-mountain.ts.net. The tag is the
   # target of opentofu/tailscale/policy.hujson.tftpl's group:role-researchers TCP 22 grant, and
@@ -270,12 +278,11 @@ slurm:
           - name: login-state
             persistentVolumeClaim:
               claimName: slurm-login-state
-          # Written by the slurm-accounts OpenTofu workspace. Optional, so the
-          # login pod starts (with no researcher accounts) before it exists.
+          # Filled in by the slurm-accounts OpenTofu workspace. Until then
+          # it is empty, and the login pod starts with no researchers.
           - name: accounts
             secret:
               secretName: slurm-accounts
-              optional: true
               defaultMode: 0444
           - name: login-config
             configMap:
