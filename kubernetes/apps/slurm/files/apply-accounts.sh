@@ -98,6 +98,12 @@ for name in $active; do
   fi
 done
 
+# Researchers' default umask is 002 (pam_umask reads login.defs for every
+# SSH session, scp and sftp included, and jobs inherit it from submission),
+# so what they write to /research/results stays group-writable. Their homes
+# are 700, so nothing there becomes visible.
+grep -q '^UMASK[[:space:]]' /etc/login.defs || printf 'UMASK\t\t002\n' >>/etc/login.defs
+
 # A home directory for each account, created once and never changed after,
 # so a researcher's own files and keys are left alone.
 printf '%s\n' "$passwd" | while IFS=: read -r name _ uid gid _ home _; do

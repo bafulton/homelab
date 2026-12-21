@@ -108,7 +108,8 @@ Paths are the same in the login and compute pods:
 | slurmctld state, MariaDB dump, SSH host keys | `slurm-state` volume | daily, to Garage |
 
 `/research/results` is group-writable with the setgid bit, so everything in it
-belongs to `role-researchers`. `/scratch` works like `/tmp`: anyone can create
+belongs to `role-researchers`, and researchers' umask is 002 (set in
+`/etc/login.defs` for `pam_umask`), so other researchers can edit it too. `/scratch` works like `/tmp`: anyone can create
 a directory, only its owner can remove it.
 
 The volume layout, scratch policy and backup scope are in
