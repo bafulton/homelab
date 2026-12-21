@@ -37,7 +37,7 @@ workspaces:
   - name: oci-forwarder
     path: ./opentofu/oci-forwarder
     spec:
-      approvePlan: ""
+      approvePlan: plan-main-bf1b53ddc0
       varsFrom:
         - kind: Secret
           name: oci-credentials
