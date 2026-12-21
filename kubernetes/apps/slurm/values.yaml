@@ -1,4 +1,4 @@
-# Slurm for the research node (CAT-106). Researchers reach the login node with
+# Slurm for the research node. Researchers reach the login node with
 # ordinary OpenSSH at slurm.fultonhuffman.com. See README.md.
 
 login:
