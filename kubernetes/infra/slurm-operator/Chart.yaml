@@ -1,0 +1,11 @@
+apiVersion: v2
+name: slurm-operator
+description: Slinky slurm-operator, which runs Slurm clusters from Controller, LoginSet and NodeSet resources
+type: application
+version: 1.0.0
+dependencies:
+  # Keep at the slurm-operator-crds dependency's version in
+  # ../slurm-operator-crds/Chart.yaml; Renovate bumps the two together.
+  - name: slurm-operator
+    version: 1.3.0
+    repository: oci://ghcr.io/slinkyproject/charts

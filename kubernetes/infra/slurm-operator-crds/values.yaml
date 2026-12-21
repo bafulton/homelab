@@ -1,0 +1,13 @@
+# Slinky's CRDs, apart from the slurm-operator app.
+
+# CRDs are cluster-scoped; this only stops Argo CD creating a namespace named
+# after the app.
+namespace: slinky
+
+syncPolicy:
+  # The NodeSet and LoginSet CRDs embed full pod templates, too large for the
+  # client-side last-applied annotation.
+  serverSideApply: true
+  # Never prune: removing a CRD deletes every resource of its kind, including
+  # the Slurm controller and its state.
+  prune: false

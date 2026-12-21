@@ -169,6 +169,14 @@
       "automerge": false
     },
     {
+      "description": "Slinky's slurm-operator chart and its CRDs in one PR (the operator expects the CRDs of its own release).",
+      "matchDepNames": [
+        "slurm-operator",
+        "slurm-operator-crds"
+      ],
+      "groupName": "slurm-operator"
+    },
+    {
       "description": "Time Machine, by hand, never automerge: the rollout restarts Samba, and a Mac mid-backup has its sparsebundle cut off under it, which can leave the backup failing verification. Merge when no backup is running (smbstatus -L shows no open .sparsebundle files)",
       "matchFileNames": [
         "kubernetes/infra/time-machine/**"
