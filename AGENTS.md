@@ -227,12 +227,13 @@ See `kubernetes/infra/cert-manager/README.md` for details.
 **Bitwarden-managed secrets** (via External Secrets Operator):
 - **Tailscale OAuth** - `operator-oauth` in `tailscale` namespace
 - **Cloudflare API token** - `cloudflare-api-token` in `cert-manager` namespace (for Let's Encrypt)
+- **Cloudflare API token** ("Homelab Terraform": DNS, tunnel and zone settings edit) - `cloudflare-credentials` in `opentofu` namespace, for the `cloudflare` workspace. Distinct from cert-manager's DNS-only token
 
 **Workstation credentials** (macOS keychain, read by `opentofu/oci-forwarder/env.sh`):
 - **Tailscale OAuth client** - `auth_keys` scope, `tag:edge` only; mints the edge's tailnet key
 - **Healthchecks.io API key** - the project's single read-write key, shared with node-health
 
-**Cloudflare API token** ("Homelab Terraform": DNS, tunnel and zone settings edit) - macOS keychain, read by `opentofu/cloudflare/env.sh`. Not in the cluster: cert-manager has its own DNS-only token.
+**Cloudflare workstation recovery** - the same Homelab Terraform token in the macOS keychain, read by `opentofu/cloudflare/env.sh`. Use it only with the controller suspended (see `opentofu/recovery.md`).
 
 **Talos secrets** (gitignored):
 - `secrets.yaml` - Cluster PKI (`talosctl gen secrets`), read by `generate-configs.sh`

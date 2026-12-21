@@ -17,7 +17,6 @@ workspaces:
   - name: cloudflare
     path: ./opentofu/cloudflare
     spec:
-      approvePlan: ""
       dependsOn:
         - name: oci-forwarder
       readInputsFromSecrets:
