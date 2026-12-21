@@ -157,6 +157,9 @@ slurm:
       TaskPlugin=task/cgroup,task/affinity
       JobAcctGatherType=jobacct_gather/cgroup
       GresTypes=gpu
+      # A node the operator set DOWN while replacing its pod returns to
+      # service when the new slurmd registers.
+      ReturnToService=2
       # Jobs resolve their user from Slurm, so compute pods need no accounts.
       LaunchParameters=enable_nss_slurm
       # A job that does not ask for memory gets 1 GiB per CPU, not the whole
