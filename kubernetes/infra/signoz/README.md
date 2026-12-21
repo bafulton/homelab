@@ -172,7 +172,7 @@ That is `<groupLabels> (<remaining commonLabels>)` — ruleId, then alertname,
 ruleSource, severity, source and threshold.name. The two `warning`s are
 `severity` and `threshold.name` saying the same thing.
 
-The channels API accepts `email_configs[].headers`, and Alertmanager uses a
+The notification channels API accepts `config.spec.headers`, and Alertmanager uses a
 supplied `Subject` in place of its default template. `channels/email.json` sets
 one, giving instead:
 
@@ -186,12 +186,12 @@ one, giving instead:
 UI silently drops the Subject.** The sync job re-asserts it on every run, so a
 UI save self-heals within 5 minutes.
 
-Each `channels/<name>.json` is `{"name": <channel name>, "headers": {...}}`,
-merged onto the channel's live receiver config so the HTML body template is
+Each `channels/<name>.json` is `{"name": <channel display name>, "headers": {...}}`,
+merged onto the channel's live spec so the HTML body template is
 preserved. The sync only PUTs when the live headers differ, so a steady state
 is a no-op; and if SigNoz ever stops retaining the header, the job records that
 and stops retrying instead of rewriting it every 5 minutes. (A raw API PUT to
-/api/v1/channels sends no test notification - that is the UI/MCP path only.)
+/api/v2/notification_channels sends no test notification - that is the UI/MCP path only.)
 
 #### Why the sync service account holds signoz-admin
 
@@ -201,8 +201,8 @@ Exactly one call in the sync needs it: the channel `PUT`. Dashboards (full
 CRUD), alert rules (full CRUD including the reconcile deletes) and channel
 *reads* all work under `signoz-editor`, which is what the account held until
 the Subject override was added. `signoz-editor` gets `403 only admins can
-access this resource` on `PUT /api/v1/channels`, and v2 is the same -
-`PUT /api/v2/notification_channels/{id}` is also admin-only.
+access this resource` on `PUT /api/v2/notification_channels/{id}`, which is
+admin-only.
 
 The clean fix would be a custom role granted `notification-channel:update`
 alone. That permission exists, but custom roles require an active SigNoz
