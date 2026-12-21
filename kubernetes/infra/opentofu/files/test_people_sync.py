@@ -175,3 +175,103 @@ class PeopleSyncTest(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+KEY = "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIBn5s0m3K3yForTests person@example.test"
+
+
+def researcher(index, uid, username=None, keys=KEY, disabled=False, groups=("role-researchers",)):
+    custom = [{"key": "uid", "value": str(uid)}]
+    if keys is not None:
+        custom.append({"key": "ssh_keys", "value": keys})
+    return user(index, *groups, disabled=disabled, username=username or f"person{index}", customClaims=custom)
+
+
+class SlurmAccountsTest(unittest.TestCase):
+    def setUp(self):
+        self.directory = tempfile.TemporaryDirectory()
+        self.output = os.path.join(self.directory.name, "accounts.json")
+        self.environ = {
+            "POCKET_ID_URL": BASE,
+            "POCKET_ID_CLIENT_ID": "client",
+            "POCKET_ID_CLIENT_SECRET": "secret",
+            "PEOPLE_SYNC_MODE": "slurm-accounts",
+            "PEOPLE_SYNC_GROUPS": "role-researchers",
+            "PEOPLE_SYNC_OUTPUT": self.output,
+        }
+
+    def tearDown(self):
+        self.directory.cleanup()
+
+    def run_sync(self, users):
+        return people_sync.main(self.environ, FakePocketID(users), NOW)
+
+    def accounts(self, users):
+        self.assertEqual(self.run_sync(users), 0)
+        with open(self.output) as handle:
+            document = json.load(handle)
+        self.assertEqual(set(document), {"version", "generated_at", "accounts"})
+        return document["accounts"]
+
+    def assert_rejected(self, users):
+        self.assertEqual(self.run_sync(users), 1)
+        self.assertFalse(os.path.exists(self.output))
+
+    def test_writes_members_sorted_by_uid(self):
+        accounts = self.accounts([
+            researcher(1, 2002, keys=KEY + "\n\n" + KEY.replace("person", "laptop")),
+            researcher(2, 2001),
+            user(3, "role-household"),
+        ])
+        self.assertEqual([a["username"] for a in accounts], ["person2", "person1"])
+        self.assertEqual(accounts[1]["ssh_keys"], [KEY, KEY.replace("person", "laptop")])
+        self.assertTrue(all(a["active"] for a in accounts))
+        self.assertNotIn("email", json.dumps(accounts))
+
+    def test_disabled_members_keep_their_uid_but_no_keys(self):
+        accounts = self.accounts([researcher(1, 2001), researcher(2, 2002, disabled=True)])
+        self.assertEqual(accounts[1], {"username": "person2", "uid": 2002, "active": False, "ssh_keys": []})
+
+    def test_a_member_without_a_starter_key_is_fine(self):
+        self.assertEqual(self.accounts([researcher(1, 2001, keys=None)])[0]["ssh_keys"], [])
+
+    def test_uids_are_unique_across_every_user(self):
+        # Someone who left the group keeps their claim, so their UID stays taken.
+        self.assert_rejected([researcher(1, 2001), researcher(2, 2001, groups=("role-household",))])
+
+    def test_rejects_untrustworthy_accounts(self):
+        cases = {
+            "no enabled members": [researcher(1, 2001, disabled=True)],
+            "nobody in the group": [user(1, "role-household")],
+            "no uid": [user(1, "role-researchers", username="person1")],
+            "uid too low": [researcher(1, 1000)],
+            "uid too high": [researcher(1, 3000)],
+            "uid not decimal": [researcher(1, "0x7d1")],
+            "username with a capital": [researcher(1, 2001, username="Person")],
+            "username too long": [researcher(1, 2001, username="p" * 33)],
+            "repeated username": [researcher(1, 2001, username="same"), researcher(2, 2002, username="same")],
+            "key with options": [researcher(1, 2001, keys='command="/bin/sh" ' + KEY)],
+            "not a key": [researcher(1, 2001, keys="hello")],
+            "repeated claim": [user(1, "role-researchers", username="person1", customClaims=[
+                {"key": "uid", "value": "2001"}, {"key": "uid", "value": "2002"}])],
+            "claim value not a string": [user(1, "role-researchers", username="person1", customClaims=[
+                {"key": "uid", "value": 2001}])],
+        }
+        for name, users in cases.items():
+            with self.subTest(name):
+                self.assert_rejected(users)
+
+    def test_one_group_only(self):
+        self.environ["PEOPLE_SYNC_GROUPS"] = "role-researchers,role-admins"
+        self.assert_rejected([researcher(1, 2001)])
+
+    def test_memberships_mode_ignores_claims(self):
+        # The tailscale workspace must keep working whatever the Slurm claims say.
+        self.environ["PEOPLE_SYNC_MODE"] = "memberships"
+        self.assertEqual(self.run_sync([researcher(1, "bogus")]), 0)
+        with open(self.output) as handle:
+            self.assertNotIn("uid", handle.read())
+
+    def test_unknown_mode(self):
+        self.environ["PEOPLE_SYNC_MODE"] = "everything"
+        self.assert_rejected([researcher(1, 2001)])

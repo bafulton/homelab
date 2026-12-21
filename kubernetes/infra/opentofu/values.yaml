@@ -82,6 +82,72 @@ workspaces:
           envFrom:
             - secretRef:
                 name: pocket-id-credentials
+  - name: slurm-accounts
+    path: ./opentofu/slurm-accounts
+    spec:
+      # Accounts, starter keys and revocations reach the login node within
+      # one interval.
+      interval: 15m
+      vars:
+        - name: accounts_file
+          value: /people/accounts.json
+      runnerPodTemplate:
+        spec:
+          # people-sync writes role-researchers' accounts, and nothing else
+          # from Pocket ID, before every run. It fails the run, without
+          # writing, on any doubt about the data. See files/people_sync.py.
+          initContainers:
+            - name: people-sync
+              image: python:3.15.3-alpine@sha256:13776e2caf0d34b5e76aedb7cec8682d4912b694e2cfda15ec7391124c1d211b
+              command: ["python3", "-I", "/opt/people-sync/people_sync.py"]
+              env:
+                - name: POCKET_ID_CLIENT_ID
+                  value: 79405ae8-1ff4-41ee-86b2-dddf676760fb  # People Sync
+                - name: POCKET_ID_CLIENT_SECRET
+                  valueFrom:
+                    secretKeyRef:
+                      name: people-sync-credentials
+                      key: POCKET_ID_CLIENT_SECRET
+                - name: PEOPLE_SYNC_MODE
+                  value: slurm-accounts
+                - name: PEOPLE_SYNC_GROUPS
+                  value: role-researchers
+                - name: PEOPLE_SYNC_OUTPUT
+                  value: /people/accounts.json
+              securityContext:
+                runAsNonRoot: true
+                runAsUser: 65532
+                runAsGroup: 65532
+                allowPrivilegeEscalation: false
+                readOnlyRootFilesystem: true
+                capabilities:
+                  drop: [ALL]
+                seccompProfile:
+                  type: RuntimeDefault
+              resources:
+                requests:
+                  cpu: 10m
+                  memory: 32Mi
+                limits:
+                  memory: 128Mi
+              volumeMounts:
+                - name: people
+                  mountPath: /people
+                - name: people-sync
+                  mountPath: /opt/people-sync
+                  readOnly: true
+          volumes:
+            - name: people
+              emptyDir:
+                medium: Memory
+                sizeLimit: 1Mi
+            - name: people-sync
+              configMap:
+                name: people-sync
+          volumeMounts:
+            - name: people
+              mountPath: /people
+              readOnly: true
   - name: tailscale
     path: ./opentofu/tailscale
     spec:
