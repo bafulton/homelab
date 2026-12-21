@@ -157,6 +157,8 @@ slurm:
       TaskPlugin=task/cgroup,task/affinity
       JobAcctGatherType=jobacct_gather/cgroup
       GresTypes=gpu
+      # Job history records GPU use alongside CPU and memory.
+      AccountingStorageTRES=gres/gpu
       # A node the operator set DOWN while replacing its pod returns to
       # service when the new slurmd registers.
       ReturnToService=2
