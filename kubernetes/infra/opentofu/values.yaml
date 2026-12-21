@@ -100,7 +100,7 @@ source:
   # Optional full commit SHA on that branch. A pin holds every workspace at
   # one revision so that approving a manual plan by name in Git does not
   # itself produce a new revision and a new plan. See README.md.
-  # commit: <full sha>
+  commit: 383b9cd7f9c8cc3e539c2eb3b1c84c91003ccfb7
   interval: 1m
 
 flux2:
