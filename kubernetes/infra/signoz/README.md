@@ -4,7 +4,7 @@ Open-source observability platform with metrics, logs, and traces in a single pa
 
 ## Access
 
-`https://signoz.catfish-mountain.com` (requires the Tailscale `group:role-admins` grant through
+`https://signoz.catfish-mountain.com` (requires the Tailscale `autogroup:admin` grant through
 [traefik-admin](../traefik-admin/README.md))
 
 ## Architecture

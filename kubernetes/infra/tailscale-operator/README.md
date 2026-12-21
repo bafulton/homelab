@@ -36,7 +36,7 @@ spec:
   allocateLoadBalancerNodePorts: false
 ```
 
-Only `group:role-admins` can reach admin TCP 443. `group:role-household` may use household
+Only `autogroup:admin` can reach admin TCP 443. `group:role-household` may use household
 apps on TCP 80 and DNS on TCP/UDP 53. `group:role-researchers` may reach only the
 Slurm login proxy on TCP 22 and the research resolver on TCP/UDP 53. The OCI edge
 gets apps TCP 8443 and the forwarded game ports only. See

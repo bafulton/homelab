@@ -56,7 +56,7 @@ flowchart LR
 
 Private DNS names alone do not authorize access. Administrative names resolve to
 the separate `cluster-admin` proxy, tagged `tag:k8s-admin`; only
-`group:role-admins` may connect. Household/public applications use
+`autogroup:admin` may connect. Household/public applications use
 `traefik-apps` and retain existing application authentication. Home Assistant,
 Jellyfin and Pocket ID retain mixed-use capabilities and application roles.
 

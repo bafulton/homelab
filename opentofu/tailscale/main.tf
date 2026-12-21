@@ -163,8 +163,6 @@ resource "tailscale_acl" "policy" {
 
   lifecycle {
     prevent_destroy = true
-    # Adoption: import the live policy unchanged first.
-    ignore_changes = [acl]
 
     precondition {
       condition     = var.bootstrap || var.memberships_file != null

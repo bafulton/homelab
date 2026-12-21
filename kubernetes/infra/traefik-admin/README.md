@@ -3,7 +3,7 @@
 Dedicated Traefik controller for wholly administrative interfaces. This is a
 shared gateway: individual dashboards do not become separate Tailscale machines.
 The operator exposes one proxy, `cluster-admin.catfish-mountain.ts.net`, tagged
-only `tag:k8s-admin`. `group:role-admins` may reach its TCP port 443.
+only `tag:k8s-admin`. `autogroup:admin` may reach its TCP port 443.
 
 ## Traffic and routes
 
@@ -66,7 +66,7 @@ kubectl -n tailscale get pods
 
 The wildcard Certificate should be Ready and the Gateway Programmed. The
 `tag:k8s-admin` grant in the Tailscale policy is limited to
-`group:role-admins` on TCP 443; other tailnet members have no grant to this
+`autogroup:admin` on TCP 443; other tailnet members have no grant to this
 proxy. The apps Gateway, LAN VIP, public tunnel and OCI edge do not route admin
 hostnames to this controller.
 

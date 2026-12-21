@@ -170,7 +170,7 @@ podSecurity:
 **Domain usage patterns:**
 - `*.catfish-mountain.ts.net` → Tailscale network resources (gateway, DNS, physical devices)
 - `*.catfish-mountain.com` → Infrastructure (dashboards, webhooks, etc.) - **not publicly routed by default**
-  - Administrative names resolve to the dedicated `cluster-admin` proxy and require `group:role-admins`; the apps LAN VIP cannot serve them
+  - Administrative names resolve to the dedicated `cluster-admin` proxy and require a tailnet admin (`autogroup:admin`); the apps LAN VIP cannot serve them
   - Specific public exceptions defined in `opentofu/cloudflare/variables.tf` (`public_subdomains`)
 - `*.fultonhuffman.com`, `*.yak-shave.com`, `*.benfulton.me` → Public services
   - Exception: `slurm.fultonhuffman.com` is tailnet-only SSH. Split DNS sends that exact name to `research-dns`, which points it at the Slurm login proxy (`tag:k8s-research`). See `opentofu/tailscale/README.md` ("Research access")

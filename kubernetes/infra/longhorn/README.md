@@ -6,7 +6,7 @@ Distributed block storage for Kubernetes. Provides persistent volumes with repli
 
 `https://longhorn.catfish-mountain.com` uses the shared
 [admin gateway](../traefik-admin/README.md), restricted to the Tailscale
-`group:role-admins` grant. It is not published on the household LAN VIP.
+`autogroup:admin` grant. It is not published on the household LAN VIP.
 
 ## Talos Requirements
 
