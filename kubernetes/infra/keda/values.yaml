@@ -37,7 +37,7 @@ keda:
       format: json
 
   # The operator's metrics (scaler activity, errors, loop latency) go to
-  # SigNoz over OTLP. SigNoz's KEDA dashboard template reads them.
+  # SigNoz over OTLP, for the KEDA Dashboard (infra/signoz/dashboards/keda.json).
   opentelemetry:
     collector:
       uri: http://signoz-otel-collector.signoz:4318

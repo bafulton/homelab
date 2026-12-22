@@ -38,8 +38,9 @@ example, the `metrics-api` scaler reads a JSON endpoint).
 
 The operator pushes its metrics over OTLP to SigNoz
 (`signoz-otel-collector.signoz:4318`): whether each scaler is active, its
-errors, and scale-loop latency. SigNoz's KEDA dashboard template reads them.
-Its logs are JSON.
+errors, and scale-loop latency. The **KEDA Dashboard** in SigNoz
+(`infra/signoz/dashboards/keda.json`, SigNoz's own template) shows them. Its
+logs are JSON.
 
 ## Gotchas
 
