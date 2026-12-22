@@ -12,7 +12,8 @@ metadata:
 spec:
   talos:
     version: {{ .Values.talosVersion }}
-  {{- with .Values.talos.excludeNodes }}
+  {{- $excluded := include "tuppr.mainPlanExcludedNodes" . | fromYamlArray }}
+  {{- with $excluded }}
   nodeSelector:
     matchExpressions:
       - key: kubernetes.io/hostname
@@ -28,26 +29,7 @@ spec:
     # (waitForVolumeDetach) gives up at the first refusal, so it is not used.
     # A drain that overruns this fails the upgrade without rebooting.
     drainTimeout: 10m
-  # Evaluated before each node, so the next node waits until the previous one
-  # is back and Longhorn has reattached its volumes.
+  # Evaluated before each node or batch.
   healthChecks:
-    - apiVersion: v1
-      kind: Node
-      expr: status.conditions.exists(c, c.type == "Ready" && c.status == "True")
-      timeout: 15m
-    - apiVersion: longhorn.io/v1beta2
-      kind: Volume
-      namespace: longhorn
-      # Detached volumes report "unknown", which is fine.
-      expr: '!(status.robustness in ["degraded", "faulted"])'
-      timeout: 15m
-    # The storage rule (kubernetes/infra/longhorn/values.yaml): a volume either
-    # has a second replica or is strict-local. A single-replica volume that
-    # could run on another node would hold beelink's instance-manager PDB and
-    # hang the drain; this makes the upgrade wait visibly instead.
-    - apiVersion: longhorn.io/v1beta2
-      kind: Volume
-      namespace: longhorn
-      expr: object.spec.numberOfReplicas >= 2 || object.spec.dataLocality == "strict-local"
-      timeout: 15m
+    {{- include "tuppr.talosHealthChecks" . | nindent 4 }}
 {{- end }}

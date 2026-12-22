@@ -22,8 +22,9 @@ pending or running.
    here. Skim the Talos release notes and
    [sbc-raspberrypi](https://github.com/siderolabs/sbc-raspberrypi) for Pi 5
    regressions, `brew upgrade siderolabs/tap/talosctl`, then merge.
-2. **Talos rollout.** tuppr upgrades the workers, then beelink. The 2026-11-04
-   rollout went ocifree, rpi5, beelink.
+2. **Talos rollout.** tuppr upgrades the workers, then beelink, and
+   `research` through its own plan once its Slurm jobs finish (see "Slurm
+   node"). The 2026-11-04 rollout went ocifree, rpi5, beelink.
 3. **Kubernetes PR.** Renovate bumps `kubernetesVersion` in both files and
    `KUBECTL_VERSION` in `images/homelab-toolbox/Dockerfile`. Bump
    `images/homelab-toolbox/VERSION` on the PR so the image build passes. The
@@ -54,6 +55,37 @@ rollouts paced while the new NVMe baseline is established:
   not while a node is draining or rebooting.
 - When rpi5 has to go down, expect its pods to land on beelink and pull
   images there; avoid stacking another change on top until they are Running.
+
+## Slurm node
+
+`research` runs Slurm jobs that can last days, so it has its own plan,
+`talos-slurm` (`templates/talos-upgrade-slurm.yaml`), and the main plan
+leaves it out. Its run:
+
+1. **Pre-hook `drain-slurm`** sets the node's
+   `nodeset.slinky.slurm.net/node-cordon-reason` and cordons it. The
+   slurm-operator drains the Slurm node with that reason: no new jobs start,
+   running ones carry on, and researchers see the reason in `sinfo` and on
+   their pending jobs. The hook ends once Slurm reports the drain.
+2. **Health check "Waiting for running Slurm jobs ... to finish"** holds the
+   run, with no time limit, until the node has no jobs. A second check needs
+   the Slurm controller up, so the job state it reads is current.
+3. **talosctl** drains, upgrades and reboots as on any node. Nothing holds
+   the drain by then.
+4. **Post-hook `return-slurm`** uncordons the node and clears the reason; the
+   operator undrains the Slurm node. It runs after a failed run too.
+
+While the run waits, every other tuppr upgrade (the main plan and
+Kubernetes) queues behind it. See what it is waiting on:
+
+```bash
+kubectl get talosupgrade talos-slurm -o jsonpath='{.status.message}{"\n"}'
+kubectl -n slurm exec slurm-controller-0 -c slurmctld -- squeue
+```
+
+To let other upgrades through first, suspend it with `talos.slurm.suspend`.
+Before the hooks have run that only pauses it; once it is waiting, the node
+stays cordoned (so Slurm stays drained) until the run resumes and finishes.
 
 ## Gates
 

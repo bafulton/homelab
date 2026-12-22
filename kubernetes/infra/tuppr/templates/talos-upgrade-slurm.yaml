@@ -1,0 +1,144 @@
+{{- if and .Values.talos.upgradeEnabled .Values.talos.slurm.enabled }}
+{{- $slurm := .Values.talos.slurm }}
+# The Slurm node's own Talos plan. A pre-hook cordons the node, which makes
+# the slurm-operator drain its Slurm node: no new jobs start, running ones
+# carry on. The "Slurm jobs finished" health check then holds the upgrade,
+# with no time limit, until they are done. See README "Slurm node".
+apiVersion: tuppr.home-operations.com/v1alpha1
+kind: TalosUpgrade
+metadata:
+  # Fixed name, like the main plan: a version bump re-runs it.
+  name: talos-slurm
+  {{- if or .Values.talos.suspend $slurm.suspend }}
+  annotations:
+    tuppr.home-operations.com/suspend: "true"
+  {{- end }}
+spec:
+  talos:
+    version: {{ .Values.talosVersion }}
+  nodeSelector:
+    matchLabels:
+      kubernetes.io/hostname: {{ $slurm.node }}
+  policy:
+    # By the time talosctl drains, the Slurm jobs have finished, so nothing
+    # holds the drain for long.
+    drainTimeout: 10m
+  healthChecks:
+    {{- include "tuppr.talosHealthChecks" . | nindent 4 }}
+    # Job state must be known: with slurmctld down, the counts below could
+    # be stale.
+    - apiVersion: v1
+      kind: Pod
+      namespace: {{ $slurm.namespace }}
+      name: {{ $slurm.controllerPod }}
+      expr: status.conditions.exists(c, c.type == "Ready" && c.status == "True")
+      description: Slurm controller is up, so job state is known
+    # Holds the upgrade while the drained Slurm node still runs jobs. Before
+    # the pre-hook has drained it, the check passes, so the run can start.
+    - apiVersion: slinky.slurm.net/v1beta1
+      kind: NodeSet
+      namespace: {{ $slurm.namespace }}
+      name: {{ $slurm.nodeSet }}
+      expr: >-
+        (has(status.slurmAllocated) ? status.slurmAllocated : 0) == 0 ||
+        (has(status.slurmDrain) ? status.slurmDrain : 0) == 0
+      description: Waiting for running Slurm jobs on {{ $slurm.node }} to finish (no new jobs start meanwhile)
+  hooks:
+    pre:
+      - name: drain-slurm
+        image: "{{ .Values.hookImage.repository }}:{{ .Values.hookImage.tag }}"
+        imagePullPolicy: {{ .Values.hookImage.pullPolicy }}
+        command: ["/bin/sh", "/scripts/slurm-node-hook.sh", "pre"]
+        env: &hook-env
+          - name: NODE
+            value: {{ $slurm.node | quote }}
+          - name: SLURM_NAMESPACE
+            value: {{ $slurm.namespace | quote }}
+          - name: NODESET
+            value: {{ $slurm.nodeSet | quote }}
+          - name: REASON
+            value: "Talos upgrade to {{ .Values.talosVersion }}: waiting for running jobs"
+        volumeMounts: &hook-mounts
+          - name: script
+            mountPath: /scripts
+            readOnly: true
+        volumes: &hook-volumes
+          - name: script
+            configMap:
+              name: slurm-node-hook
+        serviceAccountName: slurm-node-hook
+    post:
+      - name: return-slurm
+        image: "{{ .Values.hookImage.repository }}:{{ .Values.hookImage.tag }}"
+        imagePullPolicy: {{ .Values.hookImage.pullPolicy }}
+        command: ["/bin/sh", "/scripts/slurm-node-hook.sh", "post"]
+        env: *hook-env
+        volumeMounts: *hook-mounts
+        volumes: *hook-volumes
+        serviceAccountName: slurm-node-hook
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: slurm-node-hook
+  namespace: {{ .Release.Namespace }}
+data:
+  slurm-node-hook.sh: |
+{{ .Files.Get "files/slurm-node-hook.sh" | indent 4 }}
+---
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: slurm-node-hook
+  namespace: {{ .Release.Namespace }}
+---
+# Cordon, uncordon and annotate the Slurm node only.
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: tuppr-slurm-node-hook
+rules:
+  - apiGroups: [""]
+    resources: ["nodes"]
+    resourceNames: [{{ $slurm.node | quote }}]
+    verbs: ["get", "patch"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata:
+  name: tuppr-slurm-node-hook
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: ClusterRole
+  name: tuppr-slurm-node-hook
+subjects:
+  - kind: ServiceAccount
+    name: slurm-node-hook
+    namespace: {{ .Release.Namespace }}
+---
+# Read the NodeSet's Slurm status.
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: tuppr-slurm-node-hook
+  namespace: {{ $slurm.namespace }}
+rules:
+  - apiGroups: ["slinky.slurm.net"]
+    resources: ["nodesets"]
+    resourceNames: [{{ $slurm.nodeSet | quote }}]
+    verbs: ["get"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: tuppr-slurm-node-hook
+  namespace: {{ $slurm.namespace }}
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: Role
+  name: tuppr-slurm-node-hook
+subjects:
+  - kind: ServiceAccount
+    name: slurm-node-hook
+    namespace: {{ .Release.Namespace }}
+{{- end }}

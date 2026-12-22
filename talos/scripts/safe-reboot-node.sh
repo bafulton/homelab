@@ -63,13 +63,43 @@ jq -e --arg node "$NODE_NAME" '.metadata.name == $node and (.status.nodeInfo.boo
 BOOT_ID=$(jq -r '.status.nodeInfo.bootID' <<<"$NODE_JSON")
 
 echo "=== Safe Reboot Procedure for $NODE_NAME ==="
-echo "Step 1/6: Cordoning node..."
+echo "Step 1/7: Cordoning node..."
 kube cordon "$NODE_NAME" || fail "Cordon failed"
 
-echo "Step 2/6: Draining node..."
+echo "Step 2/7: Waiting for Slurm jobs on the node to finish..."
+# Cordoning makes the slurm-operator drain the node's Slurm nodes: no new
+# jobs start, running ones carry on. While a job runs, the operator labels
+# its pod pod-protect, and a PodDisruptionBudget refuses its eviction. Wait
+# for those jobs with no time limit rather than letting the drain give up.
+# Set the node's nodeset.slinky.slurm.net/node-cordon-reason annotation
+# beforehand to tell researchers why.
+WAITED=0
+while :; do
+  PROTECTED_JSON=$(kube get pods -A -l nodeset.slinky.slurm.net/pod-protect=true \
+    --field-selector "spec.nodeName=$NODE_NAME" -o json) || fail "Slurm pod query failed"
+  PROTECTED=$(jq -er '
+    if (.items | type) != "array" then error("missing pod list") else .items end
+    | map(.metadata.namespace + "/" + .metadata.name) | join(" ")
+  ' <<<"$PROTECTED_JSON") || fail "Slurm pod list is invalid"
+  if [[ -z "$PROTECTED" ]]; then
+    echo "✓ No Slurm jobs running on $NODE_NAME"
+    break
+  fi
+  echo "Waiting for Slurm jobs on $PROTECTED (${WAITED}s so far; Ctrl-C leaves the node cordoned)"
+  for POD in $PROTECTED; do
+    kube exec -n "${POD%%/*}" "${POD#*/}" -c slurmd -- \
+      squeue --noheader --nodelist "$(kube get pod -n "${POD%%/*}" "${POD#*/}" \
+        -o jsonpath='{.metadata.labels.nodeset\.slinky\.slurm\.net/pod-hostname}')" \
+      --format '  job %i (%u) %j, running %M' 2>/dev/null || true
+  done
+  sleep 60
+  WAITED=$((WAITED + 60))
+done
+
+echo "Step 3/7: Draining node..."
 kube drain "$NODE_NAME" --ignore-daemonsets --delete-emptydir-data --timeout=300s --grace-period=120 || fail "Drain failed"
 
-echo "Step 3/6: Waiting for Longhorn volumes to detach..."
+echo "Step 4/7: Waiting for Longhorn volumes to detach..."
 # A cleared spec.nodeID only requests detachment. status.state and
 # status.currentNodeID report the observed result. Migration can leave a
 # second engine on this node, so check that status field too.
@@ -104,7 +134,7 @@ while :; do
   ELAPSED=$((ELAPSED + 10))
 done
 
-echo "Step 4/6: Checking pods with PVCs on the node..."
+echo "Step 5/7: Checking pods with PVCs on the node..."
 PODS_JSON=$(kube get pods -A -o json) || fail "Pod query failed"
 PODS_WITH_PVCS=$(jq -ec --arg node "$NODE_NAME" '
   if (.items | type) != "array" then error("missing pod list") else .items end
@@ -122,7 +152,7 @@ if [[ $(jq 'length' <<<"$PODS_WITH_PVCS") -gt 0 ]]; then
 fi
 echo "✓ No PVC-using pods remain"
 
-echo "Step 5/6: Rebooting node via talosctl..."
+echo "Step 6/7: Rebooting node via talosctl..."
 if [[ -n "$LAN_IP" ]]; then
   TALOS_TARGET=(-n "$LAN_IP" -e "$LAN_IP")
 else
@@ -130,7 +160,7 @@ else
 fi
 talos "${TALOS_TARGET[@]}" reboot --wait=false || fail "Talos reboot command failed"
 
-echo "Step 6/6: Waiting for a new boot ID and Ready condition..."
+echo "Step 7/7: Waiting for a new boot ID and Ready condition..."
 DEADLINE=$((SECONDS + RECOVERY_TIMEOUT))
 until NEW_BOOT_ID=$(kube get node "$NODE_NAME" -o jsonpath='{.status.nodeInfo.bootID}' 2>/dev/null) \
   && [[ -n "$NEW_BOOT_ID" && "$NEW_BOOT_ID" != "$BOOT_ID" ]]; do

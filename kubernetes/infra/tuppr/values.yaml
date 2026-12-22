@@ -21,13 +21,29 @@ talos:
   # Nodes the Talos upgrade skips, by hostname. For a newly joined node until
   # it has been validated, so its first days aren't interrupted by a rollout
   # and an upgrade never lands on hardware nobody has checked yet.
-  # research: newly joined research worker.
-  excludeNodes:
-    - research
+  excludeNodes: []
+  # The Slurm compute node, upgraded by its own plan
+  # (templates/talos-upgrade-slurm.yaml) and left out of the main one. Its
+  # upgrade waits, with no time limit, for running Slurm jobs to finish, and
+  # other upgrades queue behind it meanwhile. `suspend` pauses this plan
+  # alone. See README "Slurm node".
+  slurm:
+    enabled: true
+    suspend: true
+    node: research
+    namespace: slurm
+    nodeSet: slurm-worker-gpu
+    controllerPod: slurm-controller-0
 
 kubernetes:
   upgradeEnabled: true
   suspend: false
+
+# kubectl, jq and sh for the Slurm node's hooks.
+hookImage:
+  repository: ghcr.io/bafulton/homelab-toolbox
+  tag: "1.0.7"
+  pullPolicy: IfNotPresent
 
 tuppr:
   # A complete list of values can be found here:

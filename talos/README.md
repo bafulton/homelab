@@ -581,9 +581,9 @@ talosctl -n <node-lan-ip> -e 192.168.1.86 apply-config -f clusterconfig/homelab-
 Routine upgrades run through tuppr - see `kubernetes/infra/tuppr/README.md`.
 To upgrade a node by hand (with tuppr's Talos gate off), upgrade the local
 `talosctl` first (`brew upgrade siderolabs/tap/talosctl`).
-Then drain the node exactly as for a reboot - steps 1-4 of
-`scripts/safe-reboot-node.sh` (cordon, drain, wait for Longhorn volumes to
-detach) - and upgrade it over its LAN IP, so the Tailscale extension restarting
+Then drain the node exactly as for a reboot - steps 1-5 of
+`scripts/safe-reboot-node.sh` (cordon, wait for Slurm jobs, drain, wait for
+Longhorn volumes to detach) - and upgrade it over its LAN IP, so the Tailscale extension restarting
 mid-upgrade can't cut the connection:
 
 ```bash
@@ -650,13 +650,17 @@ before the next disruptive change; see "Pace the disruptive steps" in
 The script performs these steps automatically:
 1. Validates the node against `cluster.yaml` and pins the Kubernetes and Talos
    `homelab` contexts to the configured endpoint, regardless of the current context.
-2. Cordons and drains the node (5-minute drain timeout).
-3. **Waits for Longhorn's observed attachment state to clear**. A pending
+2. Cordons the node, then **waits for its Slurm jobs to finish**, with no
+   time limit, printing which jobs it is waiting on every minute. Cordoning
+   drains the Slurm node, so no new jobs start meanwhile. Nodes without Slurm
+   pass straight through.
+3. Drains the node (5-minute drain timeout).
+4. **Waits for Longhorn's observed attachment state to clear**. A pending
    detachment, failed or malformed API response, or timeout aborts the reboot.
-4. Aborts if any pod with a PVC still runs on the node, including DaemonSet pods.
+5. Aborts if any pod with a PVC still runs on the node, including DaemonSet pods.
    There is no storage-user exception; remove or relocate the pod before retrying.
-5. Reboots via talosctl and waits for a changed boot ID and Ready condition.
-6. Uncordons only after successful recovery. Any failure after cordoning leaves
+6. Reboots via talosctl and waits for a changed boot ID and Ready condition.
+7. Uncordons only after successful recovery. Any failure after cordoning leaves
    the node cordoned for inspection and a deliberate retry.
 
 The detach wait defaults to 180 seconds and the reboot recovery wait to 600
