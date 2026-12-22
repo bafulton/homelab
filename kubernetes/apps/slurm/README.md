@@ -198,6 +198,79 @@ gunzip -c slurm_acct_db.sql.gz | kubectl -n slurm exec -i deploy/slurm-mariadb -
   sh -c 'mariadb -u slurm -p"$MARIADB_PASSWORD" slurm_acct_db'
 ```
 
+## Maintenance and outages
+
+Planned maintenance never stops a running job: it drains Slurm and waits.
+
+- **Talos upgrades** of `research` run through tuppr's `talos-slurm` plan,
+  and manual reboots through `talos/scripts/safe-reboot-node.sh`. Both cordon
+  the node, which makes the slurm-operator drain `gpu-0`, then wait with no
+  time limit for its jobs to finish before rebooting. See "Slurm node" in
+  [the tuppr README](../../infra/tuppr/README.md#slurm-node).
+- **Chart and config changes** that replace the worker pod wait the same
+  way: the operator drains `gpu-0` and deletes the pod only once it is idle.
+  A worker pod that is already unhealthy is replaced straight away.
+
+While `gpu-0` drains, new jobs wait in the queue and start once it returns.
+Researchers see why with `sinfo -R` and in their pending jobs' reason.
+
+What a running job survives:
+
+| Event | Batch jobs | Interactive sessions (`ssh`, `srun --pty`, `salloc`) |
+|---|---|---|
+| Planned maintenance (above) | Run to completion first | Login restarts end them |
+| Laptop sleeps or disconnects | Keep running | End, unless inside `tmux` on the login node |
+| Login pod restart | Keep running | End |
+| slurmctld, slurmdbd or MariaDB restart | Keep running; `sacct` catches up | Keep running |
+| Control-plane or WAN outage | Keep running | Keep running over the tailnet if it still reaches research |
+| research crashes or loses power, or the worker pod is killed | Requeued and rerun from the start | Lost |
+
+The Slurm pods tolerate the node being unreachable or not ready, and
+cluster-maintenance's out-of-service taint, with no time limit, so an outage
+of any length leaves them running.
+
+**Requeue.** Slurm's default `JobRequeue=1` applies: a batch job whose node
+fails goes back in the queue and runs again from the beginning, under the
+same job ID. A job that must not run twice (it appends to files, or isn't
+idempotent) should be submitted with `--no-requeue`; it then ends as
+`NODE_FAIL` instead. Long jobs should checkpoint, and write to a per-job
+directory (`$SLURM_JOB_ID`) so a rerun can't mix its output with the first
+attempt's.
+
+**Resubmitting by hand.** `sacct` keeps every job's history:
+
+```sh
+sacct -j <jobid> --format=JobID,JobName,State,ExitCode,Start,End,NodeList
+sbatch my-job.sh   # resubmit from your own copy of the script
+```
+
+The controller forgets a finished job after five minutes (`MinJobAge`), and
+batch scripts are not stored in the accounting database, so keep your job
+scripts. Within those five minutes, `scontrol requeue <jobid>` reruns a
+failed batch job.
+
+## Monitoring
+
+SigNoz scrapes slurmctld's OpenMetrics (`MetricsType=metrics/openmetrics`,
+`/metrics/jobs` and `/metrics/nodes` on port 6817) and alerts on:
+
+| Alert | Fires when |
+|---|---|
+| Slurm Queue Stalled | Jobs pending with none running for 30 minutes: the worker can't start, or `gpu-0` was drained by hand |
+| Slurm Job Lost To Node Failure | A job ended in `NODE_FAIL` |
+| Slurm Jobs Stuck Completing | A job has been completing for 15 minutes |
+| Slurm Controller Down | slurmctld not ready for 10 minutes |
+
+`gpu-0` is drained and down by design while the worker is scaled to zero,
+so node states alone are not alerted on. Disk, memory and temperatures on
+research come from node-exporter and smartctl-exporter like every node.
+
+To read the metrics directly:
+
+```sh
+kubectl get --raw /api/v1/namespaces/slurm/services/slurm-controller:6817/proxy/metrics/jobs
+```
+
 ## Network traffic
 
 For network policies, every flow the cluster needs:
