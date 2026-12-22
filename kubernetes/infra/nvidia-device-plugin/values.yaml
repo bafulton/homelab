@@ -22,17 +22,6 @@ nvidia-device-plugin:
   gfd:
     enabled: false
 
-  # Replaces the chart's list, so it repeats the chart's nvidia.com/gpu
-  # toleration. The GPU node is the research worker, tainted
-  # dedicated=research.
-  tolerations:
-    - key: nvidia.com/gpu
-      operator: Exists
-      effect: NoSchedule
-    - key: dedicated
-      operator: Equal
-      value: research
-      effect: NoSchedule
 
   resources:
     requests:

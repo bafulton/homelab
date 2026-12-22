@@ -23,17 +23,11 @@ Discovery would conflict with the one `intel-device-plugins` runs.
 
 ## Using a GPU
 
-A pod needs three things: the runtime class, the resource request, and a
-toleration for the research node's taint.
+A pod needs two things: the runtime class and the resource request.
 
 ```yaml
 spec:
   runtimeClassName: nvidia
-  tolerations:
-    - key: dedicated
-      operator: Equal
-      value: research
-      effect: NoSchedule
   containers:
     - name: app
       resources:

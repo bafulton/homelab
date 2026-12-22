@@ -79,11 +79,6 @@ local-storage:
       path: /var/mnt/research
       size: 500Gi
       node: research
-      tolerations: &research-tolerations
-        - key: dedicated
-          operator: Equal
-          value: research
-          effect: NoSchedule
     # The whole slurm-state volume, for its backup only: the pods mount the
     # directories below. The live MariaDB files are skipped (their directory
     # holds a CACHEDIR.TAG); the daily dump is what gets backed up.
@@ -91,7 +86,6 @@ local-storage:
       path: /var/mnt/slurm-state
       size: 10Gi
       node: research
-      tolerations: *research-tolerations
       backup:
         schedule: "45 6 * * *"  # Daily at 06:45 UTC, after the database dump
         repository: volsync-slurm-state-restic
@@ -106,7 +100,6 @@ local-storage:
       path: /var/mnt/slurm-state/slurmctld
       size: 4Gi
       node: research
-      tolerations: *research-tolerations
       permissions:
         owner: "401:401"
         mode: "700"
@@ -115,7 +108,6 @@ local-storage:
       path: /var/mnt/slurm-state/mariadb
       size: 2Gi
       node: research
-      tolerations: *research-tolerations
       permissions:
         owner: "999:999"
         mode: "700"
@@ -123,7 +115,6 @@ local-storage:
       path: /var/mnt/slurm-state/mariadb-dump
       size: 1Gi
       node: research
-      tolerations: *research-tolerations
       permissions:
         owner: "999:999"
         mode: "700"
@@ -132,7 +123,6 @@ local-storage:
       path: /var/mnt/slurm-state/login
       size: 100Mi
       node: research
-      tolerations: *research-tolerations
       permissions:
         owner: "0:0"
         mode: "700"
@@ -142,7 +132,6 @@ local-storage:
       path: /var/mnt/scratch/slurm
       size: 100Gi
       node: research
-      tolerations: *research-tolerations
       permissions:
         owner: "0:0"
         mode: "1777"
@@ -211,10 +200,6 @@ slurm:
       # so evicting them can't move them anywhere; it would only stop
       # running jobs once the node reconnects after a WAN outage.
       tolerations: &research-pinned-tolerations
-        - key: dedicated
-          operator: Equal
-          value: research
-          effect: NoSchedule
         - key: node.kubernetes.io/unreachable
           operator: Exists
           effect: NoExecute

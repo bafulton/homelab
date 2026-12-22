@@ -22,11 +22,6 @@ spec:
           priorityClassName: {{ .Values.slurm.priorityClass.name }}
           nodeSelector:
             kubernetes.io/hostname: research
-          tolerations:
-            - key: dedicated
-              operator: Equal
-              value: research
-              effect: NoSchedule
           securityContext:
             runAsUser: 999
             runAsGroup: 999

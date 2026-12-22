@@ -4,8 +4,6 @@
 #
 # scheduling.nodeSelector is merged into every pod that uses this class, so a
 # pod asking for the NVIDIA runtime can only land on a node that has it.
-# Tolerations are left to each workload: they decide which tainted nodes
-# (dedicated=research) they belong on.
 apiVersion: node.k8s.io/v1
 kind: RuntimeClass
 metadata:

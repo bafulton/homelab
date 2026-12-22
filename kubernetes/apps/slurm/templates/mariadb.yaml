@@ -29,10 +29,6 @@ spec:
       # Stays put while research is unreachable, like the Slurm pods
       # (values.yaml): it is pinned there with local storage.
       tolerations:
-        - key: dedicated
-          operator: Equal
-          value: research
-          effect: NoSchedule
         - key: node.kubernetes.io/unreachable
           operator: Exists
           effect: NoExecute
