@@ -29,7 +29,7 @@ talos:
   # alone. See README "Slurm node".
   slurm:
     enabled: true
-    suspend: true
+    suspend: false
     node: research
     namespace: slurm
     nodeSet: slurm-worker-gpu
