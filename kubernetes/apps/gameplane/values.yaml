@@ -26,6 +26,11 @@ amd64OnlyGames:
   - valheim
   - terraria
 
+# Seconds a game pod has to save its world and exit when it is stopped,
+# evicted or preempted (templates/shutdown-grace.yaml). On the research node,
+# a Slurm job's start can wait up to this long for a game there to stop.
+gameShutdownGraceSeconds: 120
+
 # New game servers sleep after this many minutes without players, and wake
 # when a player joins (templates/idle-sleep.yaml). Owners change this per
 # server in Settings -> Lifecycle.

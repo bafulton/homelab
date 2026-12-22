@@ -1,0 +1,48 @@
+# Gives every game pod time to save its world when it is stopped, evicted or
+# preempted. Gameplane sets no termination grace period, so the pods would get
+# Kubernetes' 30 seconds, less than the games need: Valheim saves only on
+# shutdown and every 20 minutes (its image suggests two minutes to stop), and
+# the Minecraft image waits up to 60 seconds for the server to finish. A game
+# that finishes sooner exits sooner; the period is only the upper bound.
+# Sentinel and helper pods aren't game pods and keep their own periods.
+{{- with .Values.gameShutdownGraceSeconds }}
+apiVersion: admissionregistration.k8s.io/v1
+kind: MutatingAdmissionPolicy
+metadata:
+  name: gameplane-game-shutdown-grace
+spec:
+  matchConstraints:
+    namespaceSelector:
+      matchLabels:
+        kubernetes.io/metadata.name: {{ $.Values.gameplane.gamesNamespace | default "gameplane-games" }}
+    resourceRules:
+      - apiGroups: [""]
+        apiVersions: [v1]
+        operations: [CREATE]
+        resources: [pods]
+  matchConditions:
+    - name: game-pod
+      expression: >-
+        has(object.metadata.labels) &&
+        'app.kubernetes.io/name' in object.metadata.labels &&
+        object.metadata.labels['app.kubernetes.io/name'] == 'gameplane-game'
+    - name: shorter-grace
+      expression: >-
+        !has(object.spec.terminationGracePeriodSeconds) ||
+        object.spec.terminationGracePeriodSeconds < {{ int . }}
+  # A pod with the default period still starts; it only saves less safely.
+  failurePolicy: Ignore
+  reinvocationPolicy: Never
+  mutations:
+    - patchType: JSONPatch
+      jsonPatch:
+        expression: >-
+          [JSONPatch{op: "add", path: "/spec/terminationGracePeriodSeconds", value: {{ int . }}}]
+---
+apiVersion: admissionregistration.k8s.io/v1
+kind: MutatingAdmissionPolicyBinding
+metadata:
+  name: gameplane-game-shutdown-grace
+spec:
+  policyName: gameplane-game-shutdown-grace
+{{- end }}

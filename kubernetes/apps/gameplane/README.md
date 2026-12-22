@@ -75,6 +75,19 @@ nodes. Valheim and Terraria are amd64 only; Minecraft and Factorio run
 anywhere. Game servers keep their templates' CPU limits; only Gameplane's
 own pods have theirs removed.
 
+## Shutdown and placement
+
+Game pods have 120 seconds to save their worlds and exit when they stop,
+whether Gameplane suspends them, a node drains, or the scheduler preempts
+them (`gameShutdownGraceSeconds`, applied by `templates/shutdown-grace.yaml`).
+Gameplane itself sets no grace period, and Kubernetes' default 30 seconds is
+less than Valheim and the Minecraft image allow for a save.
+
+Servers may run on any node their architecture allows, including the
+research node between Slurm jobs. A Slurm job arriving there preempts them:
+each gets its grace period to save, then starts again elsewhere, or waits as
+Pending until a node has room.
+
 ## Idle sleep
 
 New servers sleep after 10 minutes without players, and wake when a player
