@@ -436,7 +436,13 @@ slurm:
             subPath: results
           - name: scratch
             mountPath: /scratch
-      extraConf: Gres=gpu:1
+      # RealMemory is fixed a little under the 31,805 MiB slurmd detects.
+      # gpu-0's record outlives the pod (pruneSlurmNodeRecords: Never), and
+      # Slurm marks a node INVALID when it registers with less memory than
+      # its record: a Talos kernel that reserves a few MiB more would
+      # otherwise take it out of service after an upgrade. Jobs get
+      # POD_MEMORY either way.
+      extraConf: Gres=gpu:1 RealMemory=31000
       podSpec:
         runtimeClassName: nvidia
         nodeSelector: *research-node
