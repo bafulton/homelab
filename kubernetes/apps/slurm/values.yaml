@@ -345,22 +345,25 @@ slurm:
   nodesets:
     gpu:
       # No replicas: KEDA sets them (templates/autoscaling.yaml).
-      # One GPU, and the CPU and memory of the Slurm node. With no CPU limit
-      # Slurm offers all 16 CPU threads; the request keeps the rest of the
-      # node's pods their share under load. Jobs get POD_MEMORY (26 GiB);
-      # the container's extra 512 MiB is for slurmd and slurmstepd.
+      # One GPU, and the rest of the node. The requests are what's left
+      # after the pods a worker can't preempt (node agents, Longhorn, the
+      # Slurm control plane: about 1 CPU and 2.7 GiB), with room for one of
+      # those to roll over; more and the worker can't schedule at all. With
+      # no CPU limit Slurm still offers all 16 CPU threads. Jobs get
+      # POD_MEMORY (25.5 GiB); the container's extra 512 MiB is for slurmd
+      # and slurmstepd.
       slurmd:
         resources:
           requests:
-            cpu: "14"
-            memory: 26.5Gi
+            cpu: "13"
+            memory: 26Gi
             nvidia.com/gpu: 1
           limits:
-            memory: 26.5Gi
+            memory: 26Gi
             nvidia.com/gpu: 1
         env:
           - name: POD_MEMORY
-            value: "26624"
+            value: "26112"
         volumeMounts:
           - name: research
             mountPath: /home

@@ -74,6 +74,10 @@ nodeConfig:
       # scaled down, so it mounts Longhorn volumes, but it holds no replicas:
       # syncing them over the WAN would be slow and hold up drains.
       allowScheduling: false
+      # Its instance manager serves only the few volumes attached there. The
+      # default 12% of the node (1.9 CPUs) would leave the Slurm worker,
+      # which needs nearly the whole node, unable to schedule.
+      instanceManagerCPURequest: 250
 
 storageClasses:
 # Classes are named for what the data IS, not which drive it sits on.

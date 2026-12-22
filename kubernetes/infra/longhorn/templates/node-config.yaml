@@ -16,6 +16,9 @@ spec:
   allowScheduling: {{ if hasKey . "allowScheduling" }}{{ .allowScheduling }}{{ else }}true{{ end }}
   evictionRequested: false
   tags: {{ .tags | default list | toJson }}
+  # millicpu; 0 takes the guaranteed-instance-manager-cpu setting's share
+  # of the node.
+  instanceManagerCPURequest: {{ .instanceManagerCPURequest | default 0 | int }}
   # Only manage disks for a node that declares them. A node with no `disks` omits
   # the field entirely (rather than rendering an empty map), so Longhorn's own
   # auto-created default disk is left untouched instead of being deleted - deleting

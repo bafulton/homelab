@@ -21,16 +21,24 @@ runs on `research`, pinned there by `nodeSelector`:
 One Slurm node, partition `main` (the default, no time limit):
 
 - **16 CPUs.** The slurmd container has no CPU limit, so Slurm offers every
-  CPU thread. Its 14-CPU request keeps the node's other pods their share when
-  jobs saturate the machine.
-- **26 GiB for jobs.** The container's memory request and limit are 26.5 GiB.
-  `POD_MEMORY` gives jobs 26 GiB of it and leaves the rest to slurmd and
+  CPU thread. Its 13-CPU request is what the node has left after the pods
+  that stay while the worker runs (node agents, Longhorn, the Slurm control
+  plane), with room for one of them to roll over.
+- **25.5 GiB for jobs.** The container's memory request and limit are 26 GiB.
+  `POD_MEMORY` gives jobs 25.5 GiB of it and leaves the rest to slurmd and
   slurmstepd. A job that doesn't ask for memory gets 1 GiB per CPU.
+
+Adding a pod to research that runs at or above `research-compute` (a node
+agent, say) takes from that headroom: check that the worker still fits
+(`kubectl describe node research`, "Allocated resources") and lower its
+requests if not.
 - **1 GPU** (`--gres=gpu:1`). cgroups confine every job to what it was
   allocated, so a job that didn't ask for the GPU can't open it.
 
 A job asking for more than is free waits in the queue (`squeue` shows
-`Resources`); one asking for more than the node has is rejected at submission.
+`Resources`). One asking for more memory or GPUs than the node has is
+rejected at submission; one asking for more CPUs waits with reason
+`PartitionConfig` until cancelled, and never starts the worker.
 
 ## Autoscaling
 
@@ -44,8 +52,8 @@ slurmrestd every 30 seconds and counts the busy jobs in `main`:
 - **running**, including a job whose node is still starting;
 - **completing**, while slurmd cleans up after a job;
 - **pending**, unless the job is held, waiting on a dependency or a start
-  time (`--begin`), or over an account, QOS or partition limit: jobs a worker
-  wouldn't start.
+  time (`--begin`), or over an account, QOS or partition limit
+  (`PartitionConfig`, for example): jobs a worker wouldn't start.
 
 When any count is above zero, the NodeSet has one replica. When all have read
 zero for 1,800 seconds (`autoscaling.idleSeconds`), it goes to zero; a job in
@@ -54,7 +62,8 @@ unreadable response, an expired token), KEDA holds the current replica count
 rather than treating the silence as idle.
 
 **Cold start.** A job submitted with no worker waits in the queue with reason
-`ReqNodeNotAvail` (or `Resources`) while the worker starts. The worker pod
+"Nodes required for job are DOWN, DRAINED or reserved for jobs in higher
+priority partitions" while the worker starts. The worker pod
 runs at the `research-compute` priority (all Slurm pods do; see
 [priority-classes](../../infra/priority-classes/README.md)), so the scheduler
 evicts whatever ordinary workloads are on the node to fit it. The job starts
