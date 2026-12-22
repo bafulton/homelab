@@ -1,0 +1,6 @@
+apiVersion: v2
+name: priority-classes
+description: Cluster-wide pod priorities, which decide what the scheduler preempts when a node fills
+type: application
+version: 1.0.0
+appVersion: 1.0.0

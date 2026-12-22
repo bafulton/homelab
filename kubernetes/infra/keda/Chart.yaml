@@ -1,0 +1,10 @@
+apiVersion: v2
+name: keda
+description: KEDA event-driven autoscaling, including scale to and from zero
+type: application
+version: 1.0.0
+appVersion: "2.21.2"
+dependencies:
+  - name: keda
+    version: 2.21.2
+    repository: https://kedacore.github.io/charts

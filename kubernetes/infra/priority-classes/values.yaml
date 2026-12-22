@@ -1,0 +1,22 @@
+# PriorityClasses are cluster-scoped; the Application lives in kube-system so
+# it creates no namespace of its own.
+namespace: kube-system
+
+# A pod that names a missing PriorityClass is rejected at admission, so a
+# class must outlive every pod that uses it. Argo CD never deletes one.
+syncPolicy:
+  prune: false
+
+# Highest first. Pods without a class run at 0. See README.md for how the
+# research node uses these.
+priorityClasses:
+  # Per-node agents (metrics, health pings). Above research-compute, so
+  # starting a Slurm worker never evicts its node's monitoring.
+  - name: node-agent
+    value: 1000000
+    description: Per-node monitoring and health agents.
+  # The Slurm cluster on the research node. A Slurm worker that scales up
+  # preempts whatever ordinary workloads are using the node.
+  - name: research-compute
+    value: 100000
+    description: Slurm controller, login, accounting and compute on the research node.

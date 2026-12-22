@@ -13,6 +13,7 @@ This directory contains Helm charts for cluster infrastructure, deployed via Arg
 | [coredns](./coredns) | Split DNS for *.catfish-mountain.com via Tailscale | *.ts.net |
 | [external-secrets](./external-secrets) | Syncs secrets from Bitwarden into Kubernetes | - |
 | [garage](./garage) | S3-compatible object storage - backup target for Longhorn and VolSync | *.catfish-mountain.com |
+| [keda](./keda) | Event-driven autoscaling, including scale to and from zero (Slurm compute) | - |
 | [intel-device-plugins](./intel-device-plugins) | Intel GPU device plugins for QuickSync hardware transcoding | - |
 | [kube-state-metrics](./kube-state-metrics) | Kubernetes object state metrics (deployments, pods, PVCs) | - |
 | [longhorn](./longhorn) | Distributed block storage for persistent volumes | - |
@@ -22,6 +23,7 @@ This directory contains Helm charts for cluster infrastructure, deployed via Arg
 | [mosquitto](./mosquitto) | MQTT message broker for IoT devices | MetalLB |
 | [node-exporter](./node-exporter) | Node hardware metrics (CPU, memory, disk, temperature) | - |
 | [node-health](./node-health) | Cluster health monitoring via healthchecks.io | - |
+| [priority-classes](./priority-classes) | Cluster-wide pod priorities: what the scheduler may preempt | - |
 | [research-dns](./research-dns) | Split DNS for slurm.fultonhuffman.com via Tailscale | *.ts.net |
 | [reloader](./reloader) | Auto-restarts pods when ConfigMaps/Secrets change | - |
 | [signoz](./signoz) | Observability platform (metrics, logs, traces) | *.catfish-mountain.com |

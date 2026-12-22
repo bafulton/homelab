@@ -1,0 +1,68 @@
+namespace: keda
+
+# KEDA's CRDs are too large for client-side apply's last-applied annotation.
+syncPolicy:
+  serverSideApply: true
+
+# The upstream chart sets a CPU limit on each pod; the `cpu: null`s below
+# remove them.
+honorNulls: true
+
+# The operator generates its own serving certificates at startup and writes
+# their CA into these registrations, so Git can't hold it.
+ignoreDifferences:
+  - group: apiregistration.k8s.io
+    kind: APIService
+    name: v1beta1.external.metrics.k8s.io
+    jsonPointers:
+      - /spec/caBundle
+  - group: admissionregistration.k8s.io
+    kind: ValidatingWebhookConfiguration
+    name: keda-admission
+    jqPathExpressions:
+      - .webhooks[].clientConfig.caBundle
+
+keda:
+  # The admission webhooks reject a ScaledObject whose target another
+  # ScaledObject or HPA already scales, so every target has one writer.
+  webhooks:
+    enabled: true
+
+  logging:
+    operator:
+      format: json
+    metricServer:
+      zapEncoder: json
+    webhooks:
+      format: json
+
+  # The operator's metrics (scaler activity, errors, loop latency) go to
+  # SigNoz over OTLP. SigNoz's KEDA dashboard template reads them.
+  opentelemetry:
+    collector:
+      uri: http://signoz-otel-collector.signoz:4318
+    operator:
+      enabled: true
+
+  resources:
+    operator:
+      requests:
+        cpu: 20m
+        memory: 64Mi
+      limits:
+        cpu: null
+        memory: 512Mi
+    metricServer:
+      requests:
+        cpu: 20m
+        memory: 64Mi
+      limits:
+        cpu: null
+        memory: 512Mi
+    webhooks:
+      requests:
+        cpu: 10m
+        memory: 48Mi
+      limits:
+        cpu: null
+        memory: 256Mi
