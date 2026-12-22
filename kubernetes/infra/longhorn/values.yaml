@@ -68,6 +68,13 @@ nodeConfig:
       # trying (and failing) to delete it. Standard remote-node setting.
       allowScheduling: false
 
+    - name: research
+      # The research workstation at the university: a remote node like
+      # ocifree. Ordinary workloads run there whenever the Slurm worker is
+      # scaled down, so it mounts Longhorn volumes, but it holds no replicas:
+      # syncing them over the WAN would be slow and hold up drains.
+      allowScheduling: false
+
 storageClasses:
 # Classes are named for what the data IS, not which drive it sits on.
 #

@@ -30,19 +30,18 @@ machine:
     nodeIP:
       validSubnets:
         - 100.64.0.0/10
-    # Taints set at registration, because NodeRestriction stops a kubelet (and
-    # so Talos's machine.nodeTaints, applied with the kubelet's credentials)
-    # from changing them on a worker afterwards. They persist on the Node
-    # object across reboots.
-    #   - dedicated=research keeps everything but research workloads (and the
-    #     infrastructure DaemonSets that tolerate every taint) off this node.
-    #   - uninitialized holds regular workloads off until the post-join
-    #     verification passes, as on ocifree; it is removed by hand then.
+    # A taint set at registration, because NodeRestriction stops a kubelet
+    # (and so Talos's machine.nodeTaints, applied with the kubelet's
+    # credentials) from changing taints on a worker afterwards. It persists on
+    # the Node object across reboots.
+    #
+    # uninitialized holds regular workloads off until the post-join
+    # verification passes, as on ocifree; it is removed by hand then. There is
+    # no research taint: between Slurm jobs any workload may use this node, and
+    # the Slurm worker, at a higher priority, preempts them when a job arrives
+    # (kubernetes/infra/priority-classes).
     extraConfig:
       registerWithTaints:
-        - key: dedicated
-          value: research
-          effect: NoSchedule
         - key: node.homelab.io/uninitialized
           value: "true"
           effect: NoSchedule
