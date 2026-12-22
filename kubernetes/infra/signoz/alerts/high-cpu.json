@@ -2,9 +2,9 @@
   "schemaVersion": "v2alpha1",
   "alert": "High CPU Usage",
   "alertType": "METRIC_BASED_ALERT",
-  "ruleType": "threshold_rule",
+  "ruleType": "promql_rule",
   "disabled": false,
-  "description": "Node CPU usage is above 90%",
+  "description": "Node CPU usage outside Slurm is above 90%. Slurm's pods are left out: Slurm is meant to use the whole research node, so its jobs would always trigger this alert.",
   "labels": {
     "source": "gitops",
     "severity": "warning"
@@ -26,84 +26,21 @@
     "compositeQuery": {
       "queries": [
         {
-          "type": "builder_query",
+          "type": "promql",
           "spec": {
             "name": "A",
-            "stepInterval": 60,
-            "signal": "metrics",
-            "source": "",
-            "aggregations": [
-              {
-                "metricName": "k8s.node.cpu.usage",
-                "temporality": "",
-                "timeAggregation": "avg",
-                "spaceAggregation": "avg",
-                "reduceTo": ""
-              }
-            ],
-            "disabled": true,
-            "filter": {
-              "expression": ""
-            },
-            "groupBy": [
-              {
-                "name": "k8s.node.name",
-                "signal": "",
-                "fieldContext": "attribute",
-                "fieldDataType": "string"
-              }
-            ],
-            "having": {
-              "expression": ""
-            }
-          }
-        },
-        {
-          "type": "builder_query",
-          "spec": {
-            "name": "B",
-            "stepInterval": 60,
-            "signal": "metrics",
-            "source": "",
-            "aggregations": [
-              {
-                "metricName": "k8s.node.allocatable_cpu",
-                "temporality": "",
-                "timeAggregation": "avg",
-                "spaceAggregation": "avg",
-                "reduceTo": ""
-              }
-            ],
-            "disabled": true,
-            "filter": {
-              "expression": ""
-            },
-            "groupBy": [
-              {
-                "name": "k8s.node.name",
-                "signal": "",
-                "fieldContext": "attribute",
-                "fieldDataType": "string"
-              }
-            ],
-            "having": {
-              "expression": ""
-            }
-          }
-        },
-        {
-          "type": "builder_formula",
-          "spec": {
-            "name": "F1",
-            "expression": "(A/B)*100",
+            "query": "100 * (sum by (\"k8s.node.name\") ({\"k8s.node.cpu.usage\"}) - (sum by (\"k8s.node.name\") ({\"k8s.pod.cpu.usage\", \"k8s.namespace.name\"=\"slurm\"}) or 0 * sum by (\"k8s.node.name\") ({\"k8s.node.cpu.usage\"}))) / sum by (\"k8s.node.name\") ({\"k8s.node.allocatable_cpu\"})",
+            "disabled": false,
+            "step": 0,
+            "stats": false,
             "legend": "{{k8s.node.name}}"
           }
         }
       ],
       "panelType": "graph",
-      "queryType": "builder"
+      "queryType": "promql"
     },
-    "selectedQueryName": "F1",
+    "selectedQueryName": "A",
     "thresholds": {
       "kind": "basic",
       "spec": [
@@ -120,7 +57,7 @@
     }
   },
   "annotations": {
-    "description": "Node CPU usage is above 90%",
-    "summary": "High CPU usage detected"
+    "description": "Node CPU usage outside Slurm is above 90%. Slurm's pods are left out: Slurm is meant to use the whole research node, so its jobs would always trigger this alert.",
+    "summary": "High CPU usage detected on $k8s.node.name"
   }
 }

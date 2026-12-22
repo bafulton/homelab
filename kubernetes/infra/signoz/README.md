@@ -227,7 +227,7 @@ Infrastructure alerts are defined in `alerts/*.json`:
 | Alert | Severity | Threshold | Metric |
 |-------|----------|-----------|--------|
 | High Memory Usage | warning | >95% | k8s.node.memory.working_set / allocatable |
-| High CPU Usage | warning | >90% | k8s.node.cpu.usage / allocatable |
+| High CPU Usage | warning | >90% | (k8s.node.cpu.usage − slurm pods' k8s.pod.cpu.usage) / allocatable; Slurm is meant to use the whole research node, so it would always trigger |
 | High Disk Usage | warning | >85% | longhorn_disk_usage_bytes / capacity |
 | Node Not Ready | critical | != Ready | k8s.node.condition |
 | Certificate Expiring Soon | warning | <7 days | certmanager_certificate_expiration_timestamp_seconds |
