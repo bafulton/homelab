@@ -17,18 +17,23 @@ esac
 # Each patch carries the node's resourceVersion: a kubelet that reports back
 # after the snapshot changes it, and the patch then fails instead of tainting
 # a node that just came back.
+#
+# EXCLUDE_NODES (space-separated names) are never tainted: nodes whose pods
+# are pinned to them, where force-deleting the pods only stops their work.
 key=node.kubernetes.io/out-of-service
 marker=homelab.io/out-of-service-since
 
 actions=$(kubectl get nodes -o json | jq -r --argjson grace "$grace" \
-    --arg key "$key" --arg marker "$marker" '
+    --arg key "$key" --arg marker "$marker" --arg exclude "${EXCLUDE_NODES:-}" '
   now as $now
+  | ($exclude | split(" ") | map(select(. != ""))) as $excluded
   | .items[]
   | select(.metadata.labels["node-role.kubernetes.io/control-plane"] == null)
   | (.status.conditions // [] | map(select(.type == "Ready")) | first) as $ready
   | ([.spec.taints[]? | select(.key == $key)] | length > 0) as $tainted
   | (.metadata.annotations[$marker] != null) as $ours
-  | if $ready.status == "Unknown" and (.spec.unschedulable | not) and ($tainted | not)
+  | (.metadata.name as $name | $excluded | index($name) != null) as $skip
+  | if $ready.status == "Unknown" and (.spec.unschedulable | not) and ($tainted | not) and ($skip | not)
         and ($now - ($ready.lastTransitionTime | fromdateiso8601)) >= $grace then
       ["taint", .metadata.name, ({
         metadata: {resourceVersion: .metadata.resourceVersion,

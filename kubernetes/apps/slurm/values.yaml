@@ -181,7 +181,21 @@ slurm:
     podSpec:
       nodeSelector: &research-node
         kubernetes.io/hostname: research
-      tolerations: *research-tolerations
+      # The Slurm pods stay put while the node is unreachable or not ready,
+      # with no time limit. They are pinned to research with local storage,
+      # so evicting them can't move them anywhere; it would only stop
+      # running jobs once the node reconnects after a WAN outage.
+      tolerations: &research-pinned-tolerations
+        - key: dedicated
+          operator: Equal
+          value: research
+          effect: NoSchedule
+        - key: node.kubernetes.io/unreachable
+          operator: Exists
+          effect: NoExecute
+        - key: node.kubernetes.io/not-ready
+          operator: Exists
+          effect: NoExecute
 
   # Replaces the operator's default cgroup.conf: jobs are confined to the CPUs,
   # memory and devices they were allocated, so a job that did not ask for the
@@ -206,7 +220,7 @@ slurm:
           memory: 512Mi
     podSpec:
       nodeSelector: *research-node
-      tolerations: *research-tolerations
+      tolerations: *research-pinned-tolerations
 
   accounting:
     enabled: true
@@ -227,7 +241,7 @@ slurm:
           memory: 512Mi
     podSpec:
       nodeSelector: *research-node
-      tolerations: *research-tolerations
+      tolerations: *research-pinned-tolerations
 
   loginsets:
     main:
@@ -281,7 +295,7 @@ slurm:
             readOnly: true
       podSpec:
         nodeSelector: *research-node
-        tolerations: *research-tolerations
+        tolerations: *research-pinned-tolerations
         volumes:
           - name: research
             persistentVolumeClaim:
@@ -346,7 +360,7 @@ slurm:
       podSpec:
         runtimeClassName: nvidia
         nodeSelector: *research-node
-        tolerations: *research-tolerations
+        tolerations: *research-pinned-tolerations
         volumes:
           - name: research
             persistentVolumeClaim:

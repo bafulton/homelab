@@ -36,7 +36,7 @@ OURS = {"key": KEY, "value": "nodeshutdown", "effect": "NoExecute"}
 
 
 class OutOfServiceTest(unittest.TestCase):
-    def run_script(self, nodes, conflict=()):
+    def run_script(self, nodes, conflict=(), exclude=""):
         with tempfile.TemporaryDirectory() as directory:
             root = pathlib.Path(directory)
             (root / "nodes.json").write_text(json.dumps({"items": nodes}))
@@ -61,6 +61,7 @@ else:
                 "PATH": f"{root}:{os.environ['PATH']}",
                 "FAKE_ROOT": directory,
                 "GRACE_SECONDS": "300",
+                "EXCLUDE_NODES": exclude,
             }
             result = subprocess.run(["sh", str(SCRIPT)], env=env, text=True,
                                     capture_output=True)
@@ -100,6 +101,19 @@ else:
         self.assertEqual(set(patches), {"back"})
         self.assertEqual(patches["back"]["spec"]["taints"], [other])
         self.assertEqual(patches["back"]["metadata"]["annotations"], {MARKER: None})
+
+    def test_excluded_nodes_are_never_tainted(self):
+        patches = self.run_script([
+            node("research", ready="Unknown", since=600),
+            node("dead", ready="Unknown", since=600),
+        ], exclude="research other")
+        self.assertEqual(set(patches), {"dead"})
+
+    def test_excluded_node_still_loses_an_earlier_taint(self):
+        patches = self.run_script([
+            node("research", taints=[OURS], annotations={MARKER: ago(600)}),
+        ], exclude="research")
+        self.assertEqual(patches["research"]["spec"]["taints"], [])
 
     def test_conflicting_patch_is_skipped(self):
         patches = self.run_script([

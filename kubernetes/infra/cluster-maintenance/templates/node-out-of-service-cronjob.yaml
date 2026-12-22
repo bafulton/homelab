@@ -42,6 +42,8 @@ spec:
               env:
                 - name: GRACE_SECONDS
                   value: {{ .Values.nodeOutOfService.graceSeconds | quote }}
+                - name: EXCLUDE_NODES
+                  value: {{ join " " (.Values.nodeOutOfService.excludeNodes | default list) | quote }}
               volumeMounts:
                 - name: script
                   mountPath: /scripts

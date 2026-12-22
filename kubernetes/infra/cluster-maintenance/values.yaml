@@ -29,6 +29,12 @@ nodeOutOfService:
   enabled: true
   schedule: "* * * * *"              # every minute
   graceSeconds: 300                  # Ready=Unknown this long before acting
+  # Never marked out of service: their pods are pinned to them with local
+  # storage, so there is nowhere to move them, and the force-delete would
+  # only stop their work when the node reconnects.
+  # research: Slurm jobs run for days and must survive a WAN outage.
+  excludeNodes:
+    - research
 
 # Keeps the two CoreDNS replicas on different nodes. See README.
 corednsSpread:

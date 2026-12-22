@@ -71,6 +71,10 @@ taint within a minute.
   both tuppr's Talos upgrades and `talos/scripts/safe-reboot-node.sh` cordon
   and drain before rebooting. Kubernetes upgrades restart kubelets without a
   reboot and finish well inside the grace period.
+- **Pinned nodes:** nodes in `excludeNodes` are never tainted. Their pods
+  are pinned to them with local storage, so they can't move, and the
+  force-delete would only stop them once the node reconnects. `research` is
+  excluded so Slurm jobs survive a WAN outage.
 - **Only its own taint:** the job records each taint it adds in the
   `homelab.io/out-of-service-since` annotation and removes only those. An
   out-of-service taint added by hand stays until you remove it.
