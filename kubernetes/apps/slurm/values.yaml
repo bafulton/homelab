@@ -260,10 +260,10 @@ slurm:
   loginsets:
     main:
       login:
-        # Slinky's login image plus rsync, without sssd (images/slurm).
+        # Shared scientific tools from images/slurm on login and compute.
         image:
           repository: ghcr.io/bafulton/slurm-login
-          tag: "1.1.0"
+          tag: "1.2.1"
         resources:
           # Shells, editors and VS Code Remote servers for every connected
           # researcher.
@@ -353,6 +353,9 @@ slurm:
       # POD_MEMORY (25.5 GiB); the container's extra 512 MiB is for slurmd
       # and slurmstepd.
       slurmd:
+        image:
+          repository: ghcr.io/bafulton/slurm-worker
+          tag: "1.2.1"
         resources:
           requests:
             cpu: "13"

@@ -11,8 +11,8 @@ runs on `research`, pinned there by `nodeSelector`:
 | Component | What it is |
 |---|---|
 | `slurm-controller` | slurmctld, the scheduler. State on `slurm-state` |
-| `slurm-worker-gpu` | One slurmd: the compute node, with the GPU. Scaled to zero while idle |
-| `slurm-login-main` | The login node: sshd plus the Slurm client tools, from `images/slurm` (Slinky's login image plus rsync, without sssd) |
+| `slurm-worker-gpu` | One slurmd with the GPU and [scientific tools](../../../images/README.md#slurm-images). Scaled to zero while idle |
+| `slurm-login-main` | SSH, Slurm clients and the same scientific tools as the worker |
 | `slurm-accounting` + `slurm-mariadb` | slurmdbd and its database: job history for `sacct` |
 | `slurm-restapi` | slurmrestd, which the operator talks to |
 
