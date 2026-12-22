@@ -1,0 +1,99 @@
+# Scales the GPU worker between zero and one replica from the job queue, so an
+# idle Slurm cluster doesn't hold the research node. KEDA polls slurmrestd and
+# counts busy jobs in the worker's partition; see README.md ("Autoscaling").
+{{- with .Values.autoscaling }}
+{{- $url := printf "http://slurm-restapi.%s.svc.cluster.local:6820/slurm/%s/jobs" $.Release.Namespace .apiVersion }}
+{{- $jobs := printf "jobs.#(partition==%q)#" .partition }}
+# A JWT for slurmrestd, minted and rotated by the slurm-operator, for the
+# unprivileged `nobody`: it is not a Slurm operator or administrator. Anyone
+# who can read Secrets here can already read slurm-auth-jwt, the key that
+# mints tokens for any user, so this one adds no access.
+apiVersion: slinky.slurm.net/v1beta1
+kind: Token
+metadata:
+  name: keda
+  namespace: {{ $.Release.Namespace }}
+spec:
+  username: nobody
+  jwtKeyRef:
+    name: slurm-auth-jwt
+    key: jwt.key
+  lifetime: {{ .tokenLifetime }}
+  refresh: true
+  secretRef:
+    name: slurm-token-keda
+    key: SLURM_JWT
+---
+apiVersion: keda.sh/v1alpha1
+kind: TriggerAuthentication
+metadata:
+  name: slurm-restapi
+  namespace: {{ $.Release.Namespace }}
+spec:
+  secretTargetRef:
+    - parameter: token
+      name: slurm-token-keda
+      key: SLURM_JWT
+---
+apiVersion: keda.sh/v1alpha1
+kind: ScaledObject
+metadata:
+  name: {{ .nodeSet }}
+  namespace: {{ $.Release.Namespace }}
+spec:
+  scaleTargetRef:
+    apiVersion: slinky.slurm.net/v1beta1
+    kind: NodeSet
+    name: {{ .nodeSet }}
+  pollingInterval: {{ .pollingInterval }}
+  # Seconds every trigger must read zero, after the last busy job, before the
+  # worker goes. A new job during that time resets it.
+  cooldownPeriod: {{ .idleSeconds }}
+  idleReplicaCount: 0
+  minReplicaCount: 1
+  maxReplicaCount: 1
+  # A trigger that fails (slurmrestd down, an unreadable response) reports
+  # nothing, which isn't "idle": hold the current replica count until the
+  # queue can be read again.
+  fallback:
+    failureThreshold: 3
+    replicas: 1
+    behavior: currentReplicas
+  # Any active trigger keeps the worker; each counts one kind of busy job.
+  triggers:
+    # Running, including a job whose node is still starting (CONFIGURING).
+    - type: metrics-api
+      name: running
+      metricType: Value
+      metadata:
+        url: {{ $url | quote }}
+        valueLocation: {{ printf "%s|#(job_state.#(==\"RUNNING\"))#|#" $jobs | quote }}
+        targetValue: "1"
+        authMode: bearer
+      authenticationRef:
+        name: slurm-restapi
+    # Finished, while slurmd still cleans up after it.
+    - type: metrics-api
+      name: completing
+      metricType: Value
+      metadata:
+        url: {{ $url | quote }}
+        valueLocation: {{ printf "%s|#(job_state.#(==\"COMPLETING\"))#|#" $jobs | quote }}
+        targetValue: "1"
+        authMode: bearer
+      authenticationRef:
+        name: slurm-restapi
+    # Pending, unless waiting is the job's own choice or a limit no worker
+    # would lift: held, waiting on a dependency or a start time, or over an
+    # account, QOS or partition limit.
+    - type: metrics-api
+      name: pending
+      metricType: Value
+      metadata:
+        url: {{ $url | quote }}
+        valueLocation: {{ printf "%s|#(job_state.0==\"PENDING\")#|#(hold==false)#|#(state_reason!%%\"Dependency*\")#|#(state_reason!=\"BeginTime\")#|#(state_reason!%%\"Assoc*\")#|#(state_reason!%%\"QOS*\")#|#(state_reason!%%\"Partition*\")#|#(state_reason!=\"BadConstraints\")#|#" $jobs | quote }}
+        targetValue: "1"
+        authMode: bearer
+      authenticationRef:
+        name: slurm-restapi
+{{- end }}

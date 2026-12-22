@@ -18,6 +18,9 @@ spec:
       labels:
         app.kubernetes.io/name: node-health
     spec:
+      # Above research-compute: a Slurm worker scaling up never evicts it
+      # (infra/priority-classes).
+      priorityClassName: node-agent
       # Tolerate all taints to run on ALL nodes including control plane
       tolerations:
         - effect: NoSchedule

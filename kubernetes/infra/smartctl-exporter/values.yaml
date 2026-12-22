@@ -7,6 +7,9 @@ podSecurity:
   warn: privileged
 
 prometheus-smartctl-exporter:
+  # Above research-compute: a Slurm worker scaling up never evicts it
+  # (infra/priority-classes).
+  priorityClassName: node-agent
   # Use community multi-arch image (official image is amd64-only)
   # https://github.com/prometheus-community/smartctl_exporter/issues/105
   image:

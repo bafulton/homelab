@@ -131,6 +131,9 @@ k8s-infra:
             - targets: ["volsync-metrics.volsync-system.svc.cluster.local:8443"]
 
   otelAgent:
+    # Above research-compute: a Slurm worker scaling up never evicts it
+    # (infra/priority-classes).
+    priorityClassName: node-agent
     resources:
       requests:
         memory: 128Mi

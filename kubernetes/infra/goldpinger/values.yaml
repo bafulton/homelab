@@ -6,6 +6,9 @@ namespace: goldpinger
 # (cross-location), so a broken or blackholed path shows up immediately as a
 # red / high-RTT edge.
 goldpinger:
+  # Above research-compute: a Slurm worker scaling up never evicts it
+  # (infra/priority-classes).
+  priorityClassName: node-agent
   # fullnameOverride so the Service name is deterministic (the gateway-route below
   # targets it by name).
   fullnameOverride: goldpinger

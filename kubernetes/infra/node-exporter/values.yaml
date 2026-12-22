@@ -7,6 +7,9 @@ podSecurity:
   warn: privileged
 
 prometheus-node-exporter:
+  # Above research-compute: a Slurm worker scaling up never evicts it
+  # (infra/priority-classes).
+  priorityClassName: node-agent
   # Prometheus annotations for auto-discovery by signoz-k8s-infra
   podAnnotations:
     prometheus.io/scrape: "true"

@@ -23,6 +23,7 @@ spec:
         app.kubernetes.io/name: mariadb
         app.kubernetes.io/instance: slurm-mariadb
     spec:
+      priorityClassName: {{ .Values.slurm.priorityClass.name }}
       nodeSelector:
         kubernetes.io/hostname: research
       # Stays put while research is unreachable, like the Slurm pods

@@ -6,12 +6,12 @@ tools (`sbatch`, `srun`, `squeue`, `scancel`, `sacct`).
 
 Slinky's [slurm-operator](../../infra/slurm-operator/README.md) turns the
 resources this chart's `slurm` dependency renders into pods. Everything here
-runs on `research`:
+runs on `research`, pinned there by `nodeSelector`:
 
 | Component | What it is |
 |---|---|
 | `slurm-controller` | slurmctld, the scheduler. State on `slurm-state` |
-| `slurm-worker-gpu` | One slurmd: the compute node, with the GPU |
+| `slurm-worker-gpu` | One slurmd: the compute node, with the GPU. Scaled to zero while idle |
 | `slurm-login-main` | The login node: sshd plus the Slurm client tools, from `images/slurm` (Slinky's login image plus rsync, without sssd) |
 | `slurm-accounting` + `slurm-mariadb` | slurmdbd and its database: job history for `sacct` |
 | `slurm-restapi` | slurmrestd, which the operator talks to |
@@ -31,6 +31,51 @@ One Slurm node, partition `main` (the default, no time limit):
 
 A job asking for more than is free waits in the queue (`squeue` shows
 `Resources`); one asking for more than the node has is rejected at submission.
+
+## Autoscaling
+
+The worker runs only while there is work for it. Between jobs the research
+node is an ordinary worker that any workload can use, and the worker takes it
+back when a job arrives.
+
+[KEDA](../../infra/keda/README.md) (`templates/autoscaling.yaml`) polls
+slurmrestd every 30 seconds and counts the busy jobs in `main`:
+
+- **running**, including a job whose node is still starting;
+- **completing**, while slurmd cleans up after a job;
+- **pending**, unless the job is held, waiting on a dependency or a start
+  time (`--begin`), or over an account, QOS or partition limit: jobs a worker
+  wouldn't start.
+
+When any count is above zero, the NodeSet has one replica. When all have read
+zero for 1,800 seconds (`autoscaling.idleSeconds`), it goes to zero; a job in
+that time resets the wait. If the queue can't be read (slurmrestd down, an
+unreadable response, an expired token), KEDA holds the current replica count
+rather than treating the silence as idle.
+
+**Cold start.** A job submitted with no worker waits in the queue with reason
+`ReqNodeNotAvail` (or `Resources`) while the worker starts. The worker pod
+runs at the `research-compute` priority (all Slurm pods do; see
+[priority-classes](../../infra/priority-classes/README.md)), so the scheduler
+evicts whatever ordinary workloads are on the node to fit it. The job starts
+once they have shut down, within their termination grace periods, and slurmd
+has registered.
+
+**Scale-down.** The operator drains `gpu-0` and waits for it to be idle
+before deleting the pod. `pruneSlurmNodeRecords: Never` keeps `gpu-0`
+defined while there are zero replicas, so a job asking for more than the node
+has is still rejected at submission.
+
+KEDA owns the NodeSet's replica count: `values.yaml` sets none, and Argo CD
+ignores `/spec/replicas`. Its JWT for slurmrestd is a slurm-operator `Token`
+for `nobody`, rotated daily into the `slurm-token-keda` Secret.
+
+To see what KEDA sees:
+
+```sh
+kubectl -n slurm get scaledobject slurm-worker-gpu   # READY, ACTIVE, FALLBACK
+kubectl -n slurm get nodeset slurm-worker-gpu        # DESIRED, IDLE, ALLOCATED
+```
 
 ## Login endpoint
 
@@ -157,4 +202,5 @@ For network policies, every flow the cluster needs:
 | slurmdbd, dump job | MariaDB | 3306 |
 | compute | login (interactive `srun`) | 60001-60100 |
 | operator (`slinky`) | slurmrestd, slurmctld | 6820, 6817 |
+| KEDA operator (`keda`) | slurmrestd | 6820 |
 | VolSync movers | Garage | 3900 |

@@ -30,6 +30,12 @@ ignoreDifferences:
     name: slurm-auth-jwt
     jsonPointers:
       - /data
+  # KEDA sets the GPU worker's replica count (templates/autoscaling.yaml).
+  - group: slinky.slurm.net
+    kind: NodeSet
+    name: slurm-worker-gpu
+    jsonPointers:
+      - /spec/replicas
 
 login:
   # The tailnet entry point: slurm.catfish-mountain.ts.net. The tag is the
@@ -41,6 +47,17 @@ login:
   # The LoginSet whose pods serve SSH. The slurm chart names it
   # <release>-login-<loginsets key>, so this is the "main" LoginSet.
   loginSetName: slurm-login-main
+
+# Scale the GPU worker to zero when no jobs need it (templates/autoscaling.yaml).
+autoscaling:
+  nodeSet: slurm-worker-gpu
+  partition: main
+  # slurmrestd's API version, as in /slurm/<version>/jobs.
+  apiVersion: v0.0.45
+  pollingInterval: 30
+  # How long the worker stays after the last busy job.
+  idleSeconds: 1800
+  tokenLifetime: 24h
 
 # The job history database (slurmdbd's MariaDB). templates/mariadb.yaml.
 mariadb:
@@ -146,6 +163,14 @@ bitwarden-secret:
 
 slurm:
   clusterName: research
+
+  # Every Slurm pod runs above ordinary workloads, so the worker preempts
+  # them on the research node, and never preempts the controller it needs.
+  # The class belongs to infra/priority-classes.
+  priorityClass:
+    enabled: true
+    create: false
+    name: research-compute
 
   # Settings the operator does not generate. Resources are tracked by cgroups
   # and allocated per CPU thread and MiB, so the 16 CPUs match `nproc`.
@@ -330,7 +355,7 @@ slurm:
 
   nodesets:
     gpu:
-      replicas: 1
+      # No replicas: KEDA sets them (templates/autoscaling.yaml).
       # One GPU, and the CPU and memory of the Slurm node. With no CPU limit
       # Slurm offers all 16 CPU threads; the request keeps the rest of the
       # node's pods their share under load. Jobs get POD_MEMORY (26 GiB);

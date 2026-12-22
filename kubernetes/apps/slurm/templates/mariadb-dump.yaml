@@ -19,6 +19,7 @@ spec:
       template:
         spec:
           restartPolicy: Never
+          priorityClassName: {{ .Values.slurm.priorityClass.name }}
           nodeSelector:
             kubernetes.io/hostname: research
           tolerations:
