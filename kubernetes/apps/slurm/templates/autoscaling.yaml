@@ -49,6 +49,10 @@ spec:
   # Seconds every trigger must read zero, after the last busy job, before the
   # worker goes. A new job during that time resets it.
   cooldownPeriod: {{ .idleSeconds }}
+  # The cooldown only counts from a trigger's last activity. Without this, a
+  # newly created ScaledObject that finds the queue empty scales to zero at
+  # once, however recently the last job finished.
+  initialCooldownPeriod: {{ .idleSeconds }}
   idleReplicaCount: 0
   minReplicaCount: 1
   maxReplicaCount: 1
