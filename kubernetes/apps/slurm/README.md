@@ -25,8 +25,10 @@ One Slurm node, partition `main` (the default, no time limit):
   that stay while the worker runs (node agents, Longhorn, the Slurm control
   plane), with room for one of them to roll over.
 - **25.5 GiB for jobs.** The container's memory request and limit are 26 GiB.
-  `POD_MEMORY` gives jobs 25.5 GiB of it and leaves the rest to slurmd and
-  slurmstepd. A job that doesn't ask for memory gets 1 GiB per CPU.
+  Slurm offers jobs 25.5 GiB of it (`RealMemory=26112` in the NodeSet's
+  `extraConf`) and leaves the rest to slurmd and slurmstepd, so a job asking
+  for more is rejected at submission rather than killed at the container's
+  limit. A job that doesn't ask for memory gets 1 GiB per CPU.
 
 Adding a pod to research that runs at or above `research-compute` (a node
 agent, say) takes from that headroom: check that the worker still fits

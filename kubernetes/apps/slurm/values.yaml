@@ -439,13 +439,16 @@ slurm:
             subPath: results
           - name: scratch
             mountPath: /scratch
-      # RealMemory is fixed a little under the 31,805 MiB slurmd detects.
-      # gpu-0's record outlives the pod (pruneSlurmNodeRecords: Never), and
-      # Slurm marks a node INVALID when it registers with less memory than
-      # its record: a Talos kernel that reserves a few MiB more would
-      # otherwise take it out of service after an upgrade. Jobs get
-      # POD_MEMORY either way.
-      extraConf: Gres=gpu:1 RealMemory=31000
+      # RealMemory is what Slurm allocates to jobs: the container's 26 GiB
+      # less slurmd's 512 MiB (POD_MEMORY above). slurmd detects the whole
+      # host (31,805 MiB), so without it Slurm would accept jobs the
+      # container's limit then kills. Fixed well under the detected memory,
+      # it also survives a Talos kernel that reserves a few MiB more: gpu-0's
+      # record outlives the pod (pruneSlurmNodeRecords: Never), and Slurm
+      # marks a node INVALID when it registers with less than its record.
+      # Changing it takes a fresh record: with the worker up and idle,
+      # `scontrol delete nodename=gpu-0`, then delete the worker pod.
+      extraConf: Gres=gpu:1 RealMemory=26112
       podSpec:
         runtimeClassName: nvidia
         nodeSelector: *research-node
