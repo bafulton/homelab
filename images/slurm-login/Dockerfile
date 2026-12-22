@@ -13,7 +13,7 @@
 #
 # The base's Slurm version must match the slurm chart's other images. Renovate
 # updates this FROM in the same group as the Slinky charts (renovate.json).
-FROM ghcr.io/slinkyproject/login:26.05-ubuntu26.04
+FROM ghcr.io/slinkyproject/login:26.11-ubuntu26.04
 
 RUN apt-get update \
     && apt-get install -y --no-install-recommends rsync \
