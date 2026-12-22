@@ -62,22 +62,6 @@ jobs:
               exit 1
             fi
             next="${BASH_REMATCH[1]}.${BASH_REMATCH[2]}.$((BASH_REMATCH[3] + 1))"
-            if [ "$image" = slurm ]; then
-              # Slinky's release-series tags also move on patch releases.
-              # Query the actual package, without mounting the checkout or token.
-              base=$(awk '$1=="FROM" && $2 ~ /^ghcr.io\/slinkyproject\/slurmd:/ {print $2}' images/slurm/Dockerfile)
-              version=$(docker run --rm --pull=always --network=none --entrypoint dpkg-query \
-                "$base" -W -f='${Version}' slurm-smd)
-              [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+-[0-9]+$ ]] || exit 1
-              tag="slurm-${version//./-}"
-              lock=images/slurm/seff.sha256
-              if ! grep -Fq "  $tag.tgz" "$lock"; then
-                curl -fsSL --connect-timeout 10 --max-time 90 --retry 3 "https://codeload.github.com/SchedMD/slurm/tar.gz/refs/tags/$tag" \
-                  -o "$RUNNER_TEMP/$tag.tgz"
-                (cd "$RUNNER_TEMP" && sha256sum "$tag.tgz") > "$lock"
-                git add "$lock"
-              fi
-            fi
             echo "$next" > "images/$image/VERSION"
             git add "images/$image/VERSION"
             bumped+=("$image $old -> $next")

@@ -45,10 +45,7 @@ Leave it unloaded for threaded jobs.
 On the first of each month at 06:17 UTC the version bot bumps the shared
 patch version on main. The normal release workflow pulls the bases again and
 builds both images without Docker layer cache so Ubuntu packages refresh.
-The bot also checks the worker's installed Slurm version on Renovate image
-changes and monthly runs. When it changes, the bot updates `seff.sha256`
-for the corresponding SchedMD source archive. Both builds verify that archive
-against the exact installed version. CI checks the image release series
+CI checks the image release series
 against the cluster chart. Review chart and base updates together.
 
 Renovate groups the custom image tags once both are in the chart. Merge
