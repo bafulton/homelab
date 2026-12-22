@@ -47,7 +47,7 @@
             },
             "groupBy": [
               {
-                "name": "instance",
+                "name": "k8s.node.name",
                 "signal": "",
                 "fieldContext": "attribute",
                 "fieldDataType": "string"
@@ -55,7 +55,8 @@
             ],
             "having": {
               "expression": ""
-            }
+            },
+            "legend": "{{k8s.node.name}}"
           }
         }
       ],
@@ -80,6 +81,6 @@
   },
   "annotations": {
     "description": "Node temperature is above 85°C",
-    "summary": "High temperature detected on node"
+    "summary": "High temperature detected on $k8s.node.name"
   }
 }
