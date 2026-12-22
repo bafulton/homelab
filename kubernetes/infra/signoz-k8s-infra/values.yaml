@@ -129,6 +129,18 @@ k8s-infra:
             insecure_skip_verify: true
           static_configs:
             - targets: ["volsync-metrics.volsync-system.svc.cluster.local:8443"]
+        # slurmctld's OpenMetrics, one path per job, on its own port. Feeds
+        # the Slurm alerts in kubernetes/apps/slurm/values.yaml.
+        - job_name: slurm-jobs
+          scrape_interval: 60s
+          metrics_path: /metrics/jobs
+          static_configs:
+            - targets: ["slurm-controller.slurm.svc.cluster.local:6817"]
+        - job_name: slurm-nodes
+          scrape_interval: 60s
+          metrics_path: /metrics/nodes
+          static_configs:
+            - targets: ["slurm-controller.slurm.svc.cluster.local:6817"]
 
   otelAgent:
     # Above research-compute: a Slurm worker scaling up never evicts it

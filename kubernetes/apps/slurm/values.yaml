@@ -150,6 +150,59 @@ bitwarden-secret:
         AWS_SECRET_ACCESS_KEY: "154f9f3f-ec4f-40d8-8ae1-b4e701515074"
         RESTIC_PASSWORD: "c269bac3-9ea9-4463-b24c-b41e0025330d"
 
+# From slurmctld's OpenMetrics (MetricsType below), scraped by SigNoz, and
+# kube-state-metrics. The worker scales to zero while idle, and gpu-0 is then
+# drained and down by design, so these alert on effects rather than node
+# states. See README "Monitoring".
+signoz-alerts:
+  alerts:
+    - name: Slurm Queue Stalled
+      description: >-
+        Slurm jobs have been pending for 30 minutes with none running: the
+        worker can't start (check the slurm-worker-gpu pod's events) or gpu-0
+        is drained by hand. Maintenance waiting on jobs doesn't trigger it,
+        since those jobs are still running.
+      severity: warning
+      type: promql
+      query: 'max(slurm_jobs_pending) > 0 and max(slurm_jobs_running) == 0'
+      op: ">"
+      threshold: 0
+      for: 30m0s
+    - name: Slurm Job Lost To Node Failure
+      description: >-
+        A Slurm job ended in NODE_FAIL: its node went away while it ran. It
+        requeues unless submitted with --no-requeue; see README "Maintenance
+        and outages".
+      severity: warning
+      type: promql
+      query: 'max(slurm_jobs_node_failed)'
+      op: ">"
+      threshold: 0
+      # Slurm forgets finished jobs after MinJobAge (300s), so the window
+      # stays well inside that.
+      for: 2m0s
+    - name: Slurm Jobs Stuck Completing
+      description: >-
+        A Slurm job has been completing for 15 minutes; usually a process
+        that won't die. Check `squeue -t CG` and the slurmd logs.
+      severity: warning
+      type: promql
+      query: 'max(slurm_jobs_completing)'
+      op: ">"
+      threshold: 0
+      for: 15m0s
+    - name: Slurm Controller Down
+      description: >-
+        slurmctld has been down for 10 minutes. Running jobs carry on, but
+        nothing new starts and their state is unknown, so maintenance on
+        research waits.
+      severity: critical
+      type: promql
+      query: 'max by (namespace, statefulset) (kube_statefulset_status_replicas_ready{namespace="slurm",statefulset="slurm-controller"})'
+      op: "<"
+      threshold: 1
+      for: 10m0s
+
 slurm:
   clusterName: research
 
