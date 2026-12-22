@@ -232,7 +232,7 @@ slurm:
   loginsets:
     main:
       login:
-        # Slinky's login image plus rsync, without sssd (images/slurm-login).
+        # Slinky's login image plus rsync, without sssd (images/slurm).
         image:
           repository: ghcr.io/bafulton/slurm-login
           tag: "1.1.0"
