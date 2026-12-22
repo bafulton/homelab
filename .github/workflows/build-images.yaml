@@ -5,12 +5,10 @@ on:
     branches: [main]
     paths:
       - 'images/**'
-      - 'kubernetes/apps/slurm/Chart.yaml'
       - '.github/workflows/build-images.yaml'
   pull_request:
     paths:
       - 'images/**'
-      - 'kubernetes/apps/slurm/Chart.yaml'
       - '.github/workflows/build-images.yaml'
   workflow_dispatch:
     inputs:
@@ -67,9 +65,6 @@ jobs:
             exit 1
           fi
 
-          if ! git diff --quiet "$BASE" "$HEAD_SHA" -- kubernetes/apps/slurm/Chart.yaml; then
-            echo "chart=true" >> "$GITHUB_OUTPUT"
-          fi
           selected=()
           for image in homelab-toolbox mdns-advertiser geyser-standalone game-ports route-mtu slurm; do
             if [ -z "$(git diff --name-only "$BASE" "$HEAD_SHA" -- "images/$image/")" ]; then
@@ -91,22 +86,18 @@ jobs:
           images=$(printf '%s\n' "${selected[@]}" | jq -Rsc 'split("\n") | map(select(length > 0))')
           echo "images=$images" >> "$GITHUB_OUTPUT"
 
-      - name: Check both Slurm bases against the controller release
-        if: contains(steps.changed.outputs.images, 'slurm-') || steps.changed.outputs.chart == 'true'
-        run: |
-          version=$(yq -er '.dependencies[] | select(.name == "slurm") | .version' kubernetes/apps/slurm/Chart.yaml)
-          release=$(helm show chart oci://ghcr.io/slinkyproject/charts/slurm --version "$version" | yq -er '.appVersion')
-          for role in login slurmd; do
-            base=$(awk -v image="ghcr.io/slinkyproject/$role:" '$1=="FROM" && index($2,image)==1 {print $2}' images/slurm/Dockerfile)
-            if [[ "$base" != "ghcr.io/slinkyproject/$role:$release-"* ]]; then
-              echo "::error::Slurm chart $version requires $role $release, found $base"
-              exit 1
-            fi
-          done
+  # PRs have a standalone check. Recheck before publishing Slurm images,
+  # including manual releases and the scheduled version bump.
+  slurm-compatibility:
+    needs: select
+    if: github.event_name != 'pull_request' && contains(needs.select.outputs.images, 'slurm-')
+    uses: ./.github/workflows/slurm-compatibility.yaml
 
   build:
-    needs: select
-    if: needs.select.outputs.images != '[]'
+    needs: [select, slurm-compatibility]
+    if: >-
+      !cancelled() && !failure() &&
+      needs.select.outputs.images != '[]'
     runs-on: ubuntu-latest
     permissions:
       contents: read
