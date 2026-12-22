@@ -196,14 +196,18 @@ slurm:
       nodeSelector: &research-node
         kubernetes.io/hostname: research
       # The Slurm pods stay put while the node is unreachable or not ready,
-      # with no time limit. They are pinned to research with local storage,
-      # so evicting them can't move them anywhere; it would only stop
-      # running jobs once the node reconnects after a WAN outage.
+      # with no time limit, and through cluster-maintenance's out-of-service
+      # taint. They are pinned to research with local storage, so evicting
+      # them can't move them anywhere; it would only stop running jobs once
+      # the node reconnects after a WAN outage.
       tolerations: &research-pinned-tolerations
         - key: node.kubernetes.io/unreachable
           operator: Exists
           effect: NoExecute
         - key: node.kubernetes.io/not-ready
+          operator: Exists
+          effect: NoExecute
+        - key: node.kubernetes.io/out-of-service
           operator: Exists
           effect: NoExecute
 
