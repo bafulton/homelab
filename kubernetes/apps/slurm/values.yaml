@@ -164,7 +164,10 @@ signoz-alerts:
         since those jobs are still running.
       severity: warning
       type: promql
-      query: 'max(slurm_jobs_pending) > 0 and max(slurm_jobs_running) == 0'
+      # 1 while jobs pend with none running, else 0. A filtering query (`a > 0
+      # and b == 0`) would return nothing in between, and the 30-minute
+      # window would see only its matching samples.
+      query: '(max(slurm_jobs_pending) > bool 0) * (max(slurm_jobs_running) == bool 0)'
       op: ">"
       threshold: 0
       for: 30m0s
