@@ -36,9 +36,8 @@ requests if not.
   allocated, so a job that didn't ask for the GPU can't open it.
 
 A job asking for more than is free waits in the queue (`squeue` shows
-`Resources`). One asking for more memory or GPUs than the node has is
-rejected at submission; one asking for more CPUs waits with reason
-`PartitionConfig` until cancelled, and never starts the worker.
+`Resources`). One asking for more than the node has (CPUs, memory or GPUs)
+is rejected at submission, whether or not the worker is running.
 
 ## Autoscaling
 
