@@ -183,6 +183,10 @@ slurm:
       DefMemPerCPU=1024
       # Fixed so that network policies can allow interactive srun.
       SrunPortRange=60001-60100
+      # OpenMetrics on slurmctld's own port (/metrics/jobs, /metrics/nodes,
+      # ...), scraped by SigNoz (kubernetes/infra/signoz-k8s-infra) for the
+      # Slurm alerts.
+      MetricsType=metrics/openmetrics
     persistence:
       existingClaim: slurm-controller-state
     slurmctld:
