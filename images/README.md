@@ -42,8 +42,17 @@ srun python3 simulation.py
 This optional module sets OpenBLAS and OpenMP to one thread per process.
 Leave it unloaded for threaded jobs.
 
-The seff source and its checksum in
-`install-seff.sh` must follow Slinky's Slurm major/minor version.
+On the first of each month at 06:17 UTC the version bot bumps the shared
+patch version on main. The normal release workflow pulls the bases again and
+builds both images without Docker layer cache so Ubuntu packages refresh.
+The bot also checks the worker's installed Slurm version on Renovate image
+changes and monthly runs. When it changes, the bot updates `seff.sha256`
+for the corresponding SchedMD source archive. Both builds verify that archive
+against the exact installed version. CI checks the image release series
+against the cluster chart. Review chart and base updates together.
+
+Renovate groups the custom image tags once both are in the chart. Merge
+deployment PRs manually when maintenance is safe for running jobs.
 
 Publish both tags and verify anonymous pulls before updating the Slurm chart.
 The worker package needs public visibility on its first release.

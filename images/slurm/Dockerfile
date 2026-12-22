@@ -20,8 +20,8 @@ COPY --from=uv /uv /uvx /usr/local/bin/
 
 # Slinky ships libslurm but omits seff and its Perl bindings. Build just
 # those bindings against the installed library, without Ubuntu's Slurm.
-COPY install-seff.sh /tmp/install-seff.sh
-RUN sh /tmp/install-seff.sh && rm /tmp/install-seff.sh
+COPY install-seff.sh seff.sha256 /tmp/
+RUN sh /tmp/install-seff.sh && rm /tmp/install-seff.sh /tmp/seff.sha256
 
 # Slurm initializes at Perl import time, even during a syntax check.
 RUN printf 'ClusterName=test\nSlurmctldHost=localhost\n' > /tmp/check-slurm.conf \

@@ -5,10 +5,12 @@ on:
     branches: [main]
     paths:
       - 'images/**'
+      - 'kubernetes/apps/slurm/Chart.yaml'
       - '.github/workflows/build-images.yaml'
   pull_request:
     paths:
       - 'images/**'
+      - 'kubernetes/apps/slurm/Chart.yaml'
       - '.github/workflows/build-images.yaml'
   workflow_dispatch:
     inputs:
@@ -65,6 +67,9 @@ jobs:
             exit 1
           fi
 
+          if ! git diff --quiet "$BASE" "$HEAD_SHA" -- kubernetes/apps/slurm/Chart.yaml; then
+            echo "chart=true" >> "$GITHUB_OUTPUT"
+          fi
           selected=()
           for image in homelab-toolbox mdns-advertiser geyser-standalone game-ports route-mtu slurm; do
             if [ -z "$(git diff --name-only "$BASE" "$HEAD_SHA" -- "images/$image/")" ]; then
@@ -85,6 +90,19 @@ jobs:
           done
           images=$(printf '%s\n' "${selected[@]}" | jq -Rsc 'split("\n") | map(select(length > 0))')
           echo "images=$images" >> "$GITHUB_OUTPUT"
+
+      - name: Check both Slurm bases against the controller release
+        if: contains(steps.changed.outputs.images, 'slurm-') || steps.changed.outputs.chart == 'true'
+        run: |
+          version=$(yq -er '.dependencies[] | select(.name == "slurm") | .version' kubernetes/apps/slurm/Chart.yaml)
+          release=$(helm show chart oci://ghcr.io/slinkyproject/charts/slurm --version "$version" | yq -er '.appVersion')
+          for role in login slurmd; do
+            base=$(awk -v image="ghcr.io/slinkyproject/$role:" '$1=="FROM" && index($2,image)==1 {print $2}' images/slurm/Dockerfile)
+            if [[ "$base" != "ghcr.io/slinkyproject/$role:$release-"* ]]; then
+              echo "::error::Slurm chart $version requires $role $release, found $base"
+              exit 1
+            fi
+          done
 
   build:
     needs: select
@@ -158,6 +176,9 @@ jobs:
         with:
           context: ${{ steps.meta.outputs.context }}
           build-args: ${{ steps.meta.outputs.args }}
+          # Always resolve the current Slurm patch and rerun apt on release.
+          pull: ${{ startsWith(matrix.image, 'slurm-') }}
+          no-cache: ${{ startsWith(matrix.image, 'slurm-') && github.event_name != 'pull_request' }}
           platforms: linux/amd64,linux/arm64
           push: ${{ github.event_name != 'pull_request' }}
           tags: |

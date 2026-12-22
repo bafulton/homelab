@@ -177,7 +177,17 @@
         "ghcr.io/slinkyproject/login",
         "ghcr.io/slinkyproject/slurmd"
       ],
-      "groupName": "slurm-operator"
+      "groupName": "slurm-operator",
+      "automerge": false
+    },
+    {
+      "description": "Review paired Slurm rollouts when the research node is idle",
+      "matchPackageNames": [
+        "ghcr.io/bafulton/slurm-login",
+        "ghcr.io/bafulton/slurm-worker"
+      ],
+      "groupName": "slurm-research-images",
+      "automerge": false
     },
     {
       "description": "MariaDB (Slurm's job history database): patch updates automerge; minor and major updates by hand, since MariaDB upgrades its data files in place and cannot go back. Check that the daily dump in slurm-state is recent before merging",

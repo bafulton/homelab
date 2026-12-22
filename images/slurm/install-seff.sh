@@ -1,19 +1,14 @@
 #!/bin/sh
 set -eu
-version=26.05.6
-sha256=a36aa250f506989bb13abec1279026f16af3a423d376453790df4ca7efc42bee
+# The version bot pins the archive checksum for the exact Slurm package.
 installed=$(dpkg-query -W -f='${Version}' slurm-smd)
-[ "${installed%.*}" = "${version%.*}" ] || {
-    echo "Update seff source for Slurm $installed" >&2
-    exit 1
-}
+tag=slurm-$(echo "$installed" | tr . -)
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
 cd "$work"
-tag=slurm-$(echo "$version" | tr . -)-1
-curl -fsSL --connect-timeout 10 --max-time 90 --retry 3 "https://codeload.github.com/SchedMD/slurm/tar.gz/refs/tags/$tag" -o source.tgz
-echo "$sha256  source.tgz" | sha256sum -c -
-python3 -m tarfile -e source.tgz .
+curl -fsSL --connect-timeout 10 --max-time 90 --retry 3 "https://codeload.github.com/SchedMD/slurm/tar.gz/refs/tags/$tag" -o "$tag.tgz"
+sha256sum -c /tmp/seff.sha256
+python3 -m tarfile -e "$tag.tgz" .
 cd "slurm-$tag"
 ./configure --quiet --disable-slurmrestd --without-munge --prefix=/usr --libdir="/usr/lib/$(gcc -print-multiarch)"
 for module in libslurm libslurmdb; do
