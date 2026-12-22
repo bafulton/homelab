@@ -12,7 +12,7 @@ runs on `research`:
 |---|---|
 | `slurm-controller` | slurmctld, the scheduler. State on `slurm-state` |
 | `slurm-worker-gpu` | One slurmd: the compute node, with the GPU |
-| `slurm-login-main` | The login node: sshd plus the Slurm client tools, from `images/slurm-login` (Slinky's login image plus rsync) |
+| `slurm-login-main` | The login node: sshd plus the Slurm client tools, from `images/slurm-login` ;|
 | `slurm-accounting` + `slurm-mariadb` | slurmdbd and its database: job history for `sacct` |
 | `slurm-restapi` | slurmrestd, which the operator talks to |
 
