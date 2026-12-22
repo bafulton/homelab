@@ -169,11 +169,12 @@
       "automerge": false
     },
     {
-      "description": "Slinky's slurm-operator chart, its CRDs and the slurm cluster chart in one PR (the operator expects the CRDs and cluster chart of its own release).",
+      "description": "Slinky's slurm-operator chart, its CRDs, the slurm cluster chart and the login image's base (images/slurm-login) in one PR (the operator expects the CRDs and cluster chart of its own release, and the login node's Slurm must match the cluster's).",
       "matchDepNames": [
         "slurm-operator",
         "slurm-operator-crds",
-        "slurm"
+        "slurm",
+        "ghcr.io/slinkyproject/login"
       ],
       "groupName": "slurm-operator"
     },
