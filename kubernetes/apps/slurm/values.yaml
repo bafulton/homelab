@@ -235,7 +235,7 @@ slurm:
         # Slinky's login image plus rsync, without sssd (images/slurm-login).
         image:
           repository: ghcr.io/bafulton/slurm-login
-          tag: "1.1.0"
+          tag: "1.1.1"
         resources:
           # Shells, editors and VS Code Remote servers for every connected
           # researcher.
