@@ -23,6 +23,7 @@ on:
           - game-ports
           - route-mtu
           - slurm-login
+          - slurm-worker
 
 concurrency:
   # Serialize releases across refs so two manual/push runs cannot both pass
@@ -65,7 +66,7 @@ jobs:
           fi
 
           selected=()
-          for image in homelab-toolbox mdns-advertiser geyser-standalone game-ports route-mtu slurm-login; do
+          for image in homelab-toolbox mdns-advertiser geyser-standalone game-ports route-mtu slurm; do
             if [ -z "$(git diff --name-only "$BASE" "$HEAD_SHA" -- "images/$image/")" ]; then
               continue
             fi
@@ -75,14 +76,28 @@ jobs:
               echo "::error file=images/$image/VERSION::images/$image changed without a new VERSION"
               exit 1
             fi
-            selected+=("$image")
+            # Both Slurm roles share one recipe and release version.
+            if [ "$image" = slurm ]; then
+              selected+=(slurm-login slurm-worker)
+            else
+              selected+=("$image")
+            fi
           done
           images=$(printf '%s\n' "${selected[@]}" | jq -Rsc 'split("\n") | map(select(length > 0))')
           echo "images=$images" >> "$GITHUB_OUTPUT"
 
-  build:
+  # PRs have a standalone check. Recheck before publishing Slurm images,
+  # including manual releases and the scheduled version bump.
+  slurm-compatibility:
     needs: select
-    if: needs.select.outputs.images != '[]'
+    if: github.event_name != 'pull_request' && contains(needs.select.outputs.images, 'slurm-')
+    uses: ./.github/workflows/slurm-compatibility.yaml
+
+  build:
+    needs: [select, slurm-compatibility]
+    if: >-
+      !cancelled() && !failure() &&
+      needs.select.outputs.images != '[]'
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -97,9 +112,17 @@ jobs:
       - name: Read image version
         id: meta
         run: |
-          VERSION=$(tr -d '[:space:]' < "images/${{ matrix.image }}/VERSION")
+          image="${{ matrix.image }}"
+          case "$image" in
+            slurm-login|slurm-worker)
+              echo "args=ROLE=${image#slurm-}" >> "$GITHUB_OUTPUT"
+              image=slurm
+              ;;
+          esac
+          echo "context=images/$image" >> "$GITHUB_OUTPUT"
+          VERSION=$(tr -d '[:space:]' < "images/$image/VERSION")
           if [ -z "$VERSION" ]; then
-            echo "::error::images/${{ matrix.image }}/VERSION is empty"
+            echo "::error::images/$image/VERSION is empty"
             exit 1
           fi
           echo "version=$VERSION" >> "$GITHUB_OUTPUT"
@@ -142,7 +165,11 @@ jobs:
       - name: Build and push
         uses: docker/build-push-action@v7
         with:
-          context: images/${{ matrix.image }}
+          context: ${{ steps.meta.outputs.context }}
+          build-args: ${{ steps.meta.outputs.args }}
+          # Always resolve the current Slurm patch and rerun apt on release.
+          pull: ${{ startsWith(matrix.image, 'slurm-') }}
+          no-cache: ${{ startsWith(matrix.image, 'slurm-') && github.event_name != 'pull_request' }}
           platforms: linux/amd64,linux/arm64
           push: ${{ github.event_name != 'pull_request' }}
           tags: |

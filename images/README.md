@@ -10,7 +10,52 @@ Images built from this repo and published to GHCR by
 | `geyser-standalone` | Java 25 JRE + a pinned Geyser Standalone build | minecraft-gateway |
 | `game-ports` | python + `kubernetes` + `game_ports.py` | game-ports |
 | `route-mtu` | static Go CNI plugin and installer | Talos Flannel init container |
-| `slurm-login` | Slinky's Slurm login image + `rsync`, without sssd | slurm (login node) |
+| `slurm-login` | Slinky login with rsync and scientific tools, without sssd startup | slurm (login node) |
+| `slurm-worker` | Slinky slurmd with the same scientific tools | slurm (compute node) |
+
+## Slurm images
+
+Both images share [one Dockerfile](slurm/Dockerfile) and `slurm/VERSION`.
+Changing that directory builds both roles in CI. To test locally from the repo root:
+
+```sh
+docker build --build-arg ROLE=login -t slurm-login:test images/slurm
+docker build --build-arg ROLE=worker -t slurm-worker:test images/slurm
+```
+
+Use the system Python for the bundled NumPy and SciPy. For isolated projects
+install dependencies with uv or use `python3 -m venv --system-site-packages .venv`
+to include the bundled packages.
+
+The bundled tools are on PATH without loading a module. Environment Modules
+provides `module avail` and `module use ~/modulefiles` for personal modules.
+Use a login shell for batch scripts so the command is available even with
+a clean submission environment. For independent single-threaded jobs:
+
+```bash
+#!/bin/bash -l
+#SBATCH --cpus-per-task=1
+module load single-threaded
+srun python3 simulation.py
+```
+
+This optional module sets OpenBLAS and OpenMP to one thread per process.
+Leave it unloaded for threaded jobs.
+
+On the first of each month at 06:17 UTC the version bot bumps the shared
+patch version on main. The normal release workflow pulls the bases again and
+builds both images without Docker layer cache so Ubuntu packages refresh.
+The bot also checks the worker's installed Slurm version on Renovate image
+changes and monthly runs. When it changes, the bot updates `seff.sha256`
+for the corresponding SchedMD source archive. Both builds verify that archive
+against the exact installed version. CI checks the image release series
+against the cluster chart. Review chart and base updates together.
+
+Renovate groups the custom image tags once both are in the chart. Merge
+deployment PRs manually when maintenance is safe for running jobs.
+
+Publish both tags and verify anonymous pulls before updating the Slurm chart.
+The worker package needs public visibility on its first release.
 
 ## Why These Exist
 

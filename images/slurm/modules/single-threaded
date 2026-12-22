@@ -1,0 +1,4 @@
+#%Module1.0
+module-whatis "Limit OpenBLAS and OpenMP to one thread per process"
+pushenv OPENBLAS_NUM_THREADS 1
+pushenv OMP_NUM_THREADS 1

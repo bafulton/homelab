@@ -169,14 +169,25 @@
       "automerge": false
     },
     {
-      "description": "Slinky's slurm-operator chart, its CRDs, the slurm cluster chart and the login image's base (images/slurm-login) in one PR (the operator expects the CRDs and cluster chart of its own release, and the login node's Slurm must match the cluster's).",
+      "description": "Slinky's slurm-operator chart, its CRDs, the slurm cluster chart and both Slurm image bases (images/slurm) in one PR (the operator expects the CRDs and cluster chart of its own release, and the login node's Slurm must match the cluster's).",
       "matchDepNames": [
         "slurm-operator",
         "slurm-operator-crds",
         "slurm",
-        "ghcr.io/slinkyproject/login"
+        "ghcr.io/slinkyproject/login",
+        "ghcr.io/slinkyproject/slurmd"
       ],
-      "groupName": "slurm-operator"
+      "groupName": "slurm-operator",
+      "automerge": false
+    },
+    {
+      "description": "Review paired Slurm rollouts when the research node is idle",
+      "matchPackageNames": [
+        "ghcr.io/bafulton/slurm-login",
+        "ghcr.io/bafulton/slurm-worker"
+      ],
+      "groupName": "slurm-research-images",
+      "automerge": false
     },
     {
       "description": "MariaDB (Slurm's job history database): patch updates automerge; minor and major updates by hand, since MariaDB upgrades its data files in place and cannot go back. Check that the daily dump in slurm-state is recent before merging",
