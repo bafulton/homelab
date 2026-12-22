@@ -246,6 +246,9 @@ slurm:
       # ...), scraped by SigNoz (kubernetes/infra/signoz-k8s-infra) for the
       # Slurm alerts.
       MetricsType=metrics/openmetrics
+      # One math-library thread per process unless the job sets its own
+      # (files/task-prolog.sh, mounted in the worker below).
+      TaskProlog=/etc/slurm-task/task-prolog.sh
     persistence:
       existingClaim: slurm-controller-state
     slurmctld:
@@ -439,6 +442,9 @@ slurm:
             subPath: results
           - name: scratch
             mountPath: /scratch
+          - name: task-prolog
+            mountPath: /etc/slurm-task
+            readOnly: true
       # RealMemory is what Slurm allocates to jobs: the container's 26 GiB
       # less slurmd's 512 MiB (POD_MEMORY above). slurmd detects the whole
       # host (31,805 MiB), so without it Slurm would accept jobs the
@@ -460,6 +466,10 @@ slurm:
           - name: scratch
             persistentVolumeClaim:
               claimName: slurm-scratch
+          - name: task-prolog
+            configMap:
+              name: slurm-task-prolog
+              defaultMode: 0755
 
   partitions:
     main:

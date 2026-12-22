@@ -30,17 +30,21 @@ to include the bundled packages.
 The bundled tools are on PATH without loading a module. Environment Modules
 provides `module avail` and `module use ~/modulefiles` for personal modules.
 Use a login shell for batch scripts so the command is available even with
-a clean submission environment. For independent single-threaded jobs:
+a clean submission environment.
+
+Jobs start with one OpenMP, OpenBLAS and MKL thread per process (see
+[Threads and parallelism](../kubernetes/apps/slurm/README.md#threads-and-parallelism)).
+A threaded job sets its own count:
 
 ```bash
 #!/bin/bash -l
-#SBATCH --cpus-per-task=1
-module load single-threaded
+#SBATCH --cpus-per-task=8
+export OMP_NUM_THREADS=$SLURM_CPUS_PER_TASK OPENBLAS_NUM_THREADS=$SLURM_CPUS_PER_TASK
 srun python3 simulation.py
 ```
 
-This optional module sets OpenBLAS and OpenMP to one thread per process.
-Leave it unloaded for threaded jobs.
+The `single-threaded` module sets the same one-thread default in a login
+shell, for running code on the login node.
 
 On the first of each month at 06:17 UTC the version bot bumps the shared
 patch version on main. The normal release workflow pulls the bases again and

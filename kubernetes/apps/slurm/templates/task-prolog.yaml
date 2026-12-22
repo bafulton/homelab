@@ -1,0 +1,10 @@
+# The worker's TaskProlog (TaskProlog= in values.yaml): one math-library
+# thread per process unless the job sets its own. See files/task-prolog.sh.
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: slurm-task-prolog
+  namespace: {{ .Release.Namespace }}
+data:
+  task-prolog.sh: |-
+{{ .Files.Get "files/task-prolog.sh" | indent 4 }}

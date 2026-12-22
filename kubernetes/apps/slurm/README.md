@@ -37,6 +37,22 @@ requests if not.
 - **1 GPU** (`--gres=gpu:1`). cgroups confine every job to what it was
   allocated, so a job that didn't ask for the GPU can't open it.
 
+### Threads and parallelism
+
+Math libraries start with one thread per process. The worker's TaskProlog
+(`files/task-prolog.sh`) sets `OMP_NUM_THREADS`, `OPENBLAS_NUM_THREADS` and
+`MKL_NUM_THREADS` to 1 in every task that doesn't already set them. A job
+that runs one process per CPU (a multiprocessing pool, a job array,
+`srun -n`) so never starts a thread per CPU in each process; 16 processes of
+16 BLAS threads each run more than ten times slower here. A threaded job
+sets its own, for example `export OMP_NUM_THREADS=$SLURM_CPUS_PER_TASK`.
+
+The 16 CPUs are 8 cores with two hardware threads each (i7-7820X, 11 MiB
+L3), and memory bandwidth runs out before cores do. Memory-heavy NumPy work
+stops scaling at about 4 processes and slows past 8; compute-bound work
+scales to about 8. Measure a short run at 4, 8 and 16 before asking for all
+16 CPUs.
+
 A job asking for more than is free waits in the queue (`squeue` shows
 `Resources`). One asking for more than the node has (CPUs, memory or GPUs)
 is rejected at submission, whether or not the worker is running.
