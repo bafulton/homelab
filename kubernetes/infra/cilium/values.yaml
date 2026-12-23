@@ -86,7 +86,11 @@ cilium:
   # for audit mode and local recovery.
   policyEnforcementMode: default
   policyAuditMode: false
-  l7Proxy: false
+  # The agent's DNS proxy serves toFQDNs egress rules. It intercepts DNS only
+  # for endpoints whose policies carry DNS rules, so every other pod resolves
+  # straight through kube-dns. HTTP rules are not used, so there is no Envoy
+  # DaemonSet. See README.md ("DNS-based egress").
+  l7Proxy: true
   envoy:
     enabled: false
 
