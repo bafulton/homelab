@@ -201,13 +201,20 @@ signoz:
         batch/logs:
           send_batch_size: 50000
           timeout: 10s
+      # Each list restates the chart's processors, adding memory_limiter first
+      # and giving logs and metrics their own batch processors. Helm replaces
+      # lists rather than merging them, so re-check these against the chart's
+      # values on every bump.
       service:
         pipelines:
           metrics:
-            processors: [memory_limiter, batch/metrics]
+            processors: [memory_limiter, filter/drop_stale, batch/metrics]
           logs:
-            processors: [memory_limiter, batch/logs]
-          # Restates the chart's list: Helm replaces lists rather than merging.
+            processors:
+              - memory_limiter
+              - signozlogsnormalizer
+              - filter/drop_stale
+              - batch/logs
           traces:
             processors:
               - memory_limiter
