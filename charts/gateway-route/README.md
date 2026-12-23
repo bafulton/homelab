@@ -106,9 +106,20 @@ gateway-route:
         name: myapp-server
         port: 80
       backends:
-        - selector:
-            app.kubernetes.io/name: myapp
+        - name: myapp          # the pods' app.kubernetes.io/name
           ports: [8080]        # the container port behind the Service's 80
+```
+
+`name` selects pods by `app.kubernetes.io/name`. Some charts give one name to
+several components, so `selector` takes the full pod labels instead; give
+exactly one of the two. Longhorn's UI, for example, shares
+`app.kubernetes.io/name: longhorn` with every Longhorn pod:
+
+```yaml
+      backends:
+        - selector:
+            app: longhorn-ui
+          ports: [8000]
 ```
 
 Each backend renders an allow-only `CiliumNetworkPolicy`,
@@ -116,8 +127,8 @@ Each backend renders an allow-only `CiliumNetworkPolicy`,
 admits the Traefik pods of the route's own gateway: `admin-gateway` for
 `admin`, `apps-gateway` for `apps`. An admin backend is never reachable from
 the apps gateway this way, whichever listener the route uses. Cilium checks
-the pod after Service translation, so a backend names the pods' labels and
-container ports, not the Service. List one backend for each workload a
+the pod after Service translation, so a backend names the pods and container
+ports, not the Service. List one backend for each workload a
 route's `rules` send traffic to, in the release namespace. `ports` is
 required.
 

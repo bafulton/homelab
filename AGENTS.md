@@ -84,8 +84,7 @@ gateway-route:
         name: my-app-server
         port: 8080
       backends:                    # Lets this route's gateway reach the pods
-        - selector:
-            app.kubernetes.io/name: my-app
+        - name: my-app             # Their app.kubernetes.io/name
           ports: [8080]            # Container port, behind the Service
       mdns:                        # Optional: mDNS advertisement
         name: My App

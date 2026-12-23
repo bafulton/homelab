@@ -2,9 +2,10 @@
 Each route's backends accept traffic from the Traefik pods of the route's own
 gateway, so an admin backend is reachable only from the admin gateway and an
 apps backend only from the apps gateway. Policies are checked at the pod after
-Service translation, so a backend names its pods' labels and container ports,
-not the Service. The policy comes from network-access.policy, which the app
-lists among its dependencies.
+Service translation, so a backend names its pods and container ports, not the
+Service: name for app.kubernetes.io/name, or selector for other labels. The
+policy comes from network-access.policy, which the app lists among its
+dependencies.
 */ -}}
 {{- range $route := .Values.routes }}
 {{- with $route.backends }}
@@ -14,12 +15,19 @@ lists among its dependencies.
 {{- $peer := printf "%s-gateway" $route.access }}
 {{- range $i, $backend := . }}
 {{- if not (kindIs "map" $backend) }}
-{{- fail "gateway-route: each backend takes selector and ports" }}
+{{- fail "gateway-route: each backend takes name or selector, and ports" }}
 {{- end }}
 {{- range $k, $_ := $backend }}
-{{- if not (has $k (list "selector" "ports")) }}
+{{- if not (has $k (list "name" "selector" "ports")) }}
 {{- fail (printf "gateway-route: unsupported backend field %q" $k) }}
 {{- end }}
+{{- end }}
+{{- if eq (hasKey $backend "name") (hasKey $backend "selector") }}
+{{- fail "gateway-route: each backend takes exactly one of name or selector" }}
+{{- end }}
+{{- $selector := $backend.selector }}
+{{- if hasKey $backend "name" }}
+{{- $selector = dict "app.kubernetes.io/name" $backend.name }}
 {{- end }}
 {{- if not $backend.ports }}
 {{- fail "gateway-route: each backend needs the container ports the route reaches" }}
@@ -32,7 +40,7 @@ lists among its dependencies.
       "name" $name
       "namespace" $.Release.Namespace
       "owner" $.Release.Name
-      "selector" $backend.selector
+      "selector" $selector
       "ingress" (list (dict "from" (list $peer) "ports" $backend.ports))) }}
 {{- end }}
 {{- end }}

@@ -15,6 +15,5 @@ gateway-route:
         port: 80
       # The admin gateway reaches the UI pod, behind the Service's port 80.
       backends:
-        - selector:
-            k8s-app: hubble-ui
+        - name: hubble-ui
           ports: [8081]
