@@ -169,4 +169,3 @@ signoz-alerts:
       query: 'sum by (source, destination) (increase(hubble_drop_total{reason="POLICY_DENIED"}[10m]))'
       op: ">"
       threshold: 0
-      for: 0m0s
