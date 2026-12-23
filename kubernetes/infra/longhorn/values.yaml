@@ -254,8 +254,8 @@ gateway-route:
 # manager's metrics on 9500, the port of its whole REST API, as the
 # annotations above ask.
 network-access:
-  policies:
-    - name: manager-metrics
+  workloads:
+    manager-metrics:
       selector:
         app: longhorn-manager
       ingress:
