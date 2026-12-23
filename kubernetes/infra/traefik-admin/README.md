@@ -51,11 +51,17 @@ Tailscale policy is in [opentofu/tailscale](../../../opentofu/tailscale/README.m
 Do not add the broadly used `tag:k8s` to this proxy. The operator can assign this
 tag, but is not itself granted access to the administrative frontend.
 
-This isolates ingress from ordinary LAN/public clients. Cluster-internal access
-and Kubernetes administrators' ability to port-forward are separate trust paths;
-Broader workload NetworkPolicy enforcement is separate. Home Assistant, Jellyfin and Pocket ID
-remain on apps ingress with application authentication; their administration is
-not claimed to be network-isolated by this change.
+This isolates ingress from ordinary LAN/public clients. Inside the cluster, the
+Tailscale grant does not apply: the operator publishes the proxy's address
+(`100.70.191.70`) on this Service with `ipMode: VIP`, so Cilium routes a pod's
+connection to that address, or to the ClusterIP, straight to the gateway.
+`network-access` in values.yaml therefore admits only the Tailscale proxy for
+this Service on 443, SigNoz on 9100 and the gateway itself on 8080, for its
+dashboard route. These rules close that path once the cluster-wide default
+deny covers the gateway. Kubernetes administrators' `kubectl port-forward` is a
+separate trust path. Home Assistant, Jellyfin and Pocket ID remain on apps
+ingress with application authentication; their administration is not claimed
+to be network-isolated by this change.
 
 ## Verification
 
@@ -70,6 +76,16 @@ The wildcard Certificate should be Ready and the Gateway Programmed. The
 `autogroup:admin` on TCP 443; other tailnet members have no grant to this
 proxy. The apps Gateway, LAN VIP, public tunnel and OCI edge do not route admin
 hostnames to this controller.
+
+Under default deny, a pod connecting to `100.70.191.70:443` is dropped at the
+gateway, while tailnet administrators still get through. A cluster pod only
+proves in-cluster reachability. It cannot stand in for a non-admin tailnet
+client. Watch the drop through Relay (see the
+[Cilium README](../cilium/README.md#access)):
+
+```sh
+hubble --server localhost:4245 observe --to-namespace traefik-admin --verdict DROPPED
+```
 
 Refresh dependencies with `helm dependency update` before rendering. First render with `--include-crds` to inspect bundled CRDs. To mirror Argo
 with `skipCrds: true`, omit `--include-crds`; adding `--skip-crds` alongside
