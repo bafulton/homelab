@@ -8,7 +8,8 @@ IPAM and native IPv4 routing, without a tunnel:
 - **Home ↔ remote** and **remote ↔ remote** pod traffic rides Tailscale's
   subnet routes in table 52.
 - MetalLB, Traefik, the mDNS advertiser and the Tailscale operator are
-  unchanged. Cilium's LB IPAM, Gateway API, Envoy and L7 proxy are off.
+  unchanged. Cilium's LB IPAM, Gateway API and Envoy are off. The agent's DNS
+  proxy is on for [DNS-based egress](#dns-based-egress).
 - Network policies are enforced (`policyEnforcementMode: default`), with the
   [network-baseline](../network-baseline/README.md) app's default deny
   selecting every pod. See [Network policy](#network-policy).
@@ -87,6 +88,19 @@ details.
 Application and infrastructure allow rules come from the shared
 [network-access](../../../charts/network-access/README.md) chart.
 
+### DNS-based egress
+
+`l7Proxy: true` runs the agent's DNS proxy. A policy that pairs DNS rules
+with `toFQDNs` egress sends that endpoint's queries to kube-dns through the
+proxy. The proxy records which addresses each allowed name resolved to, and
+the endpoint may connect only to those addresses. Endpoints without DNS
+rules are not intercepted and resolve through kube-dns directly. Envoy is
+not deployed, since no policy uses HTTP rules.
+
+To turn the proxy off, first remove every policy with DNS or `toFQDNs`
+rules, then set `l7Proxy: false`. While the proxy is off, the agent refuses
+policies with DNS rules, and `toFQDNs` rules learn no addresses.
+
 ### Local recovery
 
 If enforcement cuts off something that matters, put every agent into audit
@@ -113,7 +127,7 @@ Each agent records flows and serves them two ways: its local Unix socket, and
 a TCP listener on `:4244` that requires mutual TLS. Hubble Relay connects to
 every agent's listener and merges their flows. The UI reads from Relay. Relay
 and the UI are ClusterIP Services in `kube-system`. Persistent flow storage
-and the L7 proxy are off, so flows are a rolling in-memory buffer per agent.
+is off, so flows are a rolling in-memory buffer per agent.
 
 ### Access
 
