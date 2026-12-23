@@ -28,6 +28,9 @@ k8s-infra:
     # Collect container logs from all pods
     logsCollection:
       enabled: true
+      # Applies only to files without a checkpoint (otelAgent below), such as
+      # pods started while the agent was down, so they are read in full.
+      startAt: beginning
       operators:
         - id: container-parser
           type: container
