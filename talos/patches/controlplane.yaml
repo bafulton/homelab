@@ -24,6 +24,11 @@ machine:
 cluster:
   allowSchedulingOnControlPlanes: true
 
+  # Cilium replaces kube-proxy (kubernetes/infra/cilium). Talos no longer
+  # deploys the kube-proxy DaemonSet.
+  proxy:
+    disabled: true
+
   apiServer:
     # API server certificate SANs for Tailscale access
     certSANs:
@@ -75,14 +80,3 @@ cluster:
   # cluster-maintenance (inline manifest approach conflicts with upgrade-k8s
   # manifest reconciliation because partial Deployment specs fail Kubernetes
   # validation)
----
-# Flannel, which the control plane deploys for the whole cluster. Deleting this
-# document removes flannel (the switch to Cilium, CAT-76).
-apiVersion: v1alpha1
-kind: KubeFlannelCNIConfig
-backendType: vxlan
-backendPort: 4789
-# VXLAN subtracts 50 bytes. A 1450-byte pod interface fits the Tailscale
-# proxies' outer packets and Cloudflare QUIC. The route-mtu plugin must be
-# installed first to keep pod and Service routes at 1280 across sites (CAT-120).
-backendMTU: 1500
