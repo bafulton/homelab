@@ -23,6 +23,9 @@ dependencies:
   - name: oauth2-proxy
     version: 1.0.0
     repository: file://../../../charts/oauth2-proxy
+  - name: network-access
+    version: 1.0.0
+    repository: file://../../../charts/network-access
 ```
 
 ```yaml
@@ -66,6 +69,17 @@ gateway-route:
 The app needs the `gateway-route` dependency too, as any app with a route has:
 the chart builds its callback route's parents with that chart's helper, so it
 is validated exactly like the app's own routes.
+
+The app also needs the `network-access` dependency: the chart renders each
+proxy's network policy with that chart's `network-access.policy` template.
+
+## Network Access
+
+Each instance gets a `CiliumNetworkPolicy` named after it. The proxy accepts
+TCP 4180 only from Traefik on the apps gateway, which sends both the
+Middleware's checks and the `/oauth2/` route there, and reaches only public
+addresses on TCP 443, where Pocket ID's `issuerUrl` resolves. An `issuerUrl`
+on a private or tailnet address needs its own egress rule.
 
 ## Callback Route
 

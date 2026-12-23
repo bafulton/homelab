@@ -126,5 +126,15 @@ spec:
     authResponseHeaders:
       - X-Auth-Request-User
       - X-Auth-Request-Email
+{{- /* Traefik on the apps gateway is the proxy's only client: the
+Middleware's forwardAuth check and the /oauth2/ route both come from it.
+The proxy itself reaches only Pocket ID, at its public issuer URL. */}}
+{{- include "network-access.policy" (dict
+      "name" $instance.name
+      "namespace" $root.Release.Namespace
+      "owner" $root.Release.Name
+      "selector" (dict "app.kubernetes.io/name" $instance.name)
+      "ingress" (list (dict "from" (list "apps-gateway") "ports" (list 4180)))
+      "egress" (list (dict "to" (list "internet") "ports" (list 443)))) }}
 
 {{- end }}
