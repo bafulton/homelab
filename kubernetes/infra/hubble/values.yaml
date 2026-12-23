@@ -1,6 +1,7 @@
 # The cilium app deploys Hubble Relay and the UI in kube-system. Their route
-# lives here because talos/bootstrap.sh installs the cilium chart before the
-# Gateway API CRDs exist. See kubernetes/infra/cilium/README.md.
+# and network policies live here because talos/bootstrap.sh installs the
+# cilium chart before the Gateway API and Cilium policy CRDs exist. See
+# kubernetes/infra/cilium/README.md.
 namespace: kube-system
 
 # UI behind the shared admin gateway and administrator-only Tailscale grant.
@@ -18,3 +19,41 @@ gateway-route:
         - selector:
             app.kubernetes.io/name: hubble-ui
           ports: [8081]
+
+# The rest of Hubble's traffic. DNS comes from the cluster-wide baseline.
+network-access:
+  policies:
+    # Relay serves the UI and collects from every node's agent, which listens
+    # on the host network.
+    - name: relay
+      selector:
+        app.kubernetes.io/name: hubble-relay
+      ingress:
+        - from:
+            - pods:
+                selector:
+                  app.kubernetes.io/name: hubble-ui
+          ports: [4245]
+      egress:
+        - to:
+            - entities: [host, remote-node]
+          ports: [4244]
+    # The UI's backend reads flows from Relay and namespaces from the API.
+    - name: ui
+      selector:
+        app.kubernetes.io/name: hubble-ui
+      egress:
+        - to:
+            - pods:
+                selector:
+                  app.kubernetes.io/name: hubble-relay
+          ports: [4245]
+        - to: [kube-apiserver]
+          ports: [6443]
+    # Cilium's certgen Job and CronJob write the Hubble certificate Secrets.
+    - name: certgen
+      selector:
+        k8s-app: hubble-generate-certs
+      egress:
+        - to: [kube-apiserver]
+          ports: [6443]

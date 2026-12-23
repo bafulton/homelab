@@ -136,21 +136,12 @@ kubectl -n kube-system delete secret cilium-ca
 kubectl -n kube-system create job --from=cronjob/hubble-generate-certs hubble-ca-rotate
 ```
 
-### Traffic to allow under policy enforcement
+### Network access
 
-Relay and the UI need these paths once policies are enforced:
-
-| From | To | Port |
-| --- | --- | --- |
-| `hubble-relay` | every node's agent (`host` and `remote-node` entities) | TCP 4244 |
-| `hubble-relay`, `hubble-ui` | `kube-dns` | UDP/TCP 53 |
-| `hubble-ui` | `hubble-relay` | TCP 4245 |
-| `hubble-ui` (backend) | `kube-apiserver` entity | TCP 6443 |
-| `hubble-generate-certs` | `kube-apiserver` entity | TCP 6443 |
-| `traefik-admin` | `hubble-ui` | TCP 8081 |
-
-Agents serve the listener from the host network, so their own policies do
-not apply to it.
+The `hubble` app declares the paths Relay, the UI and certgen need: Relay to
+every agent on TCP 4244, the UI to Relay on 4245, the UI backend and certgen
+to the API server, and the admin gateway to the UI. See
+[its README](../hubble/README.md).
 
 ### Returning to socket-only
 
