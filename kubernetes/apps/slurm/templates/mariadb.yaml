@@ -83,6 +83,10 @@ spec:
           env:
             - name: MARIADB_RANDOM_ROOT_PASSWORD
               value: "1"
+            # Runs mariadb-upgrade on start when the data directory is from an
+            # older major version.
+            - name: MARIADB_AUTO_UPGRADE
+              value: "1"
             - name: MARIADB_DATABASE
               value: slurm_acct_db
             - name: MARIADB_USER
