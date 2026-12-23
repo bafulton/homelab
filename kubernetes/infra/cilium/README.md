@@ -29,7 +29,7 @@ Nothing is generated at render time, so both paths produce identical objects.
 
 Argo CD now reconciles Cilium automatically. The [migration record](cutover.md)
 covers the staged handoff from Flannel, the temporary settings and the
-limitations of the original rollback plan.
+[staged rollback](cutover.md#reverse-cilium-to-flannel).
 
 ## Configuration notes
 
@@ -87,6 +87,20 @@ and the L7 proxy are off, so flows are a rolling in-memory buffer per agent.
     hubble observe --verdict DROPPED --last 20
   kubectl -n kube-system exec "$agent" -c cilium-agent -- cilium-dbg status --verbose
   ```
+
+### Troubleshoot a dropped connection
+
+Use the agent on the affected node, or the Relay command above to see all
+nodes. Reproduce the request first. Check both directions and compare
+the drop reason with successful flows on the same path.
+
+```sh
+kubectl -n kube-system exec "$agent" -c cilium-agent -- hubble observe --from-namespace slurm --verdict DROPPED --last 20
+kubectl -n kube-system exec "$agent" -c cilium-agent -- hubble observe --to-namespace kube-system --protocol UDP --port 53 --last 20
+```
+
+An empty filtered result can mean the flow aged out. Confirm visibility
+with `hubble observe --last 5` before drawing conclusions.
 
 ### Certificates
 

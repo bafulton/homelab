@@ -30,7 +30,7 @@ The cluster deliberately runs on two network planes. Keeping them separate is
 what lets LAN services stay fast while the cluster stays reachable — and
 joinable — from anywhere.
 
-**LAN data plane — `192.168.1.0/24`.** Carries pod-to-pod traffic (flannel,
+**LAN data plane — `192.168.1.0/24`.** Carries pod-to-pod traffic (Cilium,
 direct over the LAN) and the LAN-facing load balancers. Each node's Kubernetes
 `InternalIP` is its LAN address, because **MetalLB runs in L2 mode** and
 ARP-announces its service VIPs (Traefik gateway `192.168.1.200`, time-machine
@@ -70,7 +70,7 @@ into one mesh. Full analysis in `~/Desktop/oci-node-plan.md`.
                      Home LAN
        +------------------------------------+
        |   beelink <---------------> rpi5   |
-       |      |      Flannel over LAN  |    |
+       |      |      Cilium over LAN   |    |
        +------|------------------------|----+
               |                        |
               +-----------+------------+
@@ -96,27 +96,25 @@ Pod-to-pod traffic *between locations* (home ↔ the cloud node) rides Tailscale
 others' pod `/24`s into Tailscale's routing table 52 and cross-node pod traffic
 flows natively — `--snat-subnet-routes=false` preserves the real pod source IP.
 
-The home pair must stay on the **bare LAN** (flannel) and keep working through an
+The home pair must stay on the **bare LAN** and keep working through an
 internet outage, but `--accept-routes` is all-or-nothing, so each home node would
 otherwise pull the other's advertised `/24` onto Tailscale. The
 `subnet-route-steering` DaemonSet (`kubernetes/infra/subnet-route-steering/`,
 local nodes only) closes that gap: it adds an `ip rule` at priority 5260 — before
 Tailscale's table-52 rule (5270) — pinning each *other* local node's pod `/24` to
-the `main` table, where flannel's LAN route wins. Remote `/24`s have no such rule,
+the `main` table, where the protocol 242 route via the peer's LAN IP wins. Remote `/24`s have no such rule,
 so they ride Tailscale. During an outage Tailscale drops its routes and table 52
-empties, so local↔local falls back to flannel on its own.
+empties, so local↔local still uses the main table.
 
 **Pod interfaces use 1450 bytes. Pod and Service routes use 1280.**
-`backendMTU: 1500` in `patches/controlplane.yaml` leaves 1450 bytes after
-Flannel's VXLAN overhead, including on OCI where auto-detection would choose
-8950. This fits the outer WireGuard packets reaching Tailscale proxy pods
+[Cilium](../kubernetes/infra/cilium/README.md) sets `MTU: 1450` on every node.
+This fits the outer WireGuard packets reaching Tailscale proxy pods
 and the 1308-byte Cloudflare QUIC handshake packets that failed at 1280.
 
 The [route-mtu plugin](../kubernetes/infra/route-mtu/README.md) sets the MTU
 for `10.244.0.0/16` and `10.96.0.0/12` to match the cross-site Tailscale
 link. Linux can fragment ordinary UDP at the sender before Traefik gets a
 “message too long” error that would end a player's session (CAT-105).
-Flannel's more specific connected /24 still uses the interface MTU.
 Home-to-home traffic keeps its LAN path.
 
 ### Changing the pod MTU
@@ -126,19 +124,15 @@ Home-to-home traffic keeps its LAN path.
    [route-mtu guide](../kubernetes/infra/route-mtu/README.md) to verify the
    explicit routes in a new pod on every node. Keep each route MTU at or
    below the interface MTU throughout the rollout.
-2. For Flannel VXLAN, set `backendMTU` in `patches/controlplane.yaml` to the
-   desired pod MTU plus 50 bytes. Generate and apply the Talos configuration.
-3. Run `talosctl upgrade-k8s` with `--from` and `--to` both set to the running
-   Kubernetes version (dry-run first). Talos leaves existing manifests alone
-   on config apply. Confirm `kube-flannel-cfg` has the intended backend MTU.
-4. Use `scripts/safe-reboot-node.sh` one node at a time. Verify the node is
-   Ready and check `flannel.1`, `cni0`, pod interfaces and route MTUs before
-   moving on. Test cross-site TCP and connected UDP via pod and Service IPs,
-   local LAN routing and external traffic at the new packet sizes.
+2. Change `cilium.MTU` in the Cilium wrapper. Keep its chained routes aligned
+   with the route-mtu chart and run `bash kubernetes/infra/cilium/tests/check.sh`
+   from the repository root. Sync via Argo CD and verify agent readiness.
+3. Recreate pod sandboxes one node at a time using
+   `scripts/safe-reboot-node.sh`. Verify fresh pod links and routes, home LAN
+   routing, cross-site TCP and connected UDP before proceeding.
 
-For rollback, restore the previous backend MTU and repeat the manifest
-refresh and safe rolling reboot. Keep any route needed by either interface
-size until all nodes have converged.
+For rollback, restore the previous values through Git, then repeat the
+rollout. Keep routes needed by either size until all nodes have converged.
 
 ## Local vs remote node profile
 
@@ -391,17 +385,17 @@ dedicated documents (`KubeletConfig`, `KubeNodeConfig`, `ResolverConfig`,
   taint, and flannel on VXLAN port 4789. Each would need pinning back to current
   behavior.
 
-One exception: cluster networking already uses the new documents
-(`KubeNetworkConfig` in `patches/all.yaml`, `KubeFlannelCNIConfig` in
-`patches/controlplane.yaml`), because only `KubeFlannelCNIConfig` can set the
-pod MTU. Talos rejects either document alongside v1alpha1's `cluster.network`,
-so `all.yaml` deletes that section. `KubeFlannelCNIConfig` is allowed only on
-control-plane nodes; workers carry just `KubeNetworkConfig`.
+Cluster networking already uses `KubeNetworkConfig` in `patches/all.yaml`.
+That patch deletes the conflicting legacy `cluster.network` section.
+The control plane omits `KubeFlannelCNIConfig` and disables kube-proxy.
+[Bootstrap](bootstrap.sh) installs Cilium before Argo CD. See the
+[recovery procedure](../kubernetes/infra/cilium/cutover.md#reverse-cilium-to-flannel)
+before changing CNI ownership.
 
 Revisit when Talos announces a removal date for the old fields, or when the new
 documents cover kubelet extra mounts. The migration then means translating every
 patch, pinning each new default, and comparing what the nodes actually run
-(kubelet spec, static pod flags, flannel config) before and after, one node at
+(kubelet spec, static pod flags, network config) before and after, one node at
 a time.
 
 ### Configure your environment

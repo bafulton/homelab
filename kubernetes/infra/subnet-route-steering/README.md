@@ -2,7 +2,7 @@
 
 Home-node companion to the per-node Tailscale **subnet-route** pod mesh. A tiny
 NET_ADMIN DaemonSet (one pod per `local` node) that keeps **local↔local** pod
-traffic on the bare LAN (flannel), while **remote** pod traffic rides Tailscale.
+traffic on the bare LAN, while **remote** pod traffic rides Tailscale.
 
 ## The point
 
@@ -42,7 +42,7 @@ traffic over Tailscale.
 So on each local node this DaemonSet adds an `ip rule` at priority **5260** -
 after Tailscale's fwmark rules (≤5250) and *before* its table-52 rule (5270) -
 that sends each **other** local node's pod CIDR to the `main` table, where
-flannel's LAN route wins:
+the protocol 242 route via the peer wins.
 
     5260:  to 10.244.1.0/24  lookup main   # on beelink, for rpi5's pods -> LAN
     5270:  from all          lookup 52      # everything else (incl. remote) -> Tailscale
@@ -59,10 +59,9 @@ node-IP-backed service. Without it, every pod on the remote node fails to reach
 the API.
 
 That means each home node accepts the other's node `/32` into table 52, which
-would send home↔home node traffic over Tailscale — and because flannel's VXLAN
-underlay is keyed on node IPs, that would drag pod traffic onto Tailscale too.
+would send home↔home node traffic over Tailscale.
 So this DaemonSet also pins the whole home LAN (`localLanCIDR`, `192.168.1.0/24`)
-to `main` at priority 5260, keeping all home↔home node/LAN traffic on flannel.
+to `main` at priority 5260, keeping all home↔home node/LAN traffic on the LAN.
 
 ### Peer routes for native-routing CNIs
 
@@ -115,9 +114,9 @@ at the same priority are left alone.
 
 ## Why the invariant still holds
 
-- **Internet up:** the 5260 rules keep local↔local on flannel; remote rides Tailscale.
+- **Internet up:** the 5260 rules keep local↔local on the LAN; remote rides Tailscale.
 - **Internet down:** Tailscale drops its routes, table 52 empties, and
-  local↔local falls back to flannel on its own - the override is simply moot.
+  local↔local continues via the main table - the override is simply moot.
 
 The only gap is a few seconds at boot before the pod's first tick, and only
 while the internet is *up* (when it's down, table 52 is empty anyway), so it

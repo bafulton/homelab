@@ -1,8 +1,7 @@
 # Cilium migration record
 
-On 2026-12-23, the four nodes moved to Cilium 1.20.6. The original plan
-below describes a simultaneous change. **Do not run it verbatim.** The
-actual cutover separated the allocators on each node and kept the control
+On 2026-12-23, the four nodes moved to Cilium 1.20.6. The
+cutover separated the allocators on each node and kept the control
 plane available until the workers had passed connectivity checks.
 
 1. Saved an etcd snapshot, generated both Talos configurations and cached
@@ -29,130 +28,6 @@ plane available until the workers had passed connectivity checks.
    Waited for all four agents, removed the temporary node labels and
    enabled Argo CD auto-sync.
 
-For a future reversal, plan the same separation in reverse. Verify live
-GitOps reconciliation is paused, keep working networking through each
-storage drain and ensure only one allocator serves a node's pod range.
-Account for asymmetric home routes during mixed operation. The historical
-cluster-wide uninstall sequence below was never exercised and can break
-the very storage controllers needed to drain. Use independent LAN access
-where available. This cutover used the Talos extension over Tailscale with
-an accepted risk of losing remote access.
-
-## Original proposal (historical)
-
-Moving the cluster from Talos-managed Flannel and kube-proxy to Cilium, and
-back. This is a direct cutover in a downtime window, not a rolling migration.
-Pod networking is unreliable between installing Cilium and the last node
-reboot.
-
-Each direction ends with a safe rolling reboot of every node. A reboot clears
-everything the old datapath left in the kernel: kube-proxy's nftables tables,
-Flannel's `flannel.1` and `cni0` links and routes, Cilium's BPF programs and
-`CILIUM_*` iptables chains, and the CNI configs in tmpfs `/etc/cni`. It also
-recreates every pod on the new CNI. Tailscale and Talos firewall state come
-back from the node's own configuration, so no shared rule is ever flushed by
-hand.
-
-Commands run from the repository root unless they `cd talos`. `$K8S` is the
-running Kubernetes version, `v1.37.4` from `talos/cluster.yaml`.
-
-## Before the window
-
-1. **Be on the home LAN and prove local API access.** Run the checks in
-   [local break-glass access](../../../docs/local-break-glass-access.md) for
-   beelink (`192.168.1.86:50000` and `:6443`) and the Pi
-   (`192.168.1.84:50000`), with Tailscale off on the workstation. Don't start
-   if either fails: it is the way back if the tailnet path to the nodes
-   breaks mid-cutover.
-2. **Merged ahead of time:** the paused `cilium` app, `subnet-route-steering`
-   with `peerRoutes.enabled: false`, and the bootstrap step. Check the
-   `cilium` Application is OutOfSync with no resources applied.
-3. **Recheck compatibility.** Read the Cilium release notes and open issues for
-   the pinned release against the running Kubernetes version, especially
-   native routing, kube-proxy replacement and socket LB.
-4. **Pre-pull images** onto every node so a registry hiccup can't stall the
-   agents. Take the digests from a render:
-
-   ```sh
-   helm dependency update kubernetes/infra/cilium
-   helm template cilium kubernetes/infra/cilium -n kube-system |
-     yq -N '.. | select(has("image")) | .image' | sort -u
-   for ip in 192.168.1.86 192.168.1.84 100.70.43.110 100.93.4.84; do
-     for image in <each image above>; do talosctl -n "$ip" image pull "$image"; done
-   done
-   ```
-
-5. **Keep both configurations local.** Generate the current (Flannel) machine
-   configs and keep a copy outside the repo, along with this file:
-
-   ```sh
-   (cd talos && echo n | ./generate-configs.sh) &&
-     cp -R talos/clusterconfig ~/cilium-rollback-clusterconfig
-   ```
-
-6. **Baseline.** Run the [connectivity check](../../../scripts/network-isolation/README.md)
-   and save its output. Note pods that are already not Running:
-   `kubectl get pods -A --field-selector=status.phase!=Running,status.phase!=Succeeded`.
-   Enforcement stays `never` throughout, so the existing NetworkPolicies keep
-   having no effect.
-
-## Forward: Flannel to Cilium
-
-1. **Stop Talos deploying Flannel and kube-proxy.** Merge the Talos PR that
-   removes `KubeFlannelCNIConfig` and sets `cluster.proxy.disabled`. Then
-   generate, apply to the control plane, and refresh manifests:
-
-   ```sh
-   git pull
-   cd talos && echo n | ./generate-configs.sh
-   talosctl -n 192.168.1.86 -e 192.168.1.86 apply-config -f clusterconfig/homelab-beelink.yaml
-   talosctl -n 192.168.1.86 -e 192.168.1.86 upgrade-k8s --from "$K8S" --to "$K8S" --dry-run
-   talosctl -n 192.168.1.86 -e 192.168.1.86 upgrade-k8s --from "$K8S" --to "$K8S"
-   cd ..
-   ```
-
-   Talos-owned objects are not in Argo CD, so check them directly:
-
-   ```sh
-   talosctl -n 192.168.1.86 -e 192.168.1.86 get manifests | grep -Ei 'flannel|proxy'  # expect nothing
-   kubectl -n kube-system get ds kube-flannel kube-proxy
-   ```
-
-   If Talos left either DaemonSet behind, delete it, along with Flannel's
-   `kube-flannel-cfg` ConfigMap. Existing pods keep working on the stale
-   rules for now.
-
-2. **Install Cilium** with the same chart and values the Application renders.
-   This doesn't depend on Argo CD working mid-cutover:
-
-   ```sh
-   helm dependency update kubernetes/infra/cilium
-   helm upgrade --install cilium kubernetes/infra/cilium -n kube-system --wait --timeout 10m
-   kubectl -n kube-system rollout status ds/cilium
-   ```
-
-   Each agent installs `cilium-cni` and `route-mtu` in `/opt/cni/bin`, then
-   publishes `05-cilium.conflist` and sets aside every other conflist
-   (`cni.exclusive`). New pods get Cilium; old pods stay on `cni0` until
-   their node reboots.
-
-3. **Hand both apps to GitOps.** In one commit, remove `syncPolicy` from
-   `kubernetes/infra/cilium/values.yaml` and set `peerRoutes.enabled: true` in
-   `kubernetes/infra/subnet-route-steering/values.yaml`. Push, then wait for
-   `cilium` to be Synced with no diff against what Helm installed.
-
-   Steering leaves Flannel's `flannel.1` routes in place ("leaving foreign
-   route" in its log) until the reboot removes them. If Argo CD can't sync
-   yet, carry on: its pods come back on Cilium after their node reboots.
-
-4. **Reboot every node**, one at a time, with
-   `talos/scripts/safe-reboot-node.sh <node>`: rpi5, beelink, research,
-   ocifree. Before moving on, check the node is Ready, its Cilium agent is
-   healthy (below), and on home nodes the steering pod logged `added route`
-   for the peer.
-
-5. **Verify**, then run the connectivity check and compare with the baseline.
-
 ## Checks
 
 ```sh
@@ -166,8 +41,9 @@ Expect `Kubernetes: Ok` on all four, `KubeProxyReplacement: True`,
 `Routing: Network: Native Host: Legacy` and `Masquerading: IPTables`. Repeat after 15 minutes and check agent restart counts stay flat:
 that is the tailnet API path holding up on the remote nodes.
 
-- **No Hubble TCP listener:** nothing listens on 4244 on any node
-  (`talosctl -n <ip> netstat -l | grep 4244`).
+- **Hubble** used only the local socket during cutover. The later
+  [Relay deployment](README.md#hubble) enables mutual TLS on 4244.
+  Verify local flows and the admin UI instead of expecting a closed port.
 - **Home peer routes**, on beelink and rpi5 respectively:
 
   ```sh
@@ -184,47 +60,256 @@ that is the tailnet API path holding up on the remote nodes.
   `talosctl -n <ip> get links`. kube-proxy's nftables tables went with the
   reboot, and nothing recreates them now that Talos no longer deploys it.
 
-Application smoke tests (Home Assistant, games, media, Time Machine) come
-after these.
+Run `python3 scripts/network-isolation/check.py --context homelab` without
+`--enforce`. Run before waking Slurm's worker, which can reserve nearly all
+memory on research. Check DNS and all four client results. Check the
+[remaining LAN tests](https://linear.app/catfish-mountain/issue/CAT-166)
+from the home LAN.
 
 ## Reverse: Cilium to Flannel
 
-Restores Flannel and kube-proxy as they were before the cutover, with the
-same split MTU: Flannel `backendMTU: 1500` for 1450-byte pod interfaces, and
-route-mtu's 1280 routes from its Flannel installer.
+This is a planned reversal for Talos v1.14.8 and Kubernetes v1.37.4.
+The staging objects passed server dry-run. The reversal has **not** been
+exercised. Never uninstall the active CNI before draining storage. If
+the API, Cilium or Longhorn already cannot support a drain, stop here and
+restore [administrative access](../../../docs/local-break-glass-access.md)
+and service health first. Do not force a reboot or restore etcd for an
+ordinary CNI change.
 
-1. **Take steering's routes out and stop GitOps reinstalling Cilium.** In
-   one commit, set `peerRoutes.enabled: false` and put back
-   `syncPolicy: {autoSync: false}` in `kubernetes/infra/cilium/values.yaml`.
-   Push and sync. Confirm each home steering pod logged `deleted obsolete
-   route`, so Flannel can add its own routes. If Argo CD can't sync, the
-   routes go when the node reboots in step 4.
-2. **Remove Cilium.** The Application no longer syncs, and deleting it would
-   not delete its resources, so uninstall the release Helm installed:
+### Prepare while Cilium is healthy
 
-   ```sh
-   helm uninstall cilium -n kube-system --wait
-   ```
+Run the blocks individually in one Bash session from a clean main checkout. Check both direct LAN endpoints with
+the workstation off Tailscale, then reconnect it for the homelab contexts
+and remote nodes. Coordinate a quiet window. Keep a fresh private snapshot.
+The private recovery folder contains secrets. Its staging file contains
+the eight pruned Talos objects with runtime metadata removed and both
+DaemonSets restricted to nodes labeled `flannel`. Stop on a version,
+topology or digest mismatch. Regenerate from matching Talos manifests
+before attempting this after an upgrade.
 
-   Leave `cilium-cni` in `/opt/cni/bin`: kubelet needs it to tear down pods
-   that still have Cilium sandboxes.
-3. **Bring Flannel and kube-proxy back.** First confirm the route-mtu
-   installer is still registered, so new Flannel pods get it:
+```sh
+set -eo pipefail
+umask 077
+R="$HOME/cilium-rollback-20261223"
+K8S=v1.37.4
+test "$(kubectl config current-context)" = homelab
+kubectl get nodes -o wide -L homelab.io/cutover
+kubectl get nodes -o json | jq -e '(.items|length)==4 and all(.items[];
+  .status.nodeInfo.kubeletVersion=="v1.37.4" and
+  (.status.nodeInfo.osImage|contains("v1.14.8")) and
+  .metadata.labels["homelab.io/cutover"]==null)'
+echo "7335856c7e981b2db9ca8f468cc073fb69aecf86ae2b351e08c3a199a690c76e  $R/stage-flannel.json" | shasum -a 256 -c -
+kubectl create --dry-run=server -f "$R/stage-flannel.json" -o name
+kubectl get mutatingadmissionpolicy,mutatingadmissionpolicybinding flannel-route-mtu
+git apply --check talos/scripts/flannel-rollback.patch
+cpctl() { talosctl --context homelab -e 192.168.1.86 -n 192.168.1.86 "$@"; }
+cpctl etcd snapshot "$R/before-reversal-$(date +%s).snapshot"
+python3 scripts/network-isolation/check.py --context homelab
+```
 
-   ```sh
-   kubectl get mutatingadmissionpolicy,mutatingadmissionpolicybinding flannel-route-mtu
-   ```
+Check the staged images and cache them on each node. Include the
+installer injected by the Flannel admission policy.
 
-   Then revert the Talos commit, regenerate, apply and refresh manifests
-   exactly as in forward step 1. If the repo isn't usable, apply
-   `~/cilium-rollback-clusterconfig/homelab-beelink.yaml` instead. Check
-   `kube-flannel` and `kube-proxy` are back and that the Flannel pods list
-   `install-route-mtu` among their init containers.
-4. **Reboot every node** with `talos/scripts/safe-reboot-node.sh`, in the same
-   order. This clears Cilium's BPF and iptables state and its conflist, and
-   recreates every pod on Flannel.
-5. **Verify** with the route-mtu node check (`flannel.1`, `cni0`, 1450-byte
-   interfaces, 1280 routes) and the connectivity check.
+```sh
+{
+  jq -r '.items[] | select(.kind=="DaemonSet") | .spec.template.spec |
+    (.containers[], .initContainers[]?) | .image' "$R/stage-flannel.json"
+  yq '.image.repository + ":" + .image.tag' kubernetes/infra/route-mtu/values.yaml
+} | sort -u > "$R/rollback-images"
+cat "$R/rollback-images"
+for ip in 192.168.1.86 192.168.1.84 100.70.43.110 100.93.4.84; do
+  while read -r image; do
+    talosctl --context homelab -n "$ip" image pull "$image"
+  done < "$R/rollback-images"
+done
+```
 
-`talos/bootstrap.sh` follows the Talos patches. After the revert it skips
-Cilium again, so a fresh bootstrap gets Flannel.
+Confirm no concurrent upgrade, sync or Slurm job is running.
+Prepare the Talos revert in Git but do **not** apply it to beelink yet.
+Review the diff before pushing. Leave peer routes on for now.
+
+```sh
+git revert --no-commit ca7fe17f
+yq -i '.syncPolicy.autoSync = false' kubernetes/infra/cilium/values.yaml
+git add kubernetes/infra/cilium/values.yaml
+git diff --cached
+git commit -m 'Pause Cilium and prepare Talos networking reversal'
+git push origin main
+(cd talos && echo n | ./generate-configs.sh)
+talosctl validate --mode metal --config talos/clusterconfig/homelab-beelink.yaml
+```
+
+Wait for the ApplicationSet. The check below must pass. Keep the Cilium
+application paused even after rollback. Never manually sync it. The
+restored Talos patch also makes bootstrap skip Cilium. The saved
+`$R/clusterconfig/homelab-beelink.yaml` is a comparison copy from Dec 23,
+which may predate other changes.
+
+### Stage Flannel and kube-proxy with zero desired pods
+
+```sh
+paused() {
+  kubectl -n argocd get application cilium -o json | jq -e '
+    .spec.syncPolicy.automated.enabled==false and .operation==null and
+    .status.operationState.phase!="Running"'
+}
+paused
+ks() { kubectl -n kube-system "$@"; }
+kubectl label nodes beelink rpi5 ocifree research homelab.io/cutover=cilium
+ks patch ds cilium --type=merge -p '{"spec":{"updateStrategy":{"type":"OnDelete","rollingUpdate":null},"template":{"spec":{"nodeSelector":{"homelab.io/cutover":"cilium"}}}}}'
+ks scale deployment cilium-operator --replicas=0
+ks rollout status deployment/cilium-operator --timeout=120s
+kubectl create -f "$R/stage-flannel.json"
+ks get ds cilium kube-proxy kube-flannel -o wide
+git apply talos/scripts/flannel-rollback.patch
+```
+
+Require Cilium 4/4 and Flannel and proxy 0/0. Scaling down the operator
+prevents unmanaged pod restarts during mixed operation. The local patch
+keeps all Slurm and Longhorn guards. It labels a drained node `transition`,
+waits for old network pods to leave, then waits for a changed boot ID before
+enabling Flannel and kube-proxy. It checks both pods and the route-mtu
+installer on that node and leaves it cordoned. Retain old CNI binaries
+for teardown. Reboot clears tmpfs CNI files, BPF and old kernel rules.
+Never flush firewall tables or Tailscale rules.
+
+After creating the Flannel service account, check admission before
+draining anything. Expect `install-route-mtu` first and `install-config`
+second. This probe must remain a server dry run.
+
+```sh
+ks get ds kube-flannel -o json | jq '
+  . as $ds | .spec.template | .apiVersion="v1" | .kind="Pod" |
+  .metadata.name="flannel-admission-check" |
+  .metadata.ownerReferences=[{apiVersion:"apps/v1",kind:"DaemonSet",
+    name:"kube-flannel",uid:$ds.metadata.uid,controller:true}]' |
+  ks create --dry-run=server -f - -o json |
+  jq -e '[.spec.initContainers[].name][:2]==["install-route-mtu","install-config"]'
+```
+
+### Move one node at a time
+
+Run this block once for **ocifree**, then **research**. Before repeating
+for **rpi5** and **beelink**, follow the home steps below. Stop on any
+failure. Inspect the boot ID, label and pods before resuming a partially
+completed node. Never relabel a running node directly between CNIs.
+
+```sh
+node=ocifree  # change for each invocation
+paused
+talos/scripts/safe-reboot-node.sh "$node"
+ks get pods --field-selector "spec.nodeName=$node" -l 'k8s-app in (flannel,kube-proxy,cilium)' -o wide
+kubectl get node "$node" -o wide
+```
+
+For the Pi add the temporary return routes below **before** checking
+connectivity. On each node run the [fresh pod check](../route-mtu/README.md#check-a-node)
+with the same `node`. Require interface MTU 1450, pod and Service routes
+1280, successful installer and a Ready node. Then run the following.
+
+```sh
+kubectl uncordon "$node"
+python3 scripts/network-isolation/check.py --context homelab
+kubectl -n longhorn get volumes.longhorn.io -o json | jq -e '
+  all(.items[]; .status.state=="detached" or
+    (.status.state=="attached" and .status.robustness=="healthy"))'
+```
+
+Compare attached volumes and workloads to the baseline. Wait for all
+expected attachments and replicas to recover before the next drain.
+
+### Home steps
+
+Before the Pi drain, protect both LAN paths with temporary, more specific
+routes. These commands assume the Dec 23 CIDRs and interfaces. Inspect
+`ip -4 route show table main` first. Stop if conflicting /25s exist.
+Use `add`, never `replace`. Keep steering itself enabled for rule 5260.
+
+```sh
+lan() {
+  local pod
+  pod=$(ks get pods -l app.kubernetes.io/name=subnet-route-steering --field-selector "spec.nodeName=$1" -o name)
+  shift
+  ks exec "$pod" -- ip -4 route "$@"
+}
+pi_routes() {
+  for half in 0 128; do
+    lan rpi5 "$1" "10.244.0.$half/25" via 192.168.1.86 dev end0 proto static
+  done
+}
+lan beelink show table main
+lan rpi5 show table main
+for half in 0 128; do
+  lan beelink add "10.244.1.$half/25" via 192.168.1.84 dev enp1s0 proto static
+done
+pi_routes add
+yq -i '.peerRoutes.enabled = false' kubernetes/infra/subnet-route-steering/values.yaml
+git commit -m 'Return home peer routes to Flannel' -- kubernetes/infra/subnet-route-steering/values.yaml
+git push origin main
+```
+
+Wait for steering to sync. Require `lan beelink show proto 242` and
+`lan rpi5 show proto 242` empty and both /25 pairs still present.
+Run the node block for rpi5. Its reboot clears its temporary routes.
+Once the Pi steering pod is Running, run `pi_routes add` again to override
+any stale VXLAN path to beelink. Check both directions with
+`lan rpi5 get 10.244.0.10` and `lan beelink get 10.244.1.10`. Finish the
+Pi checks and uncordon before starting beelink.
+
+Run the node block for beelink. Expect the single API to disappear briefly.
+When both home nodes show the other /24 via `flannel.1` in the main table,
+run `pi_routes del`. Beelink's temporary routes disappeared on reboot.
+Verify the same lookups now select Flannel and remote /24s still select
+`tailscale0`. Finish the beelink checks.
+
+### Return ownership to Talos
+
+Proceed only with zero Cilium agents and four Ready Flannel and proxy pods
+each. Remove only the temporary selector. Inspect the dry run for unrelated
+changes before executing the same-version refresh. Allow each rollout to
+finish before continuing.
+
+```sh
+paused
+ks get ds cilium kube-flannel kube-proxy
+for ds in kube-flannel kube-proxy; do
+  ks patch ds "$ds" --type=json -p '[{"op":"remove","path":"/spec/template/spec/nodeSelector/homelab.io~1cutover"}]'
+done
+cpctl apply-config --mode=no-reboot -f talos/clusterconfig/homelab-beelink.yaml
+refresh_network() {
+  cpctl upgrade-k8s --from "$K8S" --to "$K8S" --upgrade-kubelet=false --pre-pull-images=false "$@"
+}
+refresh_network --dry-run
+```
+
+```sh
+refresh_network
+cpctl get manifests | grep -Ei 'flannel|proxy'
+ks rollout status ds/kube-flannel --timeout=5m
+ks rollout status ds/kube-proxy --timeout=5m
+ks get ds cilium kube-flannel kube-proxy
+ks get pods -l 'k8s-app in (cilium,flannel,kube-proxy)' -o wide
+python3 scripts/network-isolation/check.py --context homelab
+```
+
+Verify Talos ownership and no residual selectors before removing Cilium.
+Helm's original release predates Relay and UI. Suspend the later cert job
+and stop those deployments separately. Leave the admin route unavailable
+while rolled back. Preserve certificates and CRDs for investigation.
+
+```sh
+paused
+ks get ds cilium -o json | jq -e '.status.desiredNumberScheduled==0 and .status.currentNumberScheduled==0'
+ks patch cronjob hubble-generate-certs --type=merge -p '{"spec":{"suspend":true}}'
+ks scale deployment hubble-relay hubble-ui --replicas=0
+helm uninstall cilium -n kube-system --wait
+kubectl label nodes beelink rpi5 ocifree research homelab.io/cutover-
+git apply -R talos/scripts/flannel-rollback.patch
+ks get ds
+kubectl get nodes
+python3 scripts/network-isolation/check.py --context homelab
+```
+
+Expect the paused Cilium application to be OutOfSync. Verify no Cilium
+agents return, all nodes and attached volumes are healthy, and fresh pods
+on every node have the split MTU. Check API access, DNS, ingress and Slurm.

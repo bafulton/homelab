@@ -1,0 +1,47 @@
+--- a/talos/scripts/safe-reboot-node.sh
++++ b/talos/scripts/safe-reboot-node.sh
+@@ -153,4 +153,20 @@
+ echo "✓ No PVC-using pods remain"
+
++# Local rollback only. Keep Cilium through the storage drain.
++[[ $(kube get node "$NODE_NAME" -o jsonpath='{.metadata.labels.homelab\.io/cutover}') == cilium ]] || fail "Unexpected starting CNI"
++for ds in cilium kube-flannel kube-proxy; do
++  want=flannel
++  if [[ "$ds" == cilium ]]; then want=cilium; fi
++  [[ $(kube -n kube-system get ds "$ds" -o jsonpath='{.spec.template.spec.nodeSelector.homelab\.io/cutover}') == "$want" ]] || fail "Missing selector on $ds"
++done
++field="spec.nodeName=$NODE_NAME"
++kube label node "$NODE_NAME" homelab.io/cutover=transition --overwrite || fail "Cannot isolate node"
++for retry in {1..60}; do
++  old=$(kube -n kube-system get pods --field-selector "$field" -l 'k8s-app in (cilium,flannel,kube-proxy)' -o name) || fail "Cannot check network pods"
++  [[ -z "$old" ]] && break
++  sleep 2
++done
++[[ -z "$old" ]] || fail "Network pods still present"
++
+ echo "Step 6/7: Rebooting node via talosctl..."
+ if [[ -n "$LAN_IP" ]]; then
+@@ -170,4 +186,17 @@
+   sleep 10
+ done
++kube label node "$NODE_NAME" homelab.io/cutover=flannel --overwrite || fail "Cannot enable Flannel"
++while (( SECONDS < DEADLINE )); do
++  pods=$(kube -n kube-system get pods --field-selector "$field" -l 'k8s-app in (cilium,flannel,kube-proxy)' -o json) || fail "Cannot check network pods"
++  if jq -e '
++    ([.items[].metadata.labels["k8s-app"]] | sort) == ["flannel","kube-proxy"] and
++    all(.items[]; .metadata.deletionTimestamp == null and any(.status.conditions[]?; .type=="Ready" and .status=="True")) and
++    any(.items[] | select(.metadata.labels["k8s-app"]=="flannel") | .status.initContainerStatuses[]?;
++      .name=="install-route-mtu" and .state.terminated.exitCode==0)
++  ' <<<"$pods" >/dev/null; then
++    break
++  fi
++  sleep 5
++done
+ REMAINING=$((DEADLINE - SECONDS))
+ if (( REMAINING <= 0 )); then
+@@ -176,4 +205,4 @@
+ kube wait --for=condition=Ready "node/$NODE_NAME" --timeout="${REMAINING}s" || fail "Node rebooted but did not become Ready"
+
+-kube uncordon "$NODE_NAME" || fail "Node is Ready but uncordon failed"
++echo "Rollback check required. Leaving $NODE_NAME cordoned."
+ echo "=== Reboot complete ==="

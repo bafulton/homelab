@@ -1,6 +1,10 @@
 # Pod route MTUs
 
-This chart installs a chained CNI plugin through Talos-managed Flannel.
+[Cilium](../cilium/README.md) installs this chained plugin on every node.
+Its init container copies the binary before publishing `05-cilium.conflist`.
+The plugin runs once after `cilium-cni`. This separate chart keeps the
+Flannel-only admission policy available for [rollback](../cilium/cutover.md#reverse-cilium-to-flannel).
+It does not modify Cilium pods.
 The plugin sets an MTU for selected destinations while leaving the pod
 interface and default route unchanged. Linux can then fragment ordinary
 UDP datagrams before they reach a smaller link. A socket that forbids
@@ -8,7 +12,7 @@ fragmentation can still receive `EMSGSIZE`.
 
 Both cluster CIDRs use the Tailscale MTU because pod IPs and Service IPs can
 both lead to remote backends. Adding nodes within the pod CIDR needs no
-change. Flannel's more specific local subnet takes precedence. Node routing
+change. Node routing
 still selects the LAN or Tailscale path. Host-network pods bypass CNI.
 
 ## Route configuration
@@ -22,7 +26,7 @@ example](../../../images/route-mtu/README.md) for mixed MTUs.
 The `routes` format requires version 1.1 or later. If reverting to 1.0,
 restore the previous chart configuration and `image.tag` together.
 
-## How it works
+## Flannel fallback
 
 A MutatingAdmissionPolicy prepends an installer to new Flannel pods. The
 installer copies its executable to `/opt/cni/bin/route-mtu`, then writes
@@ -37,6 +41,14 @@ A nested file edit alone might not trigger a reload. The installer runs on
 each boot because `/etc/cni` is tmpfs.
 
 ## Install or upgrade
+
+For the active Cilium path, update the pinned installer in
+[`cilium/values.yaml`](../cilium/values.yaml) and the fallback values here
+together. Run both charts' `tests/check.sh`. After sync check that
+`install-route-mtu` completed on each agent before checking new pods.
+Existing sandboxes retain their original routes until recreated.
+
+### Flannel installer
 
 Renovate opens the upgrade PR, which changes `image.tag` (version and
 digest together). It is never automerged. Before merging it:
@@ -80,7 +92,7 @@ subnet, default route and interface MTU should be unchanged.
 ```sh
 : "${node:?Set node to the Kubernetes node name}"
 kubectl get node "$node"
-kubectl -n kube-system get pods -l k8s-app=flannel --field-selector "spec.nodeName=$node" \
+kubectl -n kube-system get pods -l 'k8s-app in (flannel,cilium)' --field-selector "spec.nodeName=$node" \
   -o 'custom-columns=NODE:.spec.nodeName,INIT:.spec.initContainers[*].name,EXIT:.status.initContainerStatuses[*].state.terminated.exitCode'
 kubectl run "mtu-check-$node" --rm -i --restart=Never \
   --image="ghcr.io/bafulton/homelab-toolbox:$(cat images/homelab-toolbox/VERSION)" \
@@ -91,7 +103,7 @@ kubectl run "mtu-check-$node" --rm -i --restart=Never \
 Changing the interface MTU is a separate [Talos operation](../../../talos/README.md#cross-node-pod-networking).
 Verify required routes on every node before increasing the interface MTU.
 
-## Recovery
+## Flannel recovery
 
 For a regression, restore the previous compatible `image.tag` and settings
 together. Recreate Flannel pods one node at a time and repeat the checks.
@@ -117,7 +129,7 @@ provides its own hostPath because some Talos manifests omit `cni-plugin`.
 The kubelet container cannot stat the host's `/opt/cni/bin`, so the installer
 checks the directory by writing to it.
 
-When switching to Cilium, retire the Flannel policy. Install the binary
+Keep the Flannel policy available during the rollback window. Cilium must install the binary
 before publishing the Cilium conflist and append the plugin configuration
 once after `cilium-cni` via `cni.configMap`. Recheck Service translation,
 routing and fragment handling on the selected release.
