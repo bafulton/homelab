@@ -249,6 +249,19 @@ gateway-route:
         name: longhorn-frontend
         port: 80
 
+# Longhorn's own policies (networkPolicies.restrictInternalTraffic, on by
+# default) admit only Longhorn components to the manager. SigNoz scrapes the
+# manager's metrics on 9500, the port of its whole REST API, as the
+# annotations above ask.
+network-access:
+  policies:
+    - name: manager-metrics
+      selector:
+        app: longhorn-manager
+      ingress:
+        - from: [metrics]
+          ports: [9500]
+
 signoz-alerts:
   alerts:
     # After a Longhorn upgrade, volumes move to the new default engine on
