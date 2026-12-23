@@ -37,8 +37,8 @@ own: the manager, instance managers and backing-image pods admit only each
 other, and the admission webhook on 9501/9502 admits everyone. Paths from
 outside Longhorn are added beside them through
 [network-access](../../../charts/network-access/README.md) in `values.yaml`.
-The one such path is SigNoz's scrape of the manager on 9500, which is also the port
-of the manager's REST API.
+The one such path is SigNoz's scrape of the manager on 9500, which is also
+the port of the manager's REST API.
 
 ## ArgoCD Compatibility
 
