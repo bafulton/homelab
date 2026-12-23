@@ -1,0 +1,19 @@
+# Each node's cilium-health endpoint probes the others. The default deny
+# selects those endpoints too, so their probes are allowed between nodes.
+apiVersion: cilium.io/v2
+kind: CiliumClusterwideNetworkPolicy
+metadata:
+  name: baseline-cilium-health
+spec:
+  endpointSelector:
+    matchLabels:
+      reserved:health: ""
+  enableDefaultDeny:
+    ingress: false
+    egress: false
+  ingress:
+    - fromEntities:
+        - remote-node
+  egress:
+    - toEntities:
+        - remote-node

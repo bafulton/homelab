@@ -1,0 +1,148 @@
+# The policies are cluster-scoped; the Application lives in kube-system so it
+# creates no namespace of its own. See README.md.
+namespace: kube-system
+
+# Temporary allow-all exceptions, by namespace, for workloads that do not yet
+# declare their own access. Each exception admits everything to and from the
+# pods it selects, so default deny reaches only pods nothing here names: a
+# new workload, or a namespace left out. Retire an exception once its
+# workload's own policies cover it; see README.md.
+#
+#   serviceAccounts: pods running as these ServiceAccounts
+#   selectors:       one exception per label selector, for pods running as
+#                    the namespace's default ServiceAccount or sharing one
+temporaryExceptions:
+  argocd:
+    serviceAccounts: [argocd-application-controller, argocd-applicationset-controller, argocd-notifications-controller, argocd-repo-server, argocd-server]
+    selectors:
+      - app.kubernetes.io/name: "argocd-redis"  # Deployment/argocd-redis
+  betrayal:
+    selectors:
+      - app.kubernetes.io/name: "betrayal"  # Deployment/betrayal
+  bottleship:
+    selectors:
+      - app.kubernetes.io/name: "bottleship"  # Deployment/bottleship
+      - app.kubernetes.io/name: "bottleship-lan"  # Deployment/bottleship-lan
+      - batch.kubernetes.io/job-name: "bottleship-apps-permissions"  # Job/bottleship-apps-permissions
+  cert-manager:
+    serviceAccounts: [cert-manager, cert-manager-cainjector, cert-manager-webhook]
+  cloudflared:
+    selectors:
+      - app: "cloudflared"  # Deployment/cloudflared
+  coredns:
+    selectors:
+      - app.kubernetes.io/instance: "coredns"  # Deployment/coredns
+        app.kubernetes.io/name: "coredns"
+        k8s-app: "coredns"
+  descheduler:
+    serviceAccounts: [descheduler]
+  external-secrets:
+    serviceAccounts: [bitwarden-sdk-server, external-secrets, external-secrets-cert-controller, external-secrets-webhook]
+  game-ports:
+    serviceAccounts: [game-ports-controller]
+    selectors:
+      - app.kubernetes.io/name: "game-ports-canary"  # Deployment/game-ports-canary
+      - app.kubernetes.io/name: "game-ports-gateway"  # Deployment/game-ports-gateway
+  gameplane-system:
+    serviceAccounts: [gameplane-api, gameplane-operator]
+    selectors:
+      - app.kubernetes.io/name: "gameplane-web"  # Deployment/gameplane-web
+  garage:
+    serviceAccounts: [garage]
+    selectors:
+      - batch.kubernetes.io/job-name: "garage-permissions-fix"  # Job/garage-permissions-fix
+  goldpinger:
+    serviceAccounts: [goldpinger]
+  intel-device-plugins:
+    serviceAccounts: [intel-device-plugins-node-feature-discovery, intel-device-plugins-node-feature-discovery-gc, intel-device-plugins-node-feature-discovery-worker, inteldeviceplugins-controller-manager, inteldeviceplugins-plugin]
+  jellyfin:
+    serviceAccounts: [jellyfin]
+  keda:
+    serviceAccounts: [keda-metrics-server, keda-operator, keda-webhook]
+  kube-state-metrics:
+    serviceAccounts: [kube-state-metrics]
+  kube-system:
+    serviceAccounts: [cluster-maintenance, metrics-server]
+    selectors:
+      - app.kubernetes.io/name: "etcd-backup"  # CronJob/etcd-backup
+      - app.kubernetes.io/name: "fstrim"  # CronJob/fstrim-beelink
+  longhorn:
+    serviceAccounts: [longhorn-csi-service-account, longhorn-service-account, longhorn-ui-service-account]
+    selectors:
+      - batch.kubernetes.io/job-name: "tm-copy-direct"  # Job/tm-copy-direct
+  metallb:
+    serviceAccounts: [metallb-controller]
+  minecraft-gateway:
+    serviceAccounts: [minecraft-gateway]
+  mosquitto:
+    selectors:
+      - app.kubernetes.io/instance: "mosquitto"  # Deployment/mosquitto
+        app.kubernetes.io/name: "mosquitto"
+  node-health:
+    selectors:
+      - app.kubernetes.io/name: "node-health"  # DaemonSet/node-health
+  nvidia-device-plugin:
+    serviceAccounts: [nvidia-device-plugin-service-account]
+  opentofu:
+    serviceAccounts: [opentofu-tofu-controller, source-controller]
+  pocket-id:
+    selectors:
+      - app.kubernetes.io/name: "pocket-id"  # Deployment/pocket-id
+  reloader:
+    serviceAccounts: [reloader-reloader]
+  research-dns:
+    selectors:
+      - app.kubernetes.io/instance: "research-dns"  # Deployment/research-dns-coredns
+        app.kubernetes.io/name: "coredns"
+  signoz:
+    serviceAccounts: [signoz, signoz-clickhouse, signoz-clickhouse-operator, signoz-dashboard-sync, signoz-k8s-infra-otel-agent, signoz-k8s-infra-otel-deployment, signoz-otel-collector]
+    selectors:
+      - clickhouse-keeper.altinity.com/app: "chop"  # StatefulSet/chk-signoz-keeper-cluster-0-0
+        clickhouse-keeper.altinity.com/chk: "signoz-keeper"
+        clickhouse-keeper.altinity.com/cluster: "cluster"
+        clickhouse-keeper.altinity.com/namespace: "signoz"
+        clickhouse-keeper.altinity.com/replica: "0"
+        clickhouse-keeper.altinity.com/shard: "0"
+      - batch.kubernetes.io/job-name: "signoz-telemetrystore-migrator-1"  # Job/signoz-telemetrystore-migrator-1
+  slinky:
+    serviceAccounts: [slurm-operator, slurm-operator-webhook]
+  slurm:
+    selectors:
+      - app.kubernetes.io/instance: "slurm-login-main"  # Deployment/slurm-login-main
+        app.kubernetes.io/name: "login"
+      - app.kubernetes.io/instance: "slurm-mariadb"  # Deployment/slurm-mariadb
+        app.kubernetes.io/name: "mariadb"
+      - app.kubernetes.io/instance: "slurm"  # Deployment/slurm-restapi
+        app.kubernetes.io/name: "slurmrestd"
+      - app.kubernetes.io/instance: "slurm"  # StatefulSet/slurm-accounting
+        app.kubernetes.io/name: "slurmdbd"
+      - app.kubernetes.io/instance: "slurm"  # StatefulSet/slurm-controller
+        app.kubernetes.io/name: "slurmctld"
+      - app.kubernetes.io/name: "slurm-mariadb-dump"  # CronJob/slurm-mariadb-dump
+      - batch.kubernetes.io/job-name: "slurm-controller-state-permissions"  # Job/slurm-controller-state-permissions
+      - batch.kubernetes.io/job-name: "slurm-login-state-permissions"  # Job/slurm-login-state-permissions
+      - batch.kubernetes.io/job-name: "slurm-mariadb-dump-permissions"  # Job/slurm-mariadb-dump-permissions
+      - batch.kubernetes.io/job-name: "slurm-mariadb-permissions"  # Job/slurm-mariadb-permissions
+      - batch.kubernetes.io/job-name: "slurm-scratch-permissions"  # Job/slurm-scratch-permissions
+      - app.kubernetes.io/instance: "slurm-worker-gpu"  # NodeSet/slurm-worker-gpu-0
+        app.kubernetes.io/component: "worker"
+  smartctl-exporter:
+    serviceAccounts: [smartctl-exporter-prometheus-smartctl-exporter]
+  tailscale:
+    serviceAccounts: [operator]
+    selectors:
+      - tailscale.com/managed: "true"
+  time-machine:
+    selectors:
+      - app.kubernetes.io/name: "time-machine"  # StatefulSet/time-machine
+  traefik-admin:
+    serviceAccounts: [traefik-admin]
+  traefik-apps:
+    serviceAccounts: [traefik-apps]
+  tuppr:
+    serviceAccounts: [tuppr]
+  volsync-system:
+    serviceAccounts: [volsync]
+  yak-shave:
+    selectors:
+      - app.kubernetes.io/name: "yak-shave"  # Deployment/yak-shave
