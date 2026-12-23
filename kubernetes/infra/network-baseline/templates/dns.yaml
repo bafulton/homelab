@@ -21,7 +21,9 @@ spec:
             - port: "53"
               protocol: TCP
 ---
-# kube-dns itself: queries from every pod and host-network client, forwarding
+# kube-dns itself: queries from every pod and host-network client (home
+# nodes' host-network clients reach a remote replica from their tailnet
+# addresses), forwarding
 # to Talos's host DNS on the local node (forwardKubeDNSToHost), and watching
 # the API server for Services and Pods.
 apiVersion: cilium.io/v2
@@ -39,6 +41,14 @@ spec:
   ingress:
     - fromEntities:
         - cluster
+      toPorts:
+        - ports:
+            - port: "53"
+              protocol: UDP
+            - port: "53"
+              protocol: TCP
+    - fromCIDRSet:
+        - cidrGroupRef: home-node-tailnet
       toPorts:
         - ports:
             - port: "53"

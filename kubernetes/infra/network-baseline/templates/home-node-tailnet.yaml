@@ -1,0 +1,9 @@
+# The home nodes' tailnet addresses as one group, for policies that admit
+# node traffic arriving over Tailscale. See homeNodeTailnet in values.yaml.
+apiVersion: cilium.io/v2
+kind: CiliumCIDRGroup
+metadata:
+  name: home-node-tailnet
+spec:
+  externalCIDRs:
+    {{- required "network-baseline: list homeNodeTailnet" .Values.homeNodeTailnet | toYaml | nindent 4 }}

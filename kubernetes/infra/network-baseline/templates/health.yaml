@@ -1,5 +1,6 @@
 # Each node's cilium-health endpoint probes the others. The default deny
-# selects those endpoints too, so their probes are allowed between nodes.
+# selects those endpoints too, so their probes are allowed between nodes,
+# including home nodes' probes that arrive from their tailnet addresses.
 apiVersion: cilium.io/v2
 kind: CiliumClusterwideNetworkPolicy
 metadata:
@@ -14,6 +15,8 @@ spec:
   ingress:
     - fromEntities:
         - remote-node
+    - fromCIDRSet:
+        - cidrGroupRef: home-node-tailnet
   egress:
     - toEntities:
         - remote-node

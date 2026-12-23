@@ -8,12 +8,21 @@ namespace: kube-system
 # new workload, or a namespace left out. Retire an exception once its
 # workload's own policies cover it; see README.md.
 #
-#   serviceAccounts: pods running as these ServiceAccounts
+#   serviceAccounts: pods running as these ServiceAccounts, including ones
+#                    that run only on demand (hooks, runners, support bundles)
 #   selectors:       one exception per label selector, for pods running as
 #                    the namespace's default ServiceAccount or sharing one
+# The home nodes' tailnet addresses. A home node's own traffic to a pod on a
+# remote node crosses Tailscale from this address, which is not the node's
+# InternalIP, so Cilium labels it world rather than remote-node. Update when
+# a home node's tailnet address changes.
+homeNodeTailnet:
+  - 100.89.98.126/32   # beelink
+  - 100.115.32.126/32  # rpi5
+
 temporaryExceptions:
   argocd:
-    serviceAccounts: [argocd-application-controller, argocd-applicationset-controller, argocd-notifications-controller, argocd-repo-server, argocd-server]
+    serviceAccounts: [argocd-application-controller, argocd-applicationset-controller, argocd-notifications-controller, argocd-redis-secret-init, argocd-repo-server, argocd-server]
     selectors:
       - app.kubernetes.io/name: "argocd-redis"  # Deployment/argocd-redis
   betrayal:
@@ -44,7 +53,7 @@ temporaryExceptions:
       - app.kubernetes.io/name: "game-ports-canary"  # Deployment/game-ports-canary
       - app.kubernetes.io/name: "game-ports-gateway"  # Deployment/game-ports-gateway
   gameplane-system:
-    serviceAccounts: [gameplane-api, gameplane-operator]
+    serviceAccounts: [gameplane-api, gameplane-ca-reader, gameplane-operator]
     selectors:
       - app.kubernetes.io/name: "gameplane-web"  # Deployment/gameplane-web
   garage:
@@ -67,11 +76,11 @@ temporaryExceptions:
       - app.kubernetes.io/name: "etcd-backup"  # CronJob/etcd-backup
       - app.kubernetes.io/name: "fstrim"  # CronJob/fstrim-beelink
   longhorn:
-    serviceAccounts: [longhorn-csi-service-account, longhorn-service-account, longhorn-ui-service-account]
+    serviceAccounts: [longhorn-csi-service-account, longhorn-service-account, longhorn-support-bundle, longhorn-ui-service-account]
     selectors:
       - batch.kubernetes.io/job-name: "tm-copy-direct"  # Job/tm-copy-direct
   metallb:
-    serviceAccounts: [metallb-controller]
+    serviceAccounts: [metallb-controller, metallb-frr-k8s-controller, metallb-speaker]
   minecraft-gateway:
     serviceAccounts: [minecraft-gateway]
   mosquitto:
@@ -84,7 +93,7 @@ temporaryExceptions:
   nvidia-device-plugin:
     serviceAccounts: [nvidia-device-plugin-service-account]
   opentofu:
-    serviceAccounts: [opentofu-tofu-controller, source-controller]
+    serviceAccounts: [opentofu-tofu-controller, source-controller, tf-runner]
   pocket-id:
     selectors:
       - app.kubernetes.io/name: "pocket-id"  # Deployment/pocket-id
@@ -95,7 +104,7 @@ temporaryExceptions:
       - app.kubernetes.io/instance: "research-dns"  # Deployment/research-dns-coredns
         app.kubernetes.io/name: "coredns"
   signoz:
-    serviceAccounts: [signoz, signoz-clickhouse, signoz-clickhouse-operator, signoz-dashboard-sync, signoz-k8s-infra-otel-agent, signoz-k8s-infra-otel-deployment, signoz-otel-collector]
+    serviceAccounts: [signoz, signoz-clickhouse, signoz-clickhouse-operator, signoz-dashboard-sync, signoz-db-backup-label, signoz-k8s-infra-otel-agent, signoz-k8s-infra-otel-deployment, signoz-otel-collector]
     selectors:
       - clickhouse-keeper.altinity.com/app: "chop"  # StatefulSet/chk-signoz-keeper-cluster-0-0
         clickhouse-keeper.altinity.com/chk: "signoz-keeper"
@@ -140,7 +149,7 @@ temporaryExceptions:
   traefik-apps:
     serviceAccounts: [traefik-apps]
   tuppr:
-    serviceAccounts: [tuppr]
+    serviceAccounts: [slurm-node-hook, tuppr]
   volsync-system:
     serviceAccounts: [volsync]
   yak-shave:
