@@ -94,6 +94,12 @@ argo-cd:
       # Disable TLS on ArgoCD server - safe because it's behind Tailscale Ingress
       # which provides HTTPS termination. Do not expose directly to internet.
       server.insecure: true
+      # The repo-server runs on a two-vCPU node and re-renders every app after
+      # each commit. Three concurrent renders leave CPU for its health checks.
+      reposerver.parallelism.limit: "3"
+      # Renders queue behind that limit, so the controller waits longer than
+      # the 60s default before giving up on one.
+      controller.repo.server.timeout.seconds: "180"
 
   applicationSet:
     enabled: true
@@ -144,12 +150,19 @@ argo-cd:
     podAnnotations:
       prometheus.io/scrape: "true"
       prometheus.io/port: "8084"
+    # Rendering bursts saturate the node's CPU. The request keeps a fair share
+    # for the repo-server, and the probes tolerate a slow health response
+    # instead of restarting it mid-render.
     resources:
       requests:
         memory: 96Mi
-        cpu: 25m
+        cpu: 250m
       limits:
         memory: 1Gi
+    livenessProbe:
+      timeoutSeconds: 5
+    readinessProbe:
+      timeoutSeconds: 5
 
   notifications:
     resources:
