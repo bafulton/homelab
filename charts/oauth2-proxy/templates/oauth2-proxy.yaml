@@ -133,7 +133,7 @@ The proxy itself reaches only Pocket ID, at its public issuer URL. */}}
       "name" $instance.name
       "namespace" $root.Release.Namespace
       "owner" $root.Release.Name
-      "selector" (dict "app.kubernetes.io/name" $instance.name)
+      "selector" (dict "name" $instance.name)
       "ingress" (list (dict "from" (list "apps-gateway") "ports" (list 4180)))
       "egress" (list (dict "to" (list "internet") "ports" (list 443)))) }}
 
