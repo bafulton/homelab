@@ -17,5 +17,9 @@ routes: []
 #   service:
 #     name: myapp
 #     port: 80
+#   backends:                 # the gateway may reach these pods (README.md)
+#     - selector:
+#         app.kubernetes.io/name: myapp
+#       ports: [8080]           # container ports, behind the Service
 # Apps normally inherit web. OCI services may override listeners:
 # listeners: [web, edge]  # OCI media/games entrance

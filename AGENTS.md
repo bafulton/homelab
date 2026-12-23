@@ -83,9 +83,15 @@ gateway-route:
       service:
         name: my-app-server
         port: 8080
+      backends:                    # Lets this route's gateway reach the pods
+        - selector:
+            app.kubernetes.io/name: my-app
+          ports: [8080]            # Container port, behind the Service
       mdns:                        # Optional: mDNS advertisement
         name: My App
 ```
+
+Routes with `backends` also list the `network-access` chart in `Chart.yaml`.
 
 **Private infrastructure (catfish-mountain.com):**
 ```yaml
@@ -150,7 +156,7 @@ See `charts/README.md` ("mDNS Advertisement") and `kubernetes/infra/mdns-adverti
 
 ### Network Access
 
-Every new workload declares who may reach it and what it may reach with the `network-access` shared chart. Rules are allow-only. Default deny and DNS come from the cluster-wide baseline, so never declare DNS and never add a deny or a blanket same-namespace rule.
+Every new workload declares who may reach it and what it may reach with the `network-access` shared chart. The gateway path comes from the route's `backends` (above), and shared charts such as oauth2-proxy ship their own workloads' policies. Rules are allow-only. Default deny and DNS come from the cluster-wide baseline, so never declare DNS and never add a deny or a blanket same-namespace rule.
 
 ```yaml
 network-access:
