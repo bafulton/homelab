@@ -172,7 +172,8 @@ network-access:
       egress:
         - to: [kube-apiserver]
           ports: [6443]
-        - to: [internet]           # excludes LAN, link-local and tailnet ranges
+        - to:
+            - fqdns: [api.example.com]  # exact external hostnames
           ports: [443]
     worker:
       selector:
@@ -182,7 +183,7 @@ network-access:
           ports: [8080]
 ```
 
-Peers are this release's workloads by name, shared peers, `pods` with a `selector` (optionally in another `namespace`), `entities` (`host`, `remote-node`, `kube-apiserver`), or `cidrs`. Find the real ports with `kubectl get svc,pod` and the upstream chart before writing a rule. Infrastructure that needs other Cilium features ships a direct `CiliumNetworkPolicy` in `templates/`. See `charts/network-access/README.md`.
+Peers are this release's workloads by name, shared peers, `pods` with a `selector` (optionally in another `namespace`), `entities` (`host`, `remote-node`, `kube-apiserver`), `cidrs`, or `fqdns`. For external egress, list exact hostnames with `fqdns`; fall back to the `internet` peer only when the hosts cannot be listed, and say why in a comment. An `fqdns` peer opts the workload into Cilium's DNS proxy, which the chart wires up, so still never declare DNS. Find the real ports with `kubectl get svc,pod` and the upstream chart before writing a rule. Infrastructure that needs other Cilium features ships a direct `CiliumNetworkPolicy` in `templates/`. See `charts/network-access/README.md`.
 
 ### PodSecurity
 

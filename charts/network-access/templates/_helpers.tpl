@@ -25,8 +25,8 @@ Output: the selector as JSON.
 {{/* Resolve one peer to a Cilium selector.
 Input: dict with namespace (the policy's), workloads (the release's workload
 selectors by name, possibly empty) and peer (a workload or peer name, or a
-pods, entities or cidrs map).
-Output: JSON object {"kind": "Endpoints"|"Entities"|"CIDRSet", "value": [...]}.
+pods, entities, cidrs or fqdns map).
+Output: JSON object {"kind": "Endpoints"|"Entities"|"CIDRSet"|"FQDNs", "value": [...]}.
 */}}
 {{- define "network-access.peer" -}}
 {{- $peer := .peer -}}
@@ -43,11 +43,11 @@ Output: JSON object {"kind": "Endpoints"|"Entities"|"CIDRSet", "value": [...]}.
 {{- $named = true -}}
 {{- end -}}
 {{- if not (kindIs "map" $peer) -}}
-{{- fail "network-access: a peer is a peer name or a map with pods, entities or cidrs" -}}
+{{- fail "network-access: a peer is a peer name or a map with pods, entities, cidrs or fqdns" -}}
 {{- end -}}
-{{- $allowed := ternary (list "endpoints" "entities" "cidrs") (list "pods" "entities" "cidrs") $named -}}
+{{- $allowed := ternary (list "endpoints" "entities" "cidrs") (list "pods" "entities" "cidrs" "fqdns") $named -}}
 {{- if ne (len (keys $peer)) 1 -}}
-{{- fail "network-access: a peer has exactly one of pods, entities or cidrs" -}}
+{{- fail "network-access: a peer has exactly one of pods, entities, cidrs or fqdns" -}}
 {{- end -}}
 {{- $key := keys $peer | first -}}
 {{- if not (has $key $allowed) -}}
@@ -77,6 +77,16 @@ Output: JSON object {"kind": "Endpoints"|"Entities"|"CIDRSet", "value": [...]}.
 {{- end -}}
 {{- end -}}
 {{- dict "kind" "Entities" "value" $value | toJson -}}
+{{- else if eq $key "fqdns" -}}
+{{- if or (not (kindIs "slice" $value)) (not $value) -}}{{- fail "network-access: fqdns must be a nonempty list" -}}{{- end -}}
+{{- $names := list -}}
+{{- range $value -}}
+{{- if not (regexMatch "^([a-z0-9]([-a-z0-9]*[a-z0-9])?\\.)+[a-z]([-a-z0-9]*[a-z0-9])?$" (toString .)) -}}
+{{- fail (printf "network-access: fqdns entry %q must be an exact lowercase hostname; patterns are not supported" (toString .)) -}}
+{{- end -}}
+{{- $names = append $names (dict "matchName" .) -}}
+{{- end -}}
+{{- dict "kind" "FQDNs" "value" $names | toJson -}}
 {{- else -}}
 {{- if or (not (kindIs "slice" $value)) (not $value) -}}{{- fail "network-access: cidrs must be a nonempty list" -}}{{- end -}}
 {{- range $value -}}
@@ -161,6 +171,9 @@ Output: JSON list of Cilium rules, one per peer.
 {{- end -}}
 {{- range $peers -}}
 {{- $peer := include "network-access.peer" (dict "namespace" $namespace "workloads" $.workloads "peer" .) | fromJson -}}
+{{- if and (eq $peer.kind "FQDNs") (ne $.direction "egress") -}}
+{{- fail "network-access: fqdns peers are for egress only" -}}
+{{- end -}}
 {{- $rule := dict (printf "%s%s" $field $peer.kind) $peer.value -}}
 {{- if $ports -}}{{- $_ := set $rule "toPorts" $ports -}}{{- end -}}
 {{- $out = append $out $rule -}}
@@ -193,7 +206,16 @@ Output: one YAML document, starting with its separator.
 {{- end -}}
 {{- $workloads := .workloads | default dict -}}
 {{- $ingress := include "network-access.rules" (dict "namespace" .namespace "workloads" $workloads "rules" (.ingress | default list) "direction" "ingress") | fromJsonArray -}}
-{{- $egress := include "network-access.rules" (dict "namespace" .namespace "workloads" $workloads "rules" (.egress | default list) "direction" "egress") | fromJsonArray }}
+{{- $egress := include "network-access.rules" (dict "namespace" .namespace "workloads" $workloads "rules" (.egress | default list) "direction" "egress") | fromJsonArray -}}
+{{- /* fqdns peers need the workload's DNS answers. This rule sends its
+queries to kube-dns through Cilium's DNS proxy, which learns the addresses
+behind each allowed name. Every name may still be resolved; only connections
+are limited. */ -}}
+{{- $fqdns := false -}}
+{{- range $egress -}}{{- if hasKey . "toFQDNs" -}}{{- $fqdns = true -}}{{- end -}}{{- end -}}
+{{- if $fqdns -}}
+{{- $egress = append $egress (include "network-access.dns-proxy" . | fromYaml) -}}
+{{- end }}
 ---
 apiVersion: cilium.io/v2
 kind: CiliumNetworkPolicy
