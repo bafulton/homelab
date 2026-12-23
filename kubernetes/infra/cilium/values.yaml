@@ -78,18 +78,33 @@ cilium:
   envoy:
     enabled: false
 
-  # Flow visibility through the agent's local socket only. An empty
-  # listenAddress disables the TCP listener even though the chart still
-  # renders a hubble-peer Service. Usage is in README.md.
+  # Cluster-wide flow visibility. Each agent serves Hubble on :4244 with mutual
+  # TLS, Relay aggregates all agents, and the UI is published only on the
+  # admin gateway by the hubble app. The local socket keeps working. Access,
+  # certificates and the socket-only fallback are in README.md.
   hubble:
     enabled: true
-    listenAddress: ""
+    listenAddress: ":4244"
     tls:
-      enabled: false
+      enabled: true
+      # Cilium's certgen Job and CronJob issue a dedicated Hubble CA and the
+      # agent and Relay certificates in-cluster. Nothing is generated at
+      # render time, and bootstrap does not depend on cert-manager: agents
+      # start without the certificates and begin serving once they appear.
+      auto:
+        enabled: true
+        method: cronJob
+        certValidityDuration: 365
+        schedule: "0 0 1 */4 *"
     relay:
-      enabled: false
+      enabled: true
+      # Relay is reachable only inside the cluster through its ClusterIP.
+      service:
+        type: ClusterIP
     ui:
-      enabled: false
+      enabled: true
+      service:
+        type: ClusterIP
 
   # Cilium publishes the conflist from templates/cni-config.yaml as the only
   # active CNI config on each node.

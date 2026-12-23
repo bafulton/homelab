@@ -48,8 +48,16 @@ printf '%s\n' "$first" | yq -o=json '.' | jq -es \
   $config["ipv4-native-routing-cidr"] == $net.podSubnets[0] and
   $config.mtu == "1450" and
 
-  # No plaintext Hubble listener, no enforcement, no Envoy.
-  $config["hubble-listen-address"] == "" and
+  # The Hubble listener requires mutual TLS from certgen certificates, and
+  # Relay and the UI stay ClusterIP-only. No enforcement, no Envoy.
+  $config["hubble-listen-address"] == ":4244" and
+  $config["hubble-disable-tls"] == "false" and
+  ($config["hubble-tls-client-ca-files"] | length > 0) and
+  ([.[] | select(.kind == "Job" or .kind == "CronJob") | .metadata.name |
+    select(startswith("hubble-generate-certs"))] | length == 2) and
+  ([.[] | select(.kind == "Service" and
+    (.metadata.name == "hubble-relay" or .metadata.name == "hubble-ui")) |
+    .spec.type] == ["ClusterIP", "ClusterIP"]) and
   $config["enable-policy"] == "never" and
   $config["enable-l7-proxy"] == "false" and
   $config["kube-proxy-replacement"] == "true" and
