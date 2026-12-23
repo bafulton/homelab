@@ -80,6 +80,9 @@ selectors and an app cannot redefine one:
 | `metrics` | The SigNoz collector that scrapes workloads (`otel-deployment`) |
 | `internet` | IPv4 excluding RFC1918, link-local and `100.64.0.0/10` (the tailnet) |
 
+Prefer [names](#names) to `internet` when a workload reaches a few known
+external hosts.
+
 **Pods:**
 
 ```yaml
@@ -100,6 +103,43 @@ rejected.
 **Addresses:** `cidrs` takes `cidr` and optional `except` entries, for LAN or
 tailnet devices. `0.0.0.0/0` is rejected. Use `internet` instead.
 
+**Names:** `fqdns` lists exact hostnames, for egress only. See
+[Names](#names).
+
+## Names
+
+An `fqdns` peer allows connections only to the addresses its hostnames
+resolve to:
+
+```yaml
+egress:
+  - to:
+      - fqdns: [auth.fultonhuffman.com, api.github.com]
+    ports: [443]
+```
+
+A workload with any `fqdns` peer is opted into Cilium's DNS proxy (see the
+[Cilium README](../../kubernetes/infra/cilium/README.md#dns-based-egress)).
+The chart adds a rule to that workload's policy that sends its DNS to the
+cluster's `kube-dns` pods through the proxy. The rule allows every name, so
+resolution is unchanged. The proxy records the addresses behind each listed
+name, and the workload may connect only to those, on the rule's ports.
+Workloads without `fqdns` peers are not intercepted.
+
+Names are exact, lowercase hostnames. Patterns such as `*.example.com` are
+rejected; list each host a workload uses. Keep `internet` only for workloads
+that reach hosts they cannot list, such as user-supplied URLs or a CDN whose
+hostnames change, and say why beside the rule.
+
+An allowed address is not tied to its name. Behind a shared front end such
+as Cloudflare, one address serves many sites, and the workload can reach all
+of them on the allowed ports. Names also do not respect the `internet`
+peer's exclusions: a name that resolves to a LAN, cluster or tailnet address
+allows that address. List only names that resolve publicly, and check what
+a workload learned with
+`kubectl -n kube-system exec <cilium pod> -c cilium-agent -- cilium-dbg fqdn cache list`
+on its node.
+
 ## Ports
 
 Each entry is a TCP port number or `"port/PROTOCOL"`, where the protocol is
@@ -116,8 +156,10 @@ ports: [8080, "3478/UDP"]
 DNS is allowed in one place, the cluster-wide baseline, for every pod to the
 cluster's `kube-dns`. Application policies never allow it themselves, so all
 DNS handling stays in that one rule. The chart enforces this: an egress rule must list its
-ports, since every port includes 53, and 53 itself is rejected. A DNS server
-that forwards upstream ships that path as a direct policy.
+ports, since every port includes 53, and 53 itself is rejected. The one
+exception is the DNS proxy rule the chart writes itself for workloads with
+[names](#names). It covers the same pods and ports as the baseline. A DNS
+server that forwards upstream ships that path as a direct policy.
 
 ## From other shared charts
 

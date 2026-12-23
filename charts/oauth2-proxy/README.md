@@ -77,9 +77,17 @@ proxy's network policy with that chart's `network-access.policy` template.
 
 Each instance gets a `CiliumNetworkPolicy` named after it. The proxy accepts
 TCP 4180 only from Traefik on the apps gateway, which sends both the
-Middleware's checks and the `/oauth2/` route there, and reaches only public
-addresses on TCP 443, where Pocket ID's `issuerUrl` resolves. An `issuerUrl`
-on a private or tailnet address needs its own egress rule.
+Middleware's checks and the `/oauth2/` route there. Its only egress is to
+Pocket ID's `issuerUrl` on TCP 443, which `issuerAccess` allows one of two
+ways:
+
+- `internet` (the default) allows any public address.
+- `issuer` allows only the addresses the issuer's hostname resolves to. The
+  policy names that hostname as a network-access `fqdns` peer, so the proxy's
+  DNS goes through Cilium's DNS proxy. The issuer must be `https` on the
+  default port.
+
+An `issuerUrl` on a private or tailnet address needs its own egress rule.
 
 ## Callback Route
 
@@ -125,6 +133,7 @@ its own instance. BottleShip runs two, `games.fultonhuffman.com` and
 | `cookieExpire` | How long a sign-in lasts, and how long a group removal takes to apply | `12h` |
 | `secretName` | Secret with `OAUTH2_PROXY_CLIENT_SECRET` and `OAUTH2_PROXY_COOKIE_SECRET` | `oauth2-proxy` |
 | `issuerUrl` | Pocket ID issuer | `https://auth.fultonhuffman.com` |
+| `issuerAccess` | `internet` or `issuer`; see [Network Access](#network-access) | `internet` |
 | `image.repository` / `image.tag` | oauth2-proxy image, bumped here by Renovate for every app | `quay.io/oauth2-proxy/oauth2-proxy` |
 | `nodeSelector` / `tolerations` | Proxy placement; usually beside the app | `{}` / `[]` |
 | `resources` | Proxy resources | 32Mi/10m requests, 96Mi limit |

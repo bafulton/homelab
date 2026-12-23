@@ -6,6 +6,12 @@ image:
 
 issuerUrl: https://auth.fultonhuffman.com
 
+# How the proxies reach the issuer on port 443:
+#   internet: any public address
+#   issuer:   only the addresses the issuer URL's hostname resolves to,
+#             learned through Cilium's DNS proxy (network-access fqdns peers)
+issuerAccess: internet
+
 # The app's OIDC client in Pocket ID. Not secret. Required.
 clientId: ""
 
