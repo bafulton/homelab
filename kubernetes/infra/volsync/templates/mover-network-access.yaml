@@ -1,0 +1,25 @@
+# VolSync's restic movers run in each backed-up app's namespace, as Jobs it
+# creates and labels app.kubernetes.io/created-by: volsync. They reach only
+# their repository: Garage's S3 API. DNS comes from the cluster-wide baseline.
+# Admitting them on 3900 is the garage app's side of the path.
+apiVersion: cilium.io/v2
+kind: CiliumClusterwideNetworkPolicy
+metadata:
+  name: volsync-movers
+spec:
+  endpointSelector:
+    matchLabels:
+      app.kubernetes.io/created-by: volsync
+  enableDefaultDeny:
+    ingress: false
+    egress: false
+  egress:
+    - toEndpoints:
+        - matchLabels:
+            k8s:io.kubernetes.pod.namespace: garage
+            app.kubernetes.io/name: garage
+            app.kubernetes.io/component: garage
+      toPorts:
+        - ports:
+            - port: "3900"
+              protocol: TCP
