@@ -152,7 +152,38 @@ k8s-infra:
         cpu: 100m
       limits:
         memory: 512Mi
+    # Container log read positions persist on the node, so a restarted agent
+    # resumes each file where it stopped. Without them it starts again at the
+    # end of every file and skips whatever was written while it was down. The
+    # agent runs as UID 10001, so an init container hands it the directory.
+    initContainers:
+      - name: checkpoint-dir
+        image: busybox:1.38.0@sha256:850f8d5ddea5167d5818f023fbbf809d9dcffc9d3c844e597e26b27b401ab7d5
+        command: [chown, "10001:0", /var/lib/signoz-otel-agent]
+        securityContext:
+          runAsUser: 0
+        volumeMounts:
+          - name: filelog-checkpoints
+            mountPath: /var/lib/signoz-otel-agent
+    extraVolumes:
+      - name: filelog-checkpoints
+        hostPath:
+          path: /var/lib/signoz-otel-agent
+          type: DirectoryOrCreate
+    extraVolumeMounts:
+      - name: filelog-checkpoints
+        mountPath: /var/lib/signoz-otel-agent
     config:
+      extensions:
+        file_storage/filelog:
+          directory: /var/lib/signoz-otel-agent
+      receivers:
+        filelog/k8s:
+          storage: file_storage/filelog
+          # Back off and resend when the collector refuses a batch, instead of
+          # dropping it.
+          retry_on_failure:
+            enabled: true
       processors:
         transform/normalize_severity:
           log_statements:
@@ -173,6 +204,8 @@ k8s-infra:
                 # Derive service.name from namespace — maps cleanly to "application" in this homelab
                 - set(attributes["service.name"], attributes["k8s.namespace.name"]) where attributes["service.name"] == nil
       service:
+        # Restates the chart's list: Helm replaces lists rather than merging.
+        extensions: [health_check, zpages, pprof, file_storage/filelog]
         pipelines:
           logs:
             processors:
