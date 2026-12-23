@@ -16,7 +16,7 @@ network-access:
   policies:
     - name: server
       selector:
-        app.kubernetes.io/name: myapp
+        name: myapp
       ingress:
         - from: [apps-gateway]
           ports: [8080]
@@ -40,12 +40,29 @@ removing one can only open or close that one path. Default deny comes from the
 cluster-wide baseline, which also allows DNS for every pod, so apps do not
 declare DNS.
 
-## Selectors
+## Selecting pods
 
-`selector` is the pod labels the policy applies to. It is required and must
-not be empty. Use labels that stay stable across upgrades, such as
-`app.kubernetes.io/name` and `app.kubernetes.io/component`. Avoid
-`pod-template-hash`, chart versions and `helm.sh/chart`.
+A policy's `selector`, a `pods` peer and a gateway-route backend all pick pods
+the same way, with exactly one of:
+
+- `name`: the pods' `app.kubernetes.io/name`. Add `component` to narrow it by
+  `app.kubernetes.io/component` when a chart gives one name to several
+  workloads.
+- `labels`: a full label map, for pods those two cannot single out.
+
+```yaml
+selector:
+  name: garage
+  component: webui        # garage's storage pods share the name
+---
+selector:
+  labels:
+    app: longhorn-ui      # every Longhorn pod is named longhorn, with no component
+```
+
+`component` needs `name`. On its own it would match too broadly. `labels` must
+not be empty and cannot set the namespace. Use labels that stay stable across
+upgrades. Avoid `pod-template-hash`, chart versions and `helm.sh/chart`.
 
 ## Peers
 
@@ -64,19 +81,16 @@ selectors and an app cannot redefine one:
 | `metrics` | The SigNoz collector that scrapes workloads (`otel-deployment`) |
 | `internet` | IPv4 excluding RFC1918, link-local and `100.64.0.0/10` (the tailnet) |
 
-**Pods by label:**
+**Pods:**
 
 ```yaml
 - from:
     - pods:
         namespace: other          # optional, defaults to the release namespace
-        labels:
-          app.kubernetes.io/name: client
+        name: client              # or component, or labels, as for selector
 ```
 
-`labels` is required. A whole namespace is never a peer, including the app's
-own. The namespace comes only from `namespace`, so a namespace label in
-`labels` is rejected.
+A whole namespace is never a peer, including the app's own.
 
 **Node entities:** `entities` accepts `host`, `remote-node` and
 `kube-apiserver`. Use `host` and `remote-node` for clients on the host
@@ -110,11 +124,11 @@ gateway-route. A render without it fails on the missing template.
       "name" (printf "%s-proxy" .Release.Name)
       "namespace" .Release.Namespace
       "owner" .Release.Name
-      "selector" (dict "app.kubernetes.io/name" "proxy")
+      "selector" (dict "name" "proxy")
       "ingress" (list (dict "from" (list "apps-gateway") "ports" (list 4180)))) }}
 ```
 
-`ingress` and `egress` take the same rules as `values.yaml`.
+`selector`, `ingress` and `egress` take the same forms as `values.yaml`.
 
 ## Direct policies
 

@@ -5,6 +5,46 @@ name their labels. */}}
 {{- list "host" "remote-node" "kube-apiserver" | toJson -}}
 {{- end -}}
 
+{{/* Turn a pod selection into labels. A selection is either name, for
+app.kubernetes.io/name, optionally narrowed by component, for
+app.kubernetes.io/component; or labels, a full label map for charts whose
+pods those two cannot single out. Callers reject other fields.
+Input: dict with selection (the map) and what (its description, for errors).
+Output: JSON label map.
+*/}}
+{{- define "network-access.match" -}}
+{{- $s := .selection -}}
+{{- if eq (hasKey $s "name") (hasKey $s "labels") -}}
+{{- fail (printf "network-access: %s takes exactly one of name or labels" .what) -}}
+{{- end -}}
+{{- if hasKey $s "labels" -}}
+{{- if hasKey $s "component" -}}
+{{- fail (printf "network-access: %s takes component only with name" .what) -}}
+{{- end -}}
+{{- if or (not (kindIs "map" $s.labels)) (not $s.labels) -}}
+{{- fail (printf "network-access: %s needs nonempty labels; a whole namespace is never selected" .what) -}}
+{{- end -}}
+{{- range $k, $_ := $s.labels -}}
+{{- if contains "io.kubernetes.pod.namespace" $k -}}
+{{- fail (printf "network-access: %s sets its namespace with namespace, not a label" $.what) -}}
+{{- end -}}
+{{- end -}}
+{{- $s.labels | toJson -}}
+{{- else -}}
+{{- $labels := dict -}}
+{{- range $field := list "name" "component" -}}
+{{- if hasKey $s $field -}}
+{{- $v := get $s $field -}}
+{{- if or (not (kindIs "string" $v)) (not $v) -}}
+{{- fail (printf "network-access: %s needs a nonempty %s" $.what $field) -}}
+{{- end -}}
+{{- $_ := set $labels (printf "app.kubernetes.io/%s" $field) $v -}}
+{{- end -}}
+{{- end -}}
+{{- $labels | toJson -}}
+{{- end -}}
+{{- end -}}
+
 {{/* Resolve one peer to a Cilium selector.
 Input: dict with namespace (the policy's) and peer (a peer name or a pods,
 entities or cidrs map).
@@ -34,21 +74,13 @@ Output: JSON object {"kind": "Endpoints"|"Entities"|"CIDRSet", "value": [...]}.
 {{- if eq $key "endpoints" -}}
 {{- dict "kind" "Endpoints" "value" (list (dict "matchLabels" $value)) | toJson -}}
 {{- else if eq $key "pods" -}}
-{{- if not (kindIs "map" $value) -}}{{- fail "network-access: pods takes namespace and labels" -}}{{- end -}}
+{{- if not (kindIs "map" $value) -}}{{- fail "network-access: pods takes namespace, and name or labels" -}}{{- end -}}
 {{- range $k, $_ := $value -}}
-{{- if not (has $k (list "namespace" "labels")) -}}
+{{- if not (has $k (list "namespace" "name" "component" "labels")) -}}
 {{- fail (printf "network-access: unsupported pods field %q" $k) -}}
 {{- end -}}
 {{- end -}}
-{{- $labels := $value.labels -}}
-{{- if or (not (kindIs "map" $labels)) (not $labels) -}}
-{{- fail "network-access: pods needs nonempty labels; a whole namespace is not a peer" -}}
-{{- end -}}
-{{- range $k, $_ := $labels -}}
-{{- if contains "io.kubernetes.pod.namespace" $k -}}
-{{- fail "network-access: set a pods peer's namespace with namespace, not a label" -}}
-{{- end -}}
-{{- end -}}
+{{- $labels := include "network-access.match" (dict "selection" (omit $value "namespace") "what" "a pods peer") | fromJson -}}
 {{- $match := merge (dict "k8s:io.kubernetes.pod.namespace" ($value.namespace | default $.namespace)) $labels -}}
 {{- dict "kind" "Endpoints" "value" (list (dict "matchLabels" $match)) | toJson -}}
 {{- else if eq $key "entities" -}}
@@ -151,7 +183,7 @@ Input: dict with
   name:      metadata.name, a DNS label
   namespace: the policy's namespace, also the default for pods peers
   owner:     value of the homelab.io/network-access label, normally the release
-  selector:  pod labels, required and nonempty
+  selector:  a pod selection: name with optional component, or labels
   ingress, egress: rule lists as in values.yaml; at least one nonempty
 Output: one YAML document, starting with its separator.
 */}}
@@ -160,9 +192,15 @@ Output: one YAML document, starting with its separator.
 {{- if not (regexMatch "^[a-z0-9]([-a-z0-9]*[a-z0-9])?$" (toString $name)) -}}
 {{- fail (printf "network-access: policy name %q must be a DNS label" (toString $name)) -}}
 {{- end -}}
-{{- if or (not (kindIs "map" .selector)) (not .selector) -}}
-{{- fail (printf "network-access: policy %q needs nonempty selector labels" $name) -}}
+{{- if not (kindIs "map" .selector) -}}
+{{- fail (printf "network-access: policy %q needs a selector with name or labels" $name) -}}
 {{- end -}}
+{{- range $k, $_ := .selector -}}
+{{- if not (has $k (list "name" "component" "labels")) -}}
+{{- fail (printf "network-access: unsupported selector field %q" $k) -}}
+{{- end -}}
+{{- end -}}
+{{- $selector := include "network-access.match" (dict "selection" .selector "what" (printf "policy %q selector" $name)) | fromJson -}}
 {{- if not (or .ingress .egress) -}}
 {{- fail (printf "network-access: policy %q needs ingress or egress rules" $name) -}}
 {{- end -}}
@@ -179,7 +217,7 @@ metadata:
 spec:
   endpointSelector:
     matchLabels:
-      {{- toYaml .selector | nindent 6 }}
+      {{- toYaml $selector | nindent 6 }}
   # Allow rules only. Default deny comes from the cluster-wide baseline.
   enableDefaultDeny:
     ingress: false
