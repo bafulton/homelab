@@ -329,7 +329,7 @@ slurm:
         # Shared scientific tools from images/slurm on login and compute.
         image:
           repository: ghcr.io/bafulton/slurm-login
-          tag: "1.2.1"
+          tag: "1.3.0"
         resources:
           # Shells, editors and VS Code Remote servers for every connected
           # researcher.
@@ -421,7 +421,7 @@ slurm:
       slurmd:
         image:
           repository: ghcr.io/bafulton/slurm-worker
-          tag: "1.2.1"
+          tag: "1.3.0"
         resources:
           requests:
             cpu: "13"
