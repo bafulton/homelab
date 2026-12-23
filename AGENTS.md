@@ -164,7 +164,7 @@ network-access:
       egress:
         - to: [kube-apiserver]
           ports: [6443]
-        - to: [internet]           # public IPs only, never LAN or tailnet
+        - to: [internet]           # excludes LAN, link-local and tailnet ranges
           ports: [443]
 ```
 

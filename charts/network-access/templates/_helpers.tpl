@@ -80,8 +80,8 @@ Output: JSON object {"kind": "Endpoints"|"Entities"|"CIDRSet", "value": [...]}.
 {{- end -}}
 
 {{/* Translate a rule's ports.
-Input: list of ports, each an integer or "port/PROTOCOL".
-Output: JSON list of Cilium toPorts entries, empty when ports is unset.
+Input: nonempty list of ports, each an integer or "port/PROTOCOL".
+Output: JSON list with one Cilium toPorts entry.
 */}}
 {{- define "network-access.ports" -}}
 {{- $ports := list -}}
@@ -90,6 +90,7 @@ Output: JSON list of Cilium toPorts entries, empty when ports is unset.
 {{- $protocol := "TCP" -}}
 {{- if contains "/" $port -}}
 {{- $parts := splitList "/" $port -}}
+{{- if ne (len $parts) 2 -}}{{- fail (printf "network-access: invalid port %q" $port) -}}{{- end -}}
 {{- $port = index $parts 0 -}}
 {{- $protocol = index $parts 1 -}}
 {{- end -}}
@@ -126,7 +127,13 @@ Output: JSON list of Cilium rules, one per peer.
 {{- if or (not (kindIs "slice" $peers)) (not $peers) -}}
 {{- fail (printf "network-access: each %s rule needs a nonempty %s list" $.direction $field) -}}
 {{- end -}}
-{{- $ports := include "network-access.ports" (.ports | default list) | fromJsonArray -}}
+{{- $ports := list -}}
+{{- if hasKey . "ports" -}}
+{{- if or (not (kindIs "slice" .ports)) (not .ports) -}}
+{{- fail "network-access: ports must be a nonempty list; omit it to allow every port" -}}
+{{- end -}}
+{{- $ports = include "network-access.ports" .ports | fromJsonArray -}}
+{{- end -}}
 {{- range $peers -}}
 {{- $peer := include "network-access.peer" (dict "namespace" $namespace "peer" .) | fromJson -}}
 {{- $rule := dict (printf "%s%s" $field $peer.kind) $peer.value -}}

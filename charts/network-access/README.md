@@ -61,8 +61,8 @@ selectors and an app cannot redefine one:
 | `kube-apiserver` | The Kubernetes API server, port 6443 after Service translation |
 | `admin-gateway` | Traefik on the administrative gateway |
 | `apps-gateway` | Traefik on the household and public gateway |
-| `metrics` | The SigNoz collectors that scrape workloads |
-| `internet` | Public IPv4 only, excluding private, link-local and tailnet (`100.64.0.0/10`) ranges |
+| `metrics` | The SigNoz collector that scrapes workloads (`otel-deployment`) |
+| `internet` | IPv4 excluding RFC1918, link-local and `100.64.0.0/10` (the tailnet) |
 
 **Pods by label:**
 
@@ -88,7 +88,8 @@ tailnet devices. `0.0.0.0/0` is rejected. Use `internet` instead.
 
 ## Ports
 
-`ports` is optional. Without it the rule allows every port. Each entry is a
+`ports` is optional. Without it the rule allows every port. When given, it
+must be a nonempty list. Each entry is a
 TCP port number or `"port/PROTOCOL"`, where the protocol is TCP, UDP or SCTP:
 
 ```yaml
