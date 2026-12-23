@@ -72,6 +72,19 @@ Audit mode (`policyAuditMode: true`) evaluates the same policies but forwards
 what they would drop, recording it as `AUDIT` instead. Use it to test a large
 policy change before enforcing it.
 
+Agents read `cilium-config` only at startup. `rollOutCiliumPods: true` adds
+the ConfigMap's checksum to the agent pods, so a config change rolls them one
+node at a time.
+
+Each agent also exports Hubble's `drop` metric on `:9965`, labeled by reason
+and by source and destination namespace. SigNoz scrapes it through the
+agents' `prometheus.io/*` annotations, and the
+[network-baseline](../network-baseline/README.md#policy-drops) app alerts on
+policy drops.
+
+Application and infrastructure allow rules come from the shared
+[network-access](../../../charts/network-access/README.md) chart.
+
 ### Local recovery
 
 If enforcement cuts off something that matters, put every agent into audit
@@ -91,19 +104,6 @@ broken. Over the LAN, add the overrides from
 dropped path with Hubble, fix the policy, then restore enforcement the same
 way with `PolicyAuditMode=Disabled`, or restart the agents. For a lasting
 return to audit mode, set `policyAuditMode: true` in `values.yaml`.
-
-Agents read `cilium-config` only at startup. `rollOutCiliumPods: true` adds
-the ConfigMap's checksum to the agent pods, so a config change rolls them one
-node at a time.
-
-Each agent also exports Hubble's `drop` metric on `:9965`, labeled by reason
-and by source and destination namespace. SigNoz scrapes it through the
-agents' `prometheus.io/*` annotations, and the
-[network-baseline](../network-baseline/README.md#policy-drops) app alerts on
-policy drops.
-
-Application and infrastructure allow rules come from the shared
-[network-access](../../../charts/network-access/README.md) chart.
 
 ## Hubble
 
