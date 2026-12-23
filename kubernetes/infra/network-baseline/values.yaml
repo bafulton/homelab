@@ -166,6 +166,10 @@ signoz-alerts:
       description: "Cilium dropped traffic from $source to $destination that no network policy allows. Find the path with `hubble observe --verdict DROPPED --from-namespace $source`, then declare it with network-access or, for an existing workload, restore its temporary exception."
       severity: warning
       type: promql
-      query: 'sum by (source, destination) (increase(hubble_drop_total{reason="POLICY_DENIED"}[10m]))'
+      # Drops in the last 10 minutes, per series before summing. A new source
+      # and destination appears already above zero, so increase() would miss
+      # its first drops; a series with no sample 10 minutes ago counts from
+      # zero instead. Agents create a series only once something is dropped.
+      query: 'sum by (source, destination) (hubble_drop_total{reason="POLICY_DENIED"} - (hubble_drop_total{reason="POLICY_DENIED"} offset 10m or hubble_drop_total{reason="POLICY_DENIED"} * 0))'
       op: ">"
       threshold: 0
