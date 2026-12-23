@@ -115,18 +115,18 @@ gateway-route:
 # this a pod reaching the proxy's address would be routed straight to the
 # gateway, bypassing the tailnet grant.
 network-access:
-  policies:
-  - name: gateway
-    selector:
-      app.kubernetes.io/name: traefik
-    ingress:
-    - from:
-      - pods:
-          namespace: tailscale
-          selector:
-            tailscale.com/parent-resource: traefik-admin
-            tailscale.com/parent-resource-ns: traefik-admin
-            tailscale.com/parent-resource-type: svc
-      ports: [443]
-    - from: [metrics]
-      ports: [9100]
+  workloads:
+    gateway:
+      selector:
+        app.kubernetes.io/name: traefik
+      ingress:
+      - from:
+        - pods:
+            namespace: tailscale
+            selector:
+              tailscale.com/parent-resource: traefik-admin
+              tailscale.com/parent-resource-ns: traefik-admin
+              tailscale.com/parent-resource-type: svc
+        ports: [443]
+      - from: [metrics]
+        ports: [9100]
