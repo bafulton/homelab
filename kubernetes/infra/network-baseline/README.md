@@ -37,6 +37,23 @@ cilium app's Network policy section shows how to read Hubble's verdicts.
   plane's static pods on beelink. A pod that reaches them sees the `host` or
   `remote-node` identity, so their clients name those entities.
 
+## Home nodes over Tailscale
+
+beelink and rpi5 register their LAN addresses as InternalIPs. When one of
+them reaches a pod on ocifree or research, its traffic crosses Tailscale from
+its tailnet address, which Cilium does not know as a node, so it arrives as
+`world` instead of `host`, `remote-node` or `kube-apiserver`. The API server
+runs on beelink, so its calls to webhooks and aggregated APIs on a remote
+node arrive this way too. The `home-node-tailnet` CIDR group lists those
+addresses (`homeNodeTailnet` in `values.yaml`). The health and kube-dns rules
+admit it. A permanent policy that admits nodes or the API server, such as a
+webhook's, names it beside the entities:
+
+```yaml
+- fromCIDRSet:
+    - cidrGroupRef: home-node-tailnet
+```
+
 ## Retiring an exception
 
 1. Declare the workload's access in its app with network-access, including
