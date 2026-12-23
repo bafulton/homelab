@@ -29,7 +29,8 @@ Nothing is generated at render time, so both paths produce identical objects.
 
 The Application stays paused (`syncPolicy.autoSync: false`) until the cutover
 from Flannel and kube-proxy. Do not sync it by hand before then: Cilium would
-take over CNI config on nodes that still run Flannel.
+take over CNI config on nodes that still run Flannel. The cutover, and the way
+back to Flannel, are in [cutover.md](cutover.md).
 
 ## Configuration notes
 
