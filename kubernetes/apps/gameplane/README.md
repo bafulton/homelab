@@ -192,6 +192,10 @@ password on each: the ports are open to the internet.
     tailnet's `100.64.0.0/10`, which the chart's public-egress grants do not
     exclude. A deny overrides those grants whatever ranges their defaults
     list.
+  - `templates/pod-paths.yaml` covers the chart's `0.0.0.0/0` grants that
+    Cilium never matches against pods or nodes. Game servers and wakers
+    admit players from mc-router, the game-ports gateway and remote nodes,
+    and backup and restore Jobs reach Garage on 3900.
 - **Telemetry:** off (`gameplane.api.telemetry.enabled: false`). The chart
   turns it on by default.
 - **CPU limits:** the upstream chart sets them; `cpu: null` removes them, with
