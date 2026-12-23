@@ -57,17 +57,96 @@ limitations of the original rollback plan.
 
 ## Hubble
 
-Hubble records flows in each agent and is read through the agent's Unix
-socket. There is no TCP listener, relay or UI. Pick the agent on the node you
-care about:
+Each agent records flows and serves them two ways: its local Unix socket, and
+a TCP listener on `:4244` that requires mutual TLS. Hubble Relay connects to
+every agent's listener and merges their flows. The UI reads from Relay. Relay
+and the UI are ClusterIP Services in `kube-system`. Persistent flow storage
+and the L7 proxy are off, so flows are a rolling in-memory buffer per agent.
+
+### Access
+
+- **UI:** <https://hubble.catfish-mountain.com>, served by the `hubble` app on
+  the admin gateway. It is reachable only by tailnet administrators. The apps
+  gateway, LAN VIP and public tunnel do not route it.
+- **CLI through Relay**, for every node at once. The Relay port is plaintext
+  inside the cluster, so the port-forward is the only way in from a
+  workstation:
+
+  ```sh
+  kubectl -n kube-system port-forward svc/hubble-relay 4245:80 &
+  hubble --server localhost:4245 list nodes
+  hubble --server localhost:4245 observe --verdict DROPPED --last 50
+  ```
+
+- **CLI on one agent**, which needs neither Relay nor certificates:
+
+  ```sh
+  agent=$(kubectl -n kube-system get pod -l k8s-app=cilium \
+    --field-selector spec.nodeName=beelink -o name)
+  kubectl -n kube-system exec "$agent" -c cilium-agent -- \
+    hubble observe --verdict DROPPED --last 20
+  kubectl -n kube-system exec "$agent" -c cilium-agent -- cilium-dbg status --verbose
+  ```
+
+### Certificates
+
+Cilium's certgen issues everything in-cluster. Neither the Cilium chart nor
+bootstrap depends on cert-manager. The `hubble-generate-certs` Job runs on
+first sync. The CronJob of the same name reissues the leaf certificates on
+the first day of every fourth month, and each one is valid for a year.
+
+| Secret | Used by |
+| --- | --- |
+| `cilium-ca` | Dedicated Hubble CA, reused on every run |
+| `hubble-server-certs` | Agent listener on `:4244` |
+| `hubble-relay-client-certs` | Relay's client certificate for the agents |
+
+Agents and Relay reload rotated certificates from their mounted Secrets
+without a restart. An agent starts without its certificate and begins
+serving on `:4244` once the Secret appears. Relay stays Pending until its
+client certificate exists.
+
+certgen refuses to issue leaves that would outlive the CA. When the CA has
+less than a year left, the CronJob fails. Check the CA's expiry with:
 
 ```sh
-agent=$(kubectl -n kube-system get pod -l k8s-app=cilium \
-  --field-selector spec.nodeName=beelink -o name)
-kubectl -n kube-system exec "$agent" -c cilium-agent -- \
-  hubble observe --verdict DROPPED --last 20
-kubectl -n kube-system exec "$agent" -c cilium-agent -- cilium-dbg status --verbose
+kubectl -n kube-system get secret cilium-ca -o jsonpath='{.data.ca\.crt}' |
+  base64 -d | openssl x509 -noout -enddate
 ```
+
+To replace it, delete `cilium-ca` and run the CronJob once. Every certificate
+is reissued from the new CA, and Relay reconnects after a short gap:
+
+```sh
+kubectl -n kube-system delete secret cilium-ca
+kubectl -n kube-system create job --from=cronjob/hubble-generate-certs hubble-ca-rotate
+```
+
+### Traffic to allow under policy enforcement
+
+Relay and the UI need these paths once policies are enforced:
+
+| From | To | Port |
+| --- | --- | --- |
+| `hubble-relay` | every node's agent (`host` and `remote-node` entities) | TCP 4244 |
+| `hubble-relay`, `hubble-ui` | `kube-dns` | UDP/TCP 53 |
+| `hubble-ui` | `hubble-relay` | TCP 4245 |
+| `hubble-ui` (backend) | `kube-apiserver` entity | TCP 6443 |
+| `hubble-generate-certs` | `kube-apiserver` entity | TCP 6443 |
+| `traefik-admin` | `hubble-ui` | TCP 8081 |
+
+Agents serve the listener from the host network, so their own policies do
+not apply to it.
+
+### Returning to socket-only
+
+In `values.yaml`, set `hubble.listenAddress: ""`, `hubble.tls.enabled:
+false`, and `hubble.relay.enabled` and `hubble.ui.enabled` to `false`, then
+update the `hubble-listen-address` check in `tests/check.sh`. Remove
+`kubernetes/infra/hubble` in the same commit. The sync rolls the agents one at
+a time and prunes Relay, the UI and the certgen Job and CronJob. The
+certificate Secrets are not part of the render and stay behind, unused. The
+per-agent CLI above keeps working throughout.
 
 ## Upgrades
 
