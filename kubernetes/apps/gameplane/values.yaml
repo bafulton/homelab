@@ -169,25 +169,6 @@ gameplane:
     # grant is the kube-apiserver entity in templates/apiserver-access.yaml.
     apiServerCIDRs:
       - 192.168.1.86/32   # beelink, the control plane
-    # The chart's private ranges plus the tailnet's 100.64.0.0/10, so game
-    # downloads and tunnel relays reach public addresses but never tailnet
-    # devices. Lists replace the chart's defaults, so they are repeated here.
-    gameEgress:
-      privateCIDRs:
-        - 10.0.0.0/8
-        - 100.64.0.0/10
-        - 172.16.0.0/12
-        - 192.168.0.0/16
-        - 169.254.0.0/16
-    tunnelEgress:
-      exceptCIDRs:
-        - 10.0.0.0/8
-        - 100.64.0.0/10
-        - 172.16.0.0/12
-        - 192.168.0.0/16
-        - 169.254.0.0/16
-        - fc00::/7
-        - fe80::/10
     # Backup and restore Jobs reach their restic repository through this
     # allowance. Garage's S3 API is plain HTTP on 3900, which the chart's
     # default ports (443, 22) don't cover.

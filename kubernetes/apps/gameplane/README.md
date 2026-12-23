@@ -181,14 +181,17 @@ password on each: the ports are open to the internet.
   cert-manager, since the chart's own generation needs a Helm lookup that
   Argo CD can't do.
 - **Network policies:** the chart's own NetworkPolicies isolate
-  `gameplane-games`, with three changes in values.yaml. The API grant is
-  narrowed to the control-plane endpoint (`apiServerCIDRs`), and the tailnet's
-  `100.64.0.0/10` joins the ranges that public egress and tunnel relays
-  exclude. Cilium never matches a node address against an ipBlock, so
-  `templates/apiserver-access.yaml` grants game agents, wakers and playit
-  relays the `kube-apiserver` entity on 6443 through network-access. Without
-  it their heartbeats and status patches would time out once policies are
-  enforced.
+  `gameplane-games`, with its API grant narrowed to the control-plane endpoint
+  (`apiServerCIDRs` in values.yaml). Two templates adjust them for Cilium:
+  - `templates/apiserver-access.yaml` grants game agents, wakers and playit
+    relays the `kube-apiserver` entity on 6443 through network-access.
+    Cilium never matches a node address against an ipBlock, so without it
+    their heartbeats and status patches would time out once policies are
+    enforced.
+  - `templates/tailnet-deny.yaml` denies game pods and tunnel relays the
+    tailnet's `100.64.0.0/10`, which the chart's public-egress grants do not
+    exclude. A deny overrides those grants whatever ranges their defaults
+    list.
 - **Telemetry:** off (`gameplane.api.telemetry.enabled: false`). The chart
   turns it on by default.
 - **CPU limits:** the upstream chart sets them; `cpu: null` removes them, with
