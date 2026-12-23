@@ -96,6 +96,12 @@ Agents read `cilium-config` only at startup. `rollOutCiliumPods: true` adds
 the ConfigMap's checksum to the agent pods, so a config change rolls them one
 node at a time.
 
+Each agent also exports Hubble's `drop` metric on `:9965`, labeled by reason
+and by source and destination namespace. SigNoz scrapes it through the
+agents' `prometheus.io/*` annotations, and the
+[network-baseline](../network-baseline/README.md#policy-drops) app alerts on
+policy drops.
+
 Application and infrastructure allow rules come from the shared
 [network-access](../../../charts/network-access/README.md) chart.
 

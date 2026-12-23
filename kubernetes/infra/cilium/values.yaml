@@ -9,6 +9,12 @@ cilium:
   # Agents read cilium-config only at startup, so a config change rolls them,
   # one node at a time.
   rollOutCiliumPods: true
+  # SigNoz scrapes each agent's Hubble metrics (hubble.metrics below) through
+  # annotation discovery. Agents run on the host network, so the target is
+  # the node's address.
+  podAnnotations:
+    prometheus.io/scrape: "true"
+    prometheus.io/port: "9965"
   # Avoid rolling both home agents at once on a four-node cluster.
   updateStrategy:
     rollingUpdate:
@@ -102,6 +108,13 @@ cilium:
         method: cronJob
         certValidityDuration: 365
         schedule: "0 0 1 */4 *"
+    # Dropped packets counted by reason and by source and destination
+    # namespace (or identity, such as world, for non-pods). The
+    # network-baseline app alerts on policy drops from this.
+    metrics:
+      enabled:
+        - drop:sourceContext=namespace|reserved-identity;destinationContext=namespace|reserved-identity
+      port: 9965
     relay:
       enabled: true
       # Relay is reachable only inside the cluster through its ClusterIP.
