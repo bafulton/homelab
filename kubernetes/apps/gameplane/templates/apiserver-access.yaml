@@ -1,0 +1,20 @@
+# Lets Gameplane's game agents, wakers and playit relays reach the API
+# server. The chart grants that path with ipBlocks toward the API endpoint,
+# but the endpoint is a node address, and Cilium never matches node
+# addresses against CIDR rules. Cilium identifies the API server as the
+# kube-apiserver entity instead, which these policies name. The chart's own
+# ipBlock grant is narrowed to that endpoint in values.yaml
+# (networkPolicies.apiServerCIDRs).
+{{- $namespace := .Values.gameplane.gamesNamespace | default "gameplane-games" }}
+{{- $clients := list
+      (dict "name" "game" "selector" (dict "app.kubernetes.io/name" "gameplane-game"))
+      (dict "name" "waker" "selector" (dict "app.kubernetes.io/name" "gameplane-waker"))
+      (dict "name" "playit-tunnel" "selector" (dict "app.kubernetes.io/name" "gameplane-tunnel" "gameplane.local/tunnel-provider" "playit")) }}
+{{- range $clients }}
+{{- include "network-access.policy" (dict
+      "name" (printf "%s-%s-apiserver" $.Release.Name .name)
+      "namespace" $namespace
+      "owner" $.Release.Name
+      "selector" .selector
+      "egress" (list (dict "to" (list "kube-apiserver") "ports" (list 6443)))) }}
+{{- end }}
