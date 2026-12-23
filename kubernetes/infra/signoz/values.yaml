@@ -163,12 +163,14 @@ signoz:
         # not reachable. Scrape annotation intentionally omitted to avoid
         # constant scrape failures in the OTel deployment logs.
         prometheus.io/scrape: "false"
+    # Ingest bursts, such as agents flushing their queues after a network
+    # interruption, briefly need several times the steady-state memory.
     resources:
       requests:
         memory: 512Mi
         cpu: 150m
       limits:
-        memory: 1536Mi
+        memory: 3Gi
     # Metrics get their own batch processor with a 30s timeout (the chart's
     # shared `batch` flushes every 1s). Each flush is a ClickHouse insert and a
     # new data part that background merges later rewrite, so at 1s ClickHouse
