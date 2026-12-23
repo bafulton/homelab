@@ -1,0 +1,33 @@
+# Paths the chart grants with ipBlock 0.0.0.0/0, which Cilium never matches
+# against another pod or a node: only against addresses outside the cluster.
+#
+# Players: the game servers and their wakers accept 0.0.0.0/0 on their game
+# ports, but players reach them through gateway pods (mc-router for
+# Minecraft, the game-ports Traefik gateway for Valheim and Factorio), or
+# through a server's LoadBalancer as remote-node once Cilium has forwarded
+# them from another node. Game ports differ per template, so these peers are
+# admitted on every port; the agent port they also reach requires mTLS.
+#
+# Backups: backup and restore Jobs reach their restic repository through
+# 0.0.0.0/0, and the repository is Garage, a pod.
+{{- $namespace := .Values.gameplane.gamesNamespace | default "gameplane-games" }}
+{{- $players := list
+      (dict "pods" (dict "namespace" "minecraft-gateway" "selector" (dict "app.kubernetes.io/name" "minecraft-gateway")))
+      (dict "pods" (dict "namespace" "game-ports" "selector" (dict "app.kubernetes.io/name" "game-ports-gateway")))
+      (dict "entities" (list "host" "remote-node")) }}
+{{- range $name := list "gameplane-game" "gameplane-waker" }}
+{{- include "network-access.policy" (dict
+      "name" (printf "%s-%s-players" $.Release.Name (trimPrefix "gameplane-" $name))
+      "namespace" $namespace
+      "owner" $.Release.Name
+      "selector" (dict "app.kubernetes.io/name" $name)
+      "ingress" (list (dict "from" $players))) }}
+{{- end }}
+{{- include "network-access.policy" (dict
+      "name" (printf "%s-backup-repository" .Release.Name)
+      "namespace" $namespace
+      "owner" .Release.Name
+      "selector" (dict "app.kubernetes.io/name" "gameplane-backup-restore")
+      "egress" (list (dict
+        "to" (list (dict "pods" (dict "namespace" "garage" "selector" (dict "app.kubernetes.io/name" "garage" "app.kubernetes.io/component" "garage"))))
+        "ports" (list 3900)))) }}
