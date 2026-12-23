@@ -50,7 +50,7 @@ localLanCIDR: "192.168.1.0/24"
 # false while Flannel provides those routes; a foreign route for the same
 # destination is never replaced. false removes only this controller's routes.
 peerRoutes:
-  enabled: false
+  enabled: true
 
 # Peer pod CIDRs must fall inside this range (Talos KubeNetworkConfig
 # podSubnets) before any route is installed.
