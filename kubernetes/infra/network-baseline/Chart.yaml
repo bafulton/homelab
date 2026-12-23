@@ -1,0 +1,6 @@
+apiVersion: v2
+name: network-baseline
+description: Cluster-wide default deny, DNS and health allowances, and the temporary exceptions for workloads without their own policies
+type: application
+version: 1.0.0
+appVersion: "1.0.0"
