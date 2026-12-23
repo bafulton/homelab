@@ -80,4 +80,6 @@ temporary exception while you do.
    something was missed.
 
 Retire in batches of related workloads, so both ends of a path change
-together.
+together. A workload that has declared one direction only, such as
+`traefik-admin`'s ingress, keeps the other with `directions: [egress]` (or
+`[ingress]`) until it declares that too.

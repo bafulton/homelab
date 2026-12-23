@@ -2,8 +2,14 @@
 selector, so retiring a workload's exception is deleting its entry. */ -}}
 {{- range $ns, $e := .Values.temporaryExceptions }}
 {{- range $k, $_ := $e }}
-{{- if not (has $k (list "serviceAccounts" "selectors")) }}
+{{- if not (has $k (list "serviceAccounts" "selectors" "directions")) }}
 {{- fail (printf "network-baseline: unsupported field %q in %s" $k $ns) }}
+{{- end }}
+{{- end }}
+{{- $directions := $e.directions | default (list "ingress" "egress") }}
+{{- range $directions }}
+{{- if not (has . (list "ingress" "egress")) }}
+{{- fail (printf "network-baseline: %s directions must be ingress, egress or both" $ns) }}
 {{- end }}
 {{- end }}
 {{- $selectors := list }}
@@ -33,11 +39,15 @@ spec:
   enableDefaultDeny:
     ingress: false
     egress: false
+  {{- if has "ingress" $directions }}
   ingress:
     - fromEntities:
         - all
+  {{- end }}
+  {{- if has "egress" $directions }}
   egress:
     - toEntities:
         - all
+  {{- end }}
 {{- end }}
 {{- end }}
