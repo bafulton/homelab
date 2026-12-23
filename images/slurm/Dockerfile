@@ -27,4 +27,6 @@ RUN uv --version && rsync --version >/dev/null \
     && rm -rf /tmp/check-venv /tmp/check-mpi
 
 COPY modules/ /etc/environment-modules/modules/
-RUN bash -lc 'module load single-threaded && test "$OPENBLAS_NUM_THREADS" = 1 && module unload single-threaded'
+COPY --chmod=0755 bin/interact /usr/local/bin/interact
+RUN bash -lc 'module load single-threaded && test "$OPENBLAS_NUM_THREADS" = 1 && module unload single-threaded' \
+    && interact -h >/dev/null

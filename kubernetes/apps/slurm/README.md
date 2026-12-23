@@ -78,6 +78,11 @@ minutes for the worker to start (see [Cold start](#autoscaling)). The
 bundled tools and Python setup are in
 [the image README](../../../images/README.md#slurm-images).
 
+For an interactive shell on the worker, run `interact` inside `tmux` on the
+login node. It asks for 4 CPUs, 8 GiB and 4 hours unless told otherwise
+(`interact -c 8 -m 16G -t 8:00:00 -g`; `-g` adds the GPU) and passes any
+other option to `srun`. The session holds the worker until the shell exits.
+
 ## Autoscaling
 
 The worker runs only while there is work for it. Between jobs the research
