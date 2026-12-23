@@ -1,0 +1,134 @@
+# Cilium is the cluster CNI and replaces kube-proxy. Talos bootstrap installs
+# this same chart before Argo CD, then Argo CD manages it. See README.md.
+namespace: kube-system
+
+# Paused until the cutover: syncing while Talos still runs Flannel and
+# kube-proxy would put two CNIs on every node. Never sync this app by hand
+# before following README.md.
+syncPolicy:
+  autoSync: false
+
+cilium:
+  # A complete list of values can be found here:
+  # https://github.com/cilium/cilium/blob/v1.20.6/install/kubernetes/cilium/values.yaml
+
+  # Pod IPs come from each node's .spec.podCIDR (Talos KubeNetworkConfig).
+  ipam:
+    mode: kubernetes
+
+  # Native routing, no tunnel. Home peers reach each other over the LAN through
+  # main-table routes from subnet-route-steering; remote nodes are reached
+  # through Tailscale's subnet routes in table 52. Cilium's own direct routes
+  # stay off because they cannot pick out only the home pair.
+  routingMode: native
+  ipv4NativeRoutingCIDR: 10.244.0.0/16
+  autoDirectNodeRoutes: false
+  directRoutingSkipUnreachable: false
+
+  # The physical link on each node (beelink, rpi5, ocifree, research) plus
+  # tailscale0. Cilium attaches to the device that holds each node's IP.
+  devices: [enp1s0, end0, enp0s6, eno1, tailscale0]
+  # NodePorts answer only on the four node InternalIPs, never on the
+  # university or OCI underlay addresses. Update when a node IP changes.
+  nodePort:
+    addresses:
+      - 192.168.1.86/32   # beelink
+      - 192.168.1.84/32   # rpi5
+      - 100.70.43.110/32  # ocifree
+      - 100.93.4.84/32    # research
+
+  # Full kube-proxy replacement. The agent reaches the API through KubePrism,
+  # so it does not depend on Service forwarding it provides itself.
+  kubeProxyReplacement: true
+  k8sServiceHost: 127.0.0.1
+  k8sServicePort: 7445
+  # Socket LB only in the host namespace. Tailscale proxy pods DNAT to
+  # ClusterIPs in their own netfilter rules, which pod socket LB would bypass.
+  socketLB:
+    enabled: true
+    hostNamespaceOnly: true
+
+  # External traffic leaves through iptables masquerading, and host traffic
+  # keeps the legacy netfilter path that Tailscale's rules rely on.
+  enableIPv4Masquerade: true
+  bpf:
+    masquerade: false
+    hostLegacyRouting: true
+    # Talos already mounts bpffs and cgroup2.
+    autoMount:
+      enabled: false
+  cgroup:
+    autoMount:
+      enabled: false
+    hostRoot: /sys/fs/cgroup
+  # Talos forbids SYS_MODULE; these are the capabilities Cilium needs there.
+  securityContext:
+    capabilities:
+      ciliumAgent: [CHOWN, KILL, NET_ADMIN, NET_RAW, IPC_LOCK, SYS_ADMIN, SYS_RESOURCE, DAC_OVERRIDE, FOWNER, SETGID, SETUID]
+      cleanCiliumState: [NET_ADMIN, SYS_ADMIN, SYS_RESOURCE]
+
+  # Pod interfaces and default routes are 1450. route-mtu keeps the pod and
+  # Service ranges at 1280 so cross-site traffic fits Tailscale. See
+  # kubernetes/infra/route-mtu/README.md.
+  MTU: 1450
+  fragmentTracking: true
+
+  # Policies are applied but not enforced.
+  policyEnforcementMode: never
+  l7Proxy: false
+  envoy:
+    enabled: false
+
+  # Flow visibility through the agent's local socket only. An empty
+  # listenAddress disables the TCP listener even though the chart still
+  # renders a hubble-peer Service. Usage is in README.md.
+  hubble:
+    enabled: true
+    listenAddress: ""
+    tls:
+      enabled: false
+    relay:
+      enabled: false
+    ui:
+      enabled: false
+
+  # Cilium publishes the conflist from templates/cni-config.yaml as the only
+  # active CNI config on each node.
+  cni:
+    configMap: cilium-cni-config
+    configMapKey: cni-config
+    customConf: false
+    exclusive: true
+
+  # Installs the route-mtu plugin binary before the agent publishes the
+  # conflist. templates/cni-config.yaml reads its routes from the config
+  # argument below. The installer also writes a Flannel drop-in, which lands in
+  # a throwaway emptyDir. Keep the routes aligned with
+  # kubernetes/infra/route-mtu/values.yaml.
+  extraInitContainers:
+    - name: install-route-mtu
+      image: ghcr.io/bafulton/route-mtu:1.1.1@sha256:5dd6f83eaa6bb1060adeec781636abbc2d96bf9b0c9fe95eb5a8fd4d1ce444d2
+      command:
+        - /route-mtu
+        - install
+        - '{"type":"route-mtu","routes":[{"cidr":"10.244.0.0/16","mtu":1280},{"cidr":"10.96.0.0/12","mtu":1280}]}'
+      securityContext:
+        runAsUser: 0
+        allowPrivilegeEscalation: false
+        capabilities:
+          drop: [ALL]
+      volumeMounts:
+        - name: cni-path
+          mountPath: /host/bin
+        - name: route-mtu-scratch
+          mountPath: /host/net.d
+  extraVolumes:
+    - name: route-mtu-scratch
+      emptyDir: {}
+
+  # MetalLB owns LoadBalancer IPs and Traefik owns Gateway API.
+  defaultLBServiceIPAM: none
+  enableLBIPAM: false
+  tls:
+    secretSync:
+      enabled: false

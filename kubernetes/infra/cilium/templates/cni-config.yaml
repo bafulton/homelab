@@ -1,0 +1,30 @@
+{{- /*
+The CNI network list that Cilium publishes on each node. The route-mtu entry is
+read from the install-route-mtu init container's own config argument, so the
+binary's install config and the active conflist cannot drift apart.
+*/}}
+{{- $cni := .Values.cilium.cni }}
+{{- $routeMtu := dict }}
+{{- range .Values.cilium.extraInitContainers }}
+{{- if eq .name "install-route-mtu" }}
+{{- $routeMtu = index .command 2 | fromJson }}
+{{- end }}
+{{- end }}
+{{- if not $routeMtu.routes }}
+{{- fail "cilium.extraInitContainers needs install-route-mtu with a routes config argument" }}
+{{- end }}
+{{- $conf := dict
+  "name" "cilium"
+  "cniVersion" "1.0.0"
+  "plugins" (list
+    (dict "type" "cilium-cni" "log-file" "/var/run/cilium/cilium-cni.log")
+    $routeMtu)
+}}
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ required "cilium.cni.configMap is required" $cni.configMap }}
+  namespace: {{ .Release.Namespace }}
+data:
+  {{ $cni.configMapKey }}: |
+    {{- $conf | toPrettyJson | nindent 4 }}
