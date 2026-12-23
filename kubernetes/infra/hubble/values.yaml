@@ -22,36 +22,30 @@ gateway-route:
 
 # The rest of Hubble's traffic. DNS comes from the cluster-wide baseline.
 network-access:
-  policies:
+  workloads:
     # Relay serves the UI and collects from every node's agent, which listens
     # on the host network.
-    - name: relay
+    relay:
       selector:
         app.kubernetes.io/name: hubble-relay
       ingress:
-        - from:
-            - pods:
-                selector:
-                  app.kubernetes.io/name: hubble-ui
+        - from: [ui]
           ports: [4245]
       egress:
         - to:
             - entities: [host, remote-node]
           ports: [4244]
     # The UI's backend reads flows from Relay and namespaces from the API.
-    - name: ui
+    ui:
       selector:
         app.kubernetes.io/name: hubble-ui
       egress:
-        - to:
-            - pods:
-                selector:
-                  app.kubernetes.io/name: hubble-relay
+        - to: [relay]
           ports: [4245]
         - to: [kube-apiserver]
           ports: [6443]
     # Cilium's certgen Job and CronJob write the Hubble certificate Secrets.
-    - name: certgen
+    certgen:
       selector:
         k8s-app: hubble-generate-certs
       egress:
