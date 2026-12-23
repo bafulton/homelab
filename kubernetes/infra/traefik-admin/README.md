@@ -21,6 +21,7 @@ CoreDNS maps these administrative service names to the shared proxy:
 - `garage.catfish-mountain.com`
 - `signoz.catfish-mountain.com`
 - `goldpinger.catfish-mountain.com`
+- `hubble.catfish-mountain.com`
 - `traefik-apps.catfish-mountain.com` — apps controller dashboard
 - `traefik-admin.catfish-mountain.com` — this controller's dashboard
 

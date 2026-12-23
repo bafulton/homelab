@@ -1,0 +1,15 @@
+# The cilium app deploys Hubble Relay and the UI in kube-system. Their route
+# lives here because talos/bootstrap.sh installs the cilium chart before the
+# Gateway API CRDs exist. See kubernetes/infra/cilium/README.md.
+namespace: kube-system
+
+# UI behind the shared admin gateway and administrator-only Tailscale grant.
+gateway-route:
+  routes:
+    - name: private
+      access: admin
+      hostnames:
+        - hubble.catfish-mountain.com
+      service:
+        name: hubble-ui
+        port: 80

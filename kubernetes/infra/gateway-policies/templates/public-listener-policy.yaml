@@ -91,7 +91,7 @@ spec:
              ['fultonhuffman.com', 'yak-shave.com', 'benfulton.me'].exists(d, h == d || h.endsWith('.' + d))))))
       message: Admin names belong on admin ingress; apps use explicit household/public names.
     - expression: >-
-        !(object.metadata.namespace in ['longhorn', 'garage', 'signoz', 'goldpinger', 'traefik-admin', 'traefik-apps']) || variables.admin
+        !(object.metadata.namespace in ['longhorn', 'garage', 'signoz', 'goldpinger', 'kube-system', 'traefik-admin', 'traefik-apps']) || variables.admin
       message: Administrative backend namespaces may only publish administrative routes.
     - expression: >-
         !variables.apps || object.metadata.namespace == 'argocd' ||
@@ -170,6 +170,7 @@ spec:
     - name: admin-namespace
       expression: >-
         object.metadata.namespace in ['traefik-admin', 'argocd', 'longhorn', 'garage', 'signoz', 'goldpinger'] ||
+        (object.metadata.namespace == 'kube-system' && object.metadata.name in ['hubble-relay', 'hubble-ui']) ||
         (object.metadata.namespace == 'traefik-apps' && object.metadata.name == 'traefik-apps-dashboard')
   validations:
     - expression: >-
