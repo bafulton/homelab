@@ -16,7 +16,7 @@ network-access:
   policies:
     - name: server
       selector:
-        name: myapp
+        app.kubernetes.io/name: myapp
       ingress:
         - from: [apps-gateway]
           ports: [8080]
@@ -40,29 +40,14 @@ removing one can only open or close that one path. Default deny comes from the
 cluster-wide baseline, which also allows DNS for every pod, so apps do not
 declare DNS.
 
-## Selecting pods
+## Selectors
 
-A policy's `selector`, a `pods` peer and a gateway-route backend all pick pods
-the same way, with exactly one of:
-
-- `name`: the pods' `app.kubernetes.io/name`. Add `component` to narrow it by
-  `app.kubernetes.io/component` when a chart gives one name to several
-  workloads.
-- `labels`: a full label map, for pods those two cannot single out.
-
-```yaml
-selector:
-  name: garage
-  component: webui        # garage's storage pods share the name
----
-selector:
-  labels:
-    app: longhorn-ui      # every Longhorn pod is named longhorn, with no component
-```
-
-`component` needs `name`. On its own it would match too broadly. `labels` must
-not be empty and cannot set the namespace. Use labels that stay stable across
-upgrades. Avoid `pod-template-hash`, chart versions and `helm.sh/chart`.
+A policy's `selector`, a `pods` peer's `selector` and a gateway-route
+backend's `selector` are all pod label maps. Each must not be empty and cannot
+set the namespace. Use labels that stay stable across upgrades, usually
+`app.kubernetes.io/name`, plus `app.kubernetes.io/component` when a chart
+gives one name to several workloads. Avoid `pod-template-hash`, chart versions
+and `helm.sh/chart`.
 
 ## Peers
 
@@ -87,7 +72,8 @@ selectors and an app cannot redefine one:
 - from:
     - pods:
         namespace: other          # optional, defaults to the release namespace
-        name: client              # or component, or labels, as for selector
+        selector:
+          app.kubernetes.io/name: client
 ```
 
 A whole namespace is never a peer, including the app's own.
@@ -124,7 +110,7 @@ gateway-route. A render without it fails on the missing template.
       "name" (printf "%s-proxy" .Release.Name)
       "namespace" .Release.Namespace
       "owner" .Release.Name
-      "selector" (dict "name" "proxy")
+      "selector" (dict "app.kubernetes.io/name" "proxy")
       "ingress" (list (dict "from" (list "apps-gateway") "ports" (list 4180)))) }}
 ```
 
