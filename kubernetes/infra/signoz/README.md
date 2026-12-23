@@ -119,18 +119,25 @@ describe the UI recovery path and PV/PVC binding.
 
 ## Quiescing SigNoz
 
-Three of the four workloads scale through `replicaCount: 0` in `values.yaml`.
-ClickHouse does not: its StatefulSet belongs to
-`ClickHouseInstallation/signoz-clickhouse`, and the operator ignores
-`layout.replicasCount: 0`. Use the CHI's own switch instead:
+The SigNoz server and the OTel collector scale through `replicaCount: 0` in
+`values.yaml`. ClickHouse and ClickHouse Keeper do not: their StatefulSets
+belong to `ClickHouseInstallation/signoz-clickhouse` and
+`ClickHouseKeeperInstallation/signoz-keeper`, and the operator ignores a zero
+replica count. Use each installation's own switch instead:
 
 ```sh
 kubectl patch chi signoz-clickhouse -n signoz --type merge -p '{"spec":{"stop":"yes"}}'
+kubectl patch chk signoz-keeper -n signoz --type merge -p '{"spec":{"stop":"yes"}}'
 ```
 
-ArgoCD leaves that alone, because the chart renders no `stop` field and the
+ArgoCD leaves those alone, because the chart renders no `stop` field and the
 three-way diff ignores fields absent from both desired and last-applied state.
-Remove it with a JSON-patch `remove` of `/spec/stop` to start back up.
+Remove each with a JSON-patch `remove` of `/spec/stop` to start back up.
+
+With the server, ClickHouse and Keeper stopped, all three strict-local volumes
+detach. Longhorn upgrades a strict-local volume's engine only while it is
+detached, so this is also how they reach a new default engine after a
+Longhorn upgrade.
 
 ArgoCD waits for both Jobs in this app on every sync, and a Job that cannot
 finish blocks every later sync - including the push that would fix it:
