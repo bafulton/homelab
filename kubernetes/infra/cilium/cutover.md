@@ -1,4 +1,44 @@
-# Cutover and rollback
+# Cilium migration record
+
+On 2026-12-23, the four nodes moved to Cilium 1.20.6. The original plan
+below describes a simultaneous change. **Do not run it verbatim.** The
+actual cutover separated the allocators on each node and kept the control
+plane available until the workers had passed connectivity checks.
+
+1. Saved an etcd snapshot, generated both Talos configurations and cached
+   the chart and images. Kept Cilium auto-sync paused. Installed the chart
+   with an agent selector of `homelab.io/cutover: cilium` matching no nodes.
+   Temporarily disabled the operator's unmanaged pod restarts and node taint
+   handling. Flannel and kube-proxy used OnDelete and excluded nodes labeled
+   `transition` or `cilium` under the same key.
+2. Used the safe reboot script with temporary cutover steps, in order
+   ocifree, research, rpi5, beelink. After drain and volume detachment,
+   labeled the node `transition`, waited for the old networking pods to
+   leave, then rebooted. Only after a changed boot ID did we label it
+   `cilium`. Check the agent on that specific node and node readiness before
+   uncordoning. DaemonSet rollout status can still reflect the old node count.
+3. Enabled peer routes independently before the Pi reboot. Existing Flannel
+   routes were left alone. While the Pi restarted, two temporary /25 routes
+   on beelink covered the Pi's /24 via 192.168.1.84 on enp1s0, overriding
+   stale VXLAN. Beelink's reboot cleared them. Verified both protocol 242
+   routes and waited for healthy Longhorn replicas before draining beelink.
+4. Applied the Talos change without reboot before the last drain. Refreshed
+   manifests at the same Kubernetes version once all four agents were up
+   and both old DaemonSets had zero desired pods.
+5. Applied the steady-state chart with Helm while auto-sync was paused.
+   Waited for all four agents, removed the temporary node labels and
+   enabled Argo CD auto-sync.
+
+For a future reversal, plan the same separation in reverse. Verify live
+GitOps reconciliation is paused, keep working networking through each
+storage drain and ensure only one allocator serves a node's pod range.
+Account for asymmetric home routes during mixed operation. The historical
+cluster-wide uninstall sequence below was never exercised and can break
+the very storage controllers needed to drain. Use independent LAN access
+where available. This cutover used the Talos extension over Tailscale with
+an accepted risk of losing remote access.
+
+## Original proposal (historical)
 
 Moving the cluster from Talos-managed Flannel and kube-proxy to Cilium, and
 back. This is a direct cutover in a downtime window, not a rolling migration.

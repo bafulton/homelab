@@ -2,15 +2,14 @@
 # this same chart before Argo CD, then Argo CD manages it. See README.md.
 namespace: kube-system
 
-# Paused until the cutover: syncing while Talos still runs Flannel and
-# kube-proxy would put two CNIs on every node. Never sync this app by hand
-# before following README.md.
-syncPolicy:
-  autoSync: false
-
 cilium:
   # A complete list of values can be found here:
   # https://github.com/cilium/cilium/blob/v1.20.6/install/kubernetes/cilium/values.yaml
+
+  # Avoid rolling both home agents at once on a four-node cluster.
+  updateStrategy:
+    rollingUpdate:
+      maxUnavailable: 1
 
   # Pod IPs come from each node's .spec.podCIDR (Talos KubeNetworkConfig).
   ipam:

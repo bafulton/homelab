@@ -27,10 +27,9 @@ its `values.yaml`:
 Nothing is generated at render time, so both paths produce identical objects.
 `tests/check.sh` enforces that.
 
-The Application stays paused (`syncPolicy.autoSync: false`) until the cutover
-from Flannel and kube-proxy. Do not sync it by hand before then: Cilium would
-take over CNI config on nodes that still run Flannel. The cutover, and the way
-back to Flannel, are in [cutover.md](cutover.md).
+Argo CD now reconciles Cilium automatically. The [migration record](cutover.md)
+covers the staged handoff from Flannel, the temporary settings and the
+limitations of the original rollback plan.
 
 ## Configuration notes
 
