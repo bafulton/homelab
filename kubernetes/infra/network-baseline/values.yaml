@@ -155,3 +155,18 @@ temporaryExceptions:
   yak-shave:
     selectors:
       - app.kubernetes.io/name: "yak-shave"  # Deployment/yak-shave
+
+signoz-alerts:
+  alerts:
+    # Traffic that no policy allows is dropped and counted by Hubble's drop
+    # metric (kubernetes/infra/cilium). Nothing legitimate should be dropped,
+    # so any policy drop means a path a workload needs is not declared, or a
+    # workload is reaching somewhere it should not.
+    - name: Network Policy Drops
+      description: "Cilium dropped traffic from $source to $destination that no network policy allows. Find the path with `hubble observe --verdict DROPPED --from-namespace $source`, then declare it with network-access or, for an existing workload, restore its temporary exception."
+      severity: warning
+      type: promql
+      query: 'sum by (source, destination) (increase(hubble_drop_total{reason="POLICY_DENIED"}[10m]))'
+      op: ">"
+      threshold: 0
+      for: 0m0s

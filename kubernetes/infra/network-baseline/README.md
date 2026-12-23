@@ -54,6 +54,22 @@ webhook's, names it beside the entities:
     - cidrGroupRef: home-node-tailnet
 ```
 
+## Policy drops
+
+Hubble keeps only a short in-memory window of flows on each node, so drops
+are also counted: each agent exports `hubble_drop_total` by reason and by
+source and destination namespace (or identity, such as `world`), and SigNoz
+scrapes it. The **Network Policy Drops** alert fires when any traffic is
+dropped for lack of a policy, naming both sides. Find the exact path while
+it is still in Hubble's window:
+
+```sh
+hubble --server localhost:4245 observe --verdict DROPPED --from-namespace <source>
+```
+
+Then declare the path with network-access, or restore the workload's
+temporary exception while you do.
+
 ## Retiring an exception
 
 1. Declare the workload's access in its app with network-access, including
