@@ -68,6 +68,14 @@ before the previous one finished. A failing backup is therefore reported by the
 next scheduled run at the latest: within a week for weekly schedules. The alert
 also fires if the metric stops arriving.
 
+## Network access
+
+Movers run in each backed-up app's namespace, so their access is one
+cluster-wide policy, `templates/mover-network-access.yaml`. It selects every
+pod VolSync labels `app.kubernetes.io/created-by: volsync` and lets it reach
+only Garage's S3 API on 3900. A new ReplicationSource needs no policy of its
+own. A repository anywhere else needs its own egress rule there.
+
 ## Current Consumers
 
 | App | Volume | Schedule | Retention |
