@@ -206,6 +206,12 @@ longhorn:
     # Safe on Talos (kernel 6.x).
     freezeFilesystemForSnapshot: true
     engineReplicaTimeout: 30
+    # Engine-image pods have no CPU request, so on a saturated node their exec
+    # probes wait for CPU and hit the 4s default timeout. Each restart deletes
+    # the node's engine binary until the pod copies it back. Ten seconds rides
+    # out the stalls; a missing binary is still caught within 30s.
+    engineImagePodLivenessProbeTimeout: 10
+    engineImagePodLivenessProbePeriod: 10
     backupExecutionTimeout: 20
     # The state and scratch classes have one strict-local replica on beelink.
     # With the default block-if-contains-last-replica policy, its
