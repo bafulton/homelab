@@ -1,0 +1,24 @@
+# Game servers run third-party code, so neither they nor their tunnel relays
+# may reach tailnet devices. The chart's public-egress grants exclude private
+# ranges but not the tailnet's 100.64.0.0/10. A deny overrides every allow,
+# whatever ranges the chart's defaults list, so the boundary holds without
+# repeating them. Cilium never matches node addresses against CIDR rules, so
+# remote nodes on tailnet addresses are unaffected.
+apiVersion: cilium.io/v2
+kind: CiliumNetworkPolicy
+metadata:
+  name: {{ .Release.Name }}-no-tailnet
+  namespace: {{ .Values.gameplane.gamesNamespace | default "gameplane-games" }}
+spec:
+  endpointSelector:
+    matchExpressions:
+      - key: app.kubernetes.io/name
+        operator: In
+        values: [gameplane-game, gameplane-tunnel]
+  # Deny only. What else is allowed or denied stays with the other policies.
+  enableDefaultDeny:
+    ingress: false
+    egress: false
+  egressDeny:
+    - toCIDR:
+        - 100.64.0.0/10

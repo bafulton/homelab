@@ -163,11 +163,15 @@ gameplane:
         templates: [factorio]
 
   networkPolicies:
+    # The API endpoint only. Without this the chart opens every private range
+    # on 443 and 6443, so game pods could reach any LAN device on those ports.
+    # Cilium never matches this node address against an ipBlock, so the real
+    # grant is the kube-apiserver entity in templates/apiserver-access.yaml.
+    apiServerCIDRs:
+      - 192.168.1.86/32   # beelink, the control plane
     # Backup and restore Jobs reach their restic repository through this
     # allowance. Garage's S3 API is plain HTTP on 3900, which the chart's
-    # default ports (443, 22) don't cover. Flannel doesn't enforce
-    # NetworkPolicies today, so this keeps the policy accurate for a CNI that
-    # does.
+    # default ports (443, 22) don't cover.
     backupEgress:
       ports:
         - { protocol: TCP, port: 443 }
