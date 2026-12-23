@@ -43,6 +43,9 @@ export OMP_NUM_THREADS=$SLURM_CPUS_PER_TASK OPENBLAS_NUM_THREADS=$SLURM_CPUS_PER
 srun python3 simulation.py
 ```
 
+`interact` opens a shell on a worker through `srun --pty` with defaults of 4
+CPUs, 8 GiB and 4 hours; `interact -h` lists its options.
+
 The `single-threaded` module sets the same one-thread default in a login
 shell, for running code on the login node.
 
