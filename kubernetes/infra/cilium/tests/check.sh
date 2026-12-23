@@ -49,8 +49,8 @@ printf '%s\n' "$first" | yq -o=json '.' | jq -es \
   $config.mtu == "1450" and
 
   # The Hubble listener requires mutual TLS from certgen certificates, and
-  # Relay and the UI stay ClusterIP-only. Policies are evaluated in audit
-  # mode, config changes roll the agents, and there is no Envoy.
+  # Relay and the UI stay ClusterIP-only. Policies are enforced, config
+  # changes roll the agents, and there is no Envoy.
   $config["hubble-listen-address"] == ":4244" and
   $config["hubble-disable-tls"] == "false" and
   ($config["hubble-tls-client-ca-files"] | length > 0) and
@@ -60,7 +60,7 @@ printf '%s\n' "$first" | yq -o=json '.' | jq -es \
     (.metadata.name == "hubble-relay" or .metadata.name == "hubble-ui")) |
     .spec.type] == ["ClusterIP", "ClusterIP"]) and
   $config["enable-policy"] == "default" and
-  $config["policy-audit-mode"] == "true" and
+  $config["policy-audit-mode"] == "false" and
   (one("DaemonSet"; "cilium").spec.template.metadata.annotations["cilium.io/cilium-configmap-checksum"] | length > 0) and
   $config["enable-l7-proxy"] == "false" and
   $config["kube-proxy-replacement"] == "true" and
