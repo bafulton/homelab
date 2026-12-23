@@ -1,8 +1,8 @@
 # Network access
 
-Shared Helm chart for per-app network allow rules. An app lists who may reach
-each workload and what each workload may reach. The chart renders one
-`CiliumNetworkPolicy` per entry.
+Shared Helm chart for per-app network allow rules. An app names its
+workloads and lists who may reach each one and what each one may reach. The
+chart renders one `CiliumNetworkPolicy` per workload.
 
 ```yaml
 # Chart.yaml
@@ -13,12 +13,14 @@ dependencies:
 
 # values.yaml
 network-access:
-  policies:
-    - name: server
+  workloads:
+    server:
       selector:
         app.kubernetes.io/name: myapp
       ingress:
         - from: [apps-gateway]
+          ports: [8080]
+        - from: [worker]
           ports: [8080]
         - from: [metrics]
           ports: [9090]
@@ -27,10 +29,17 @@ network-access:
           ports: [6443]
         - to: [internet]
           ports: [443]
+    worker:
+      selector:
+        app.kubernetes.io/name: myapp-worker
+      egress:
+        - to: [server]
+          ports: [8080]
 ```
 
-The policy above is named `<release>-server`, lives in the release namespace,
-and carries `homelab.io/network-access: <release>`.
+Each workload's policy is named `<release>-<workload>`, lives in the release
+namespace, and carries `homelab.io/network-access: <release>`. Workload names
+are DNS labels and cannot reuse a shared peer's name.
 
 ## Allow rules only
 
@@ -54,7 +63,12 @@ and `helm.sh/chart`.
 Each `from` or `to` list holds peers. Each peer becomes its own Cilium rule,
 and the rule's `ports` apply to every peer in it.
 
-**Named peers** are defined centrally in `templates/_peers.tpl`. They are a
+**Workloads of this release** are peers by name, as `worker` and `server`
+are above. A path between two of them is declared on both sides: the client's
+egress and the server's ingress, each in its own workload. The chart never
+writes one workload's rules from another's.
+
+**Shared peers** are defined centrally in `templates/_peers.tpl`. They are a
 template rather than values, so every chart that uses them sees the same
 selectors and an app cannot redefine one:
 
@@ -88,13 +102,22 @@ tailnet devices. `0.0.0.0/0` is rejected. Use `internet` instead.
 
 ## Ports
 
-`ports` is optional. Without it the rule allows every port. When given, it
-must be a nonempty list. Each entry is a
-TCP port number or `"port/PROTOCOL"`, where the protocol is TCP, UDP or SCTP:
+Each entry is a TCP port number or `"port/PROTOCOL"`, where the protocol is
+TCP, UDP or SCTP. When given, `ports` must be a nonempty list. Ingress rules
+may omit it to allow every port. Egress rules must list theirs, and cannot
+include 53: see [DNS](#dns).
 
 ```yaml
-ports: [8080, "53/UDP", "3478/UDP"]
+ports: [8080, "3478/UDP"]
 ```
+
+## DNS
+
+DNS is allowed in one place, the cluster-wide baseline, for every pod to the
+cluster's `kube-dns`. Application policies never allow it themselves, so all
+DNS handling stays in that one rule. The chart enforces this: an egress rule must list its
+ports, since every port includes 53, and 53 itself is rejected. A DNS server
+that forwards upstream ships that path as a direct policy.
 
 ## From other shared charts
 
@@ -114,7 +137,9 @@ gateway-route. A render without it fails on the missing template.
       "ingress" (list (dict "from" (list "apps-gateway") "ports" (list 4180)))) }}
 ```
 
-`selector`, `ingress` and `egress` take the same forms as `values.yaml`.
+`selector`, `ingress` and `egress` take the same forms as a workload in
+`values.yaml`. An optional `workloads` map of names to selectors lets the
+rules name those pods as peers.
 
 ## Direct policies
 
