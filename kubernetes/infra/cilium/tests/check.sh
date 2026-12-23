@@ -63,6 +63,7 @@ printf '%s\n' "$first" | yq -o=json '.' | jq -es \
   $config["enable-policy"] == "default" and
   $config["policy-audit-mode"] == "false" and
   (one("DaemonSet"; "cilium").spec.template.metadata.annotations["cilium.io/cilium-configmap-checksum"] | length > 0) and
+  (one("Deployment"; "cilium-operator").spec.template.metadata.annotations["cilium.io/cilium-configmap-checksum"] | length > 0) and
   $config["enable-l7-proxy"] == "true" and
   $config["external-envoy-proxy"] == "false" and
   ([.[] | select(.kind == "DaemonSet" and .metadata.name == "cilium-envoy")] | length == 0) and

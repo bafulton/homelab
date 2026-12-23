@@ -73,9 +73,12 @@ Audit mode (`policyAuditMode: true`) evaluates the same policies but forwards
 what they would drop, recording it as `AUDIT` instead. Use it to test a large
 policy change before enforcing it.
 
-Agents read `cilium-config` only at startup. `rollOutCiliumPods: true` adds
-the ConfigMap's checksum to the agent pods, so a config change rolls them one
-node at a time.
+Agents and the operator read `cilium-config` only at startup.
+`rollOutCiliumPods: true` and `operator.rollOutPods: true` add the ConfigMap's
+checksum to their pods, so a config change rolls the agents one node at a
+time and restarts the operator. The operator also checks each policy against
+its copy of the config and records the result as the policy's `Valid`
+condition.
 
 Each agent also exports Hubble's `drop` metric on `:9965`, labeled by reason
 and by source and destination namespace. SigNoz scrapes it through the
