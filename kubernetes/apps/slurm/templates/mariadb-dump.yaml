@@ -17,6 +17,11 @@ spec:
       backoffLimit: 2
       activeDeadlineSeconds: 1800
       template:
+        metadata:
+          # A stable label to select these pods by; CronJob pods otherwise
+          # carry only a per-run job name.
+          labels:
+            app.kubernetes.io/name: slurm-mariadb-dump
         spec:
           restartPolicy: Never
           priorityClassName: {{ .Values.slurm.priorityClass.name }}
