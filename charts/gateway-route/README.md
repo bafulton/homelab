@@ -92,6 +92,62 @@ as they do for these Gateways, but identify different parts of the reference.
 an arbitrary application-defined label. These fields are generated output, not
 part of the app-facing values interface.
 
+## Backend network access
+
+`backends` lets the route's gateway reach the pods behind it:
+
+```yaml
+gateway-route:
+  routes:
+    - name: private
+      access: admin
+      hostnames: [myapp.catfish-mountain.com]
+      service:
+        name: myapp-server
+        port: 80
+      backends:
+        - selector:
+            app.kubernetes.io/name: myapp
+          ports: [8080]        # the container port behind the Service's 80
+```
+
+`selector` is the pods' labels, written as for network-access (see
+[selectors](../network-access/README.md#selectors)). Add
+`app.kubernetes.io/component` when a chart gives one name to several
+workloads, as Garage does for its web UI and storage pods:
+
+```yaml
+      backends:
+        - selector:
+            app.kubernetes.io/name: garage
+            app.kubernetes.io/component: webui
+          ports: [3909]
+```
+
+Each backend renders an allow-only `CiliumNetworkPolicy`,
+`<release>-route-<route>` (with `-1`, `-2` suffixes for several backends), that
+admits the Traefik pods of the route's own gateway: `admin-gateway` for
+`admin`, `apps-gateway` for `apps`. An admin backend is never reachable from
+the apps gateway this way, whichever listener the route uses. Cilium checks
+the pod after Service translation, so a backend gives the pods' labels and
+container ports, not the Service. List one backend for each workload a
+route's `rules` send traffic to, in the release namespace. `ports` is
+required.
+
+The policy comes from the `network-access.policy` template, so an app with
+`backends` also lists `network-access` in its dependencies:
+
+```yaml
+dependencies:
+  - name: network-access
+    version: 1.0.0
+    repository: file://../../../charts/network-access
+```
+
+Other paths to and from the backend, such as metrics scrapes or its own
+egress, go in the app's `network-access` values. See
+[network-access](../network-access/README.md).
+
 ## Gateway mapping
 
 `admin` maps to `traefik-admin/traefik-admin` on its `admin` listener. Its Tailscale
