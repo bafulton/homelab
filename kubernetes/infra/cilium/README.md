@@ -97,6 +97,9 @@ the endpoint may connect only to those addresses. Endpoints without DNS
 rules are not intercepted and resolve through kube-dns directly. Envoy is
 not deployed, since no policy uses HTTP rules.
 
+network-access writes these rules for workloads that name `fqdns` peers. See
+[its README](../../../charts/network-access/README.md#names).
+
 To turn the proxy off, first remove every policy with DNS or `toFQDNs`
 rules, then set `l7Proxy: false`. While the proxy is off, the agent refuses
 policies with DNS rules, and `toFQDNs` rules learn no addresses.

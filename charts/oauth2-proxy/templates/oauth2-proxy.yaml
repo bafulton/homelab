@@ -1,4 +1,14 @@
 {{- $root := . -}}
+{{- $issuerPeer := "internet" -}}
+{{- if eq .Values.issuerAccess "issuer" -}}
+{{- $issuer := urlParse .Values.issuerUrl -}}
+{{- if or (ne $issuer.scheme "https") (contains ":" $issuer.host) -}}
+{{- fail "oauth2-proxy: issuerAccess: issuer needs an https issuerUrl on the default port" -}}
+{{- end -}}
+{{- $issuerPeer = dict "fqdns" (list $issuer.host) -}}
+{{- else if ne .Values.issuerAccess "internet" -}}
+{{- fail "oauth2-proxy: issuerAccess must be internet or issuer" -}}
+{{- end -}}
 {{- if not .Values.clientId }}
 {{- fail "oauth2-proxy: set clientId" }}
 {{- end }}
@@ -128,13 +138,14 @@ spec:
       - X-Auth-Request-Email
 {{- /* Traefik on the apps gateway is the proxy's only client: the
 Middleware's forwardAuth check and the /oauth2/ route both come from it.
-The proxy itself reaches only Pocket ID, at its public issuer URL. */}}
+The proxy itself reaches only Pocket ID, at its public issuer URL, on
+the addresses issuerAccess allows. */}}
 {{- include "network-access.policy" (dict
       "name" $instance.name
       "namespace" $root.Release.Namespace
       "owner" $root.Release.Name
       "selector" (dict "app.kubernetes.io/name" $instance.name)
       "ingress" (list (dict "from" (list "apps-gateway") "ports" (list 4180)))
-      "egress" (list (dict "to" (list "internet") "ports" (list 443)))) }}
+      "egress" (list (dict "to" (list $issuerPeer) "ports" (list 443)))) }}
 
 {{- end }}

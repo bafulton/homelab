@@ -39,3 +39,23 @@ internet:
         - 192.168.0.0/16
         - 169.254.0.0/16
 {{- end -}}
+
+{{/* The egress rule that puts a workload's DNS through Cilium's DNS proxy,
+added to every policy with fqdns peers. It trusts only the cluster's kube-dns
+pods, on the same ports the cluster-wide baseline allows, and allows every
+name: the policy's fqdns peers decide where the workload may connect. */}}
+{{- define "network-access.dns-proxy" -}}
+toEndpoints:
+  - matchLabels:
+      k8s:io.kubernetes.pod.namespace: kube-system
+      k8s-app: kube-dns
+toPorts:
+  - ports:
+      - port: "53"
+        protocol: UDP
+      - port: "53"
+        protocol: TCP
+    rules:
+      dns:
+        - matchPattern: "*"
+{{- end -}}

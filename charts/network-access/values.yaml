@@ -18,7 +18,8 @@ workloads: {}
 #   egress:
 #     - to: [kube-apiserver]
 #       ports: [6443]
-#     - to: [internet]
+#     - to:
+#         - fqdns: [api.example.com]  # exact hostnames; see README.md ("Names")
 #       ports: [443]
 # worker:
 #   selector:
