@@ -212,6 +212,10 @@ longhorn:
     # out the stalls; a missing binary is still caught within 30s.
     engineImagePodLivenessProbeTimeout: 10
     engineImagePodLivenessProbePeriod: 10
+    # Moves volumes onto the default engine after a Longhorn upgrade, one
+    # volume per node at a time: attached volumes live, detached ones offline.
+    # Old engine images are then unreferenced and can be removed.
+    concurrentAutomaticEngineUpgradePerNodeLimit: 1
     backupExecutionTimeout: 20
     # The state and scratch classes have one strict-local replica on beelink.
     # With the default block-if-contains-last-replica policy, its
