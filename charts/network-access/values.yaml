@@ -1,14 +1,16 @@
-# Named peers (kube-apiserver, admin-gateway, apps-gateway, metrics,
+# Shared peers (kube-apiserver, admin-gateway, apps-gateway, metrics,
 # internet) are defined in templates/_peers.tpl. See README.md.
-policies: []
-# - name: server
+workloads: {}
+# server:                          # policy <release>-server
 #   selector:                      # pod labels; required and nonempty
 #     app.kubernetes.io/name: myapp
 #   ingress:
-#     - from: [apps-gateway]       # named peers
-#       ports: [8080]              # TCP unless written as "53/UDP"
+#     - from: [apps-gateway]       # shared peers
+#       ports: [8080]              # TCP unless written as "3478/UDP"
+#     - from: [worker]             # another workload of this release
+#       ports: [8080]
 #     - from:
-#         - pods:                  # namespace defaults to this one
+#         - pods:                  # pods elsewhere; namespace defaults to this one
 #             namespace: other
 #             selector:
 #               app.kubernetes.io/name: client
@@ -18,6 +20,9 @@ policies: []
 #       ports: [6443]
 #     - to: [internet]
 #       ports: [443]
-#     - to:
-#         - cidrs: [{cidr: 192.168.1.50/32}]
-#       ports: ["1883/TCP"]
+# worker:
+#   selector:
+#     app.kubernetes.io/name: myapp-worker
+#   egress:
+#     - to: [server]               # declared on both sides: here and in server's ingress
+#       ports: [8080]

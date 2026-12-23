@@ -1,18 +1,31 @@
-{{- $names := list }}
-{{- range .Values.policies }}
-{{- $name := required "network-access: every policy needs a name" .name }}
-{{- if has $name $names }}{{- fail (printf "network-access: duplicate policy %q" $name) }}{{- end }}
-{{- $names = append $names $name }}
-{{- range $k, $_ := . }}
-{{- if not (has $k (list "name" "selector" "ingress" "egress")) }}
-{{- fail (printf "network-access: unsupported policy field %q" $k) }}
+{{- /* One policy per workload. Every workload's selector is known up front, so
+rules can name any workload of this release as a peer. */ -}}
+{{- $peers := include "network-access.peers" . | fromYaml }}
+{{- $selectors := dict }}
+{{- range $name, $workload := .Values.workloads }}
+{{- if not (regexMatch "^[a-z0-9]([-a-z0-9]*[a-z0-9])?$" $name) }}
+{{- fail (printf "network-access: workload name %q must be a DNS label" $name) }}
+{{- end }}
+{{- if hasKey $peers $name }}
+{{- fail (printf "network-access: workload %q has the name of a shared peer" $name) }}
+{{- end }}
+{{- if not (kindIs "map" $workload) }}
+{{- fail (printf "network-access: workload %q takes selector, ingress and egress" $name) }}
+{{- end }}
+{{- range $k, $_ := $workload }}
+{{- if not (has $k (list "selector" "ingress" "egress")) }}
+{{- fail (printf "network-access: unsupported workload field %q" $k) }}
 {{- end }}
 {{- end }}
+{{- $_ := set $selectors $name (include "network-access.selector" (dict "selector" $workload.selector "what" (printf "workload %q" $name)) | fromJson) }}
+{{- end }}
+{{- range $name, $workload := .Values.workloads }}
 {{- include "network-access.policy" (dict
       "name" (printf "%s-%s" $.Release.Name $name)
       "namespace" $.Release.Namespace
       "owner" $.Release.Name
-      "selector" .selector
-      "ingress" .ingress
-      "egress" .egress) }}
+      "selector" $workload.selector
+      "ingress" $workload.ingress
+      "egress" $workload.egress
+      "workloads" $selectors) }}
 {{- end }}
