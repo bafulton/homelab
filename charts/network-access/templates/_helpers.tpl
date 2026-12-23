@@ -137,11 +137,21 @@ Output: JSON list of Cilium rules, one per peer.
 {{- fail (printf "network-access: each %s rule needs a nonempty %s list" $.direction $field) -}}
 {{- end -}}
 {{- $ports := list -}}
+{{- if and (eq $.direction "egress") (not (hasKey . "ports")) -}}
+{{- fail "network-access: egress rules list their ports; every port would include DNS, which comes only from the cluster-wide baseline" -}}
+{{- end -}}
 {{- if hasKey . "ports" -}}
 {{- if or (not (kindIs "slice" .ports)) (not .ports) -}}
 {{- fail "network-access: ports must be a nonempty list; omit it to allow every port" -}}
 {{- end -}}
 {{- $ports = include "network-access.ports" .ports | fromJsonArray -}}
+{{- if eq $.direction "egress" -}}
+{{- range (index $ports 0).ports -}}
+{{- if eq .port "53" -}}
+{{- fail "network-access: DNS comes only from the cluster-wide baseline; do not allow egress on port 53" -}}
+{{- end -}}
+{{- end -}}
+{{- end -}}
 {{- end -}}
 {{- range $peers -}}
 {{- $peer := include "network-access.peer" (dict "namespace" $namespace "peer" .) | fromJson -}}

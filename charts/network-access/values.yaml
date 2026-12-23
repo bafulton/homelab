@@ -6,7 +6,7 @@ policies: []
 #     app.kubernetes.io/name: myapp
 #   ingress:
 #     - from: [apps-gateway]       # named peers
-#       ports: [8080]              # TCP unless written as "53/UDP"
+#       ports: [8080]              # TCP unless written as "3478/UDP"
 #     - from:
 #         - pods:                  # namespace defaults to this one
 #             namespace: other
