@@ -6,16 +6,15 @@ name their labels. */}}
 {{- end -}}
 
 {{/* Resolve one peer to a Cilium selector.
-Input: dict with root (chart context) and peer (a peer name or a pods,
+Input: dict with namespace (the policy's) and peer (a peer name or a pods,
 entities or cidrs map).
 Output: JSON object {"kind": "Endpoints"|"Entities"|"CIDRSet", "value": [...]}.
 */}}
 {{- define "network-access.peer" -}}
-{{- $root := .root -}}
 {{- $peer := .peer -}}
 {{- $named := false -}}
 {{- if kindIs "string" $peer -}}
-{{- $found := get $root.Values.peers $peer -}}
+{{- $found := get (include "network-access.peers" . | fromYaml) $peer -}}
 {{- if not $found -}}{{- fail (printf "network-access: unknown peer %q" $peer) -}}{{- end -}}
 {{- $peer = $found -}}
 {{- $named = true -}}
@@ -45,7 +44,7 @@ Output: JSON object {"kind": "Endpoints"|"Entities"|"CIDRSet", "value": [...]}.
 {{- if or (not (kindIs "map" $labels)) (not $labels) -}}
 {{- fail "network-access: pods needs nonempty labels; a whole namespace is not a peer" -}}
 {{- end -}}
-{{- $match := merge (dict "k8s:io.kubernetes.pod.namespace" ($value.namespace | default $root.Release.Namespace)) (deepCopy $labels) -}}
+{{- $match := merge (dict "k8s:io.kubernetes.pod.namespace" ($value.namespace | default $.namespace)) (deepCopy $labels) -}}
 {{- dict "kind" "Endpoints" "value" (list (dict "matchLabels" $match)) | toJson -}}
 {{- else if eq $key "entities" -}}
 {{- if or (not (kindIs "slice" $value)) (not $value) -}}{{- fail "network-access: entities must be a nonempty list" -}}{{- end -}}
@@ -67,8 +66,8 @@ Output: JSON object {"kind": "Endpoints"|"Entities"|"CIDRSet", "value": [...]}.
 {{- fail (printf "network-access: unsupported cidrs field %q" $k) -}}
 {{- end -}}
 {{- end -}}
-{{- if eq .cidr "0.0.0.0/0" -}}
-{{- if not $named -}}{{- fail "network-access: use the internet peer for public egress" -}}{{- end -}}
+{{- if and (eq .cidr "0.0.0.0/0") (not $named) -}}
+{{- fail "network-access: use the internet peer for public egress" -}}
 {{- end -}}
 {{- end -}}
 {{- dict "kind" "CIDRSet" "value" $value | toJson -}}
@@ -104,11 +103,11 @@ Output: JSON list of Cilium toPorts entries, empty when ports is unset.
 {{- end -}}
 
 {{/* Translate one direction's rules.
-Input: dict with root, rules, direction ("ingress" or "egress").
+Input: dict with namespace, rules, direction ("ingress" or "egress").
 Output: JSON list of Cilium rules, one per peer.
 */}}
 {{- define "network-access.rules" -}}
-{{- $root := .root -}}
+{{- $namespace := .namespace -}}
 {{- $field := ternary "from" "to" (eq .direction "ingress") -}}
 {{- $out := list -}}
 {{- range .rules -}}
@@ -124,11 +123,61 @@ Output: JSON list of Cilium rules, one per peer.
 {{- end -}}
 {{- $ports := include "network-access.ports" (.ports | default list) | fromJsonArray -}}
 {{- range $peers -}}
-{{- $peer := include "network-access.peer" (dict "root" $root "peer" .) | fromJson -}}
+{{- $peer := include "network-access.peer" (dict "namespace" $namespace "peer" .) | fromJson -}}
 {{- $rule := dict (printf "%s%s" $field $peer.kind) $peer.value -}}
 {{- if $ports -}}{{- $_ := set $rule "toPorts" $ports -}}{{- end -}}
 {{- $out = append $out $rule -}}
 {{- end -}}
 {{- end -}}
 {{- $out | toJson -}}
+{{- end -}}
+
+{{/* Render one allow-only CiliumNetworkPolicy. Other shared charts call this
+to ship policies for the workloads they create; the app then lists
+network-access among its dependencies, beside them.
+Input: dict with
+  name:      metadata.name, a DNS label
+  namespace: the policy's namespace, also the default for pods peers
+  owner:     value of the homelab.io/network-access label, normally the release
+  selector:  pod labels, required and nonempty
+  ingress, egress: rule lists as in values.yaml; at least one nonempty
+Output: one YAML document, starting with its separator.
+*/}}
+{{- define "network-access.policy" -}}
+{{- $name := .name -}}
+{{- if not (regexMatch "^[a-z0-9]([-a-z0-9]*[a-z0-9])?$" (toString $name)) -}}
+{{- fail (printf "network-access: policy name %q must be a DNS label" (toString $name)) -}}
+{{- end -}}
+{{- if or (not (kindIs "map" .selector)) (not .selector) -}}
+{{- fail (printf "network-access: policy %q needs nonempty selector labels" $name) -}}
+{{- end -}}
+{{- if not (or .ingress .egress) -}}
+{{- fail (printf "network-access: policy %q needs ingress or egress rules" $name) -}}
+{{- end -}}
+{{- $ingress := include "network-access.rules" (dict "namespace" .namespace "rules" (.ingress | default list) "direction" "ingress") | fromJsonArray -}}
+{{- $egress := include "network-access.rules" (dict "namespace" .namespace "rules" (.egress | default list) "direction" "egress") | fromJsonArray }}
+---
+apiVersion: cilium.io/v2
+kind: CiliumNetworkPolicy
+metadata:
+  name: {{ $name }}
+  namespace: {{ .namespace }}
+  labels:
+    homelab.io/network-access: {{ .owner }}
+spec:
+  endpointSelector:
+    matchLabels:
+      {{- toYaml .selector | nindent 6 }}
+  # Allow rules only. Default deny comes from the cluster-wide baseline.
+  enableDefaultDeny:
+    ingress: false
+    egress: false
+  {{- with $ingress }}
+  ingress:
+    {{- toYaml . | nindent 4 }}
+  {{- end }}
+  {{- with $egress }}
+  egress:
+    {{- toYaml . | nindent 4 }}
+  {{- end }}
 {{- end -}}

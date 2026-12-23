@@ -11,14 +11,15 @@ from pathlib import Path
 import yaml
 
 CHART = Path(__file__).resolve().parents[1]
+CONSUMER = Path(__file__).resolve().parent / 'consumer'
 
 
-def render(values):
+def render(values, chart=CHART):
     with tempfile.NamedTemporaryFile('w', suffix='.yaml') as f:
         yaml.safe_dump(values, f)
         f.flush()
         result = subprocess.run(
-            ['helm', 'template', 'myapp', str(CHART), '-n', 'myapp', '-f', f.name],
+            ['helm', 'template', 'myapp', str(chart), '-n', 'myapp', '-f', f.name],
             capture_output=True, text=True)
     if result.returncode:
         raise ValueError(result.stderr)
@@ -74,6 +75,23 @@ class RenderTests(unittest.TestCase):
         self.assertTrue({'10.0.0.0/8', '100.64.0.0/10', '172.16.0.0/12',
                          '192.168.0.0/16', '169.254.0.0/16'} <= set(cidr['except']))
 
+    def test_values_cannot_redefine_peers(self):
+        values = policy(egress=[{'to': ['internet']}])
+        values['peers'] = {'internet': {'entities': ['world']}}
+        [doc] = render(values)
+        self.assertEqual(doc['spec']['egress'][0]['toCIDRSet'][0]['cidr'], '0.0.0.0/0')
+
+    def test_other_charts_render_policies_through_the_helper(self):
+        subprocess.run(['helm', 'dependency', 'update', str(CONSUMER)],
+                       check=True, capture_output=True)
+        [doc] = render({}, chart=CONSUMER)
+        self.assertEqual(doc['metadata'], {
+            'name': 'consumer-proxy', 'namespace': 'myapp',
+            'labels': {'homelab.io/network-access': 'myapp'}})
+        self.assertEqual(doc['spec']['ingress'][0]['fromEndpoints'][0]['matchLabels'],
+                         {'k8s:io.kubernetes.pod.namespace': 'traefik-apps',
+                          'app.kubernetes.io/name': 'traefik'})
+
     def test_rejects_broad_or_malformed_input(self):
         cases = {
             'empty selector': {'policies': [{'name': 'x', 'selector': {}, 'ingress': [{'from': ['metrics']}]}]},
@@ -90,6 +108,7 @@ class RenderTests(unittest.TestCase):
             'bad protocol': policy(ingress=[{'from': ['metrics'], 'ports': ['80/HTTP']}]),
             'bad port': policy(ingress=[{'from': ['metrics'], 'ports': [70000]}]),
             'unknown policy field': {'policies': [{'name': 'x', 'selector': {'a': 'b'}, 'egress': [{'to': ['metrics']}], 'namespace': 'y'}]},
+            'bad name': {'policies': [{'name': 'Server', 'selector': {'a': 'b'}, 'egress': [{'to': ['metrics']}]}]},
             'duplicate name': {'policies': [
                 {'name': 'x', 'selector': {'a': 'b'}, 'egress': [{'to': ['metrics']}]},
                 {'name': 'x', 'selector': {'a': 'c'}, 'egress': [{'to': ['metrics']}]}]},

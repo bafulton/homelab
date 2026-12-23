@@ -1,9 +1,6 @@
 {{- $names := list }}
 {{- range .Values.policies }}
 {{- $name := required "network-access: every policy needs a name" .name }}
-{{- if not (regexMatch "^[a-z0-9]([-a-z0-9]*[a-z0-9])?$" $name) }}
-{{- fail (printf "network-access: policy name %q must be a DNS label" $name) }}
-{{- end }}
 {{- if has $name $names }}{{- fail (printf "network-access: duplicate policy %q" $name) }}{{- end }}
 {{- $names = append $names $name }}
 {{- range $k, $_ := . }}
@@ -11,36 +8,11 @@
 {{- fail (printf "network-access: unsupported policy field %q" $k) }}
 {{- end }}
 {{- end }}
-{{- if or (not (kindIs "map" .selector)) (not .selector) }}
-{{- fail (printf "network-access: policy %q needs nonempty selector labels" $name) }}
-{{- end }}
-{{- if not (or .ingress .egress) }}
-{{- fail (printf "network-access: policy %q needs ingress or egress rules" $name) }}
-{{- end }}
-{{- $ingress := include "network-access.rules" (dict "root" $ "rules" (.ingress | default list) "direction" "ingress") | fromJsonArray }}
-{{- $egress := include "network-access.rules" (dict "root" $ "rules" (.egress | default list) "direction" "egress") | fromJsonArray }}
----
-apiVersion: cilium.io/v2
-kind: CiliumNetworkPolicy
-metadata:
-  name: {{ $.Release.Name }}-{{ $name }}
-  namespace: {{ $.Release.Namespace }}
-  labels:
-    homelab.io/network-access: {{ $.Release.Name }}
-spec:
-  endpointSelector:
-    matchLabels:
-      {{- toYaml .selector | nindent 6 }}
-  # Allow rules only. The cluster-wide baseline decides what is denied.
-  enableDefaultDeny:
-    ingress: false
-    egress: false
-  {{- with $ingress }}
-  ingress:
-    {{- toYaml . | nindent 4 }}
-  {{- end }}
-  {{- with $egress }}
-  egress:
-    {{- toYaml . | nindent 4 }}
-  {{- end }}
+{{- include "network-access.policy" (dict
+      "name" (printf "%s-%s" $.Release.Name $name)
+      "namespace" $.Release.Namespace
+      "owner" $.Release.Name
+      "selector" .selector
+      "ingress" .ingress
+      "egress" .egress) }}
 {{- end }}

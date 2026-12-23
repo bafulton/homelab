@@ -1,44 +1,11 @@
-# Infrastructure-owned peers. Apps name them in rules instead of repeating
-# their selectors. Each peer is exactly one of:
-#   endpoints: Cilium endpoint selector labels, namespace included
-#   entities:  Cilium entities
-#   cidrs:     CIDR blocks, with optional except
-peers:
-  # The API server, wherever its endpoints live.
-  kube-apiserver:
-    entities: [kube-apiserver]
-  # Traefik on the administrative gateway (kubernetes/infra/traefik-admin).
-  admin-gateway:
-    endpoints:
-      k8s:io.kubernetes.pod.namespace: traefik-admin
-      app.kubernetes.io/name: traefik
-  # Traefik on the household and public gateway (kubernetes/infra/traefik-apps).
-  apps-gateway:
-    endpoints:
-      k8s:io.kubernetes.pod.namespace: traefik-apps
-      app.kubernetes.io/name: traefik
-  # The SigNoz collectors that scrape workloads (kubernetes/infra/signoz-k8s-infra).
-  metrics:
-    endpoints:
-      k8s:io.kubernetes.pod.namespace: signoz
-      app.kubernetes.io/name: k8s-infra
-  # Public addresses only: no private, link-local or tailnet ranges.
-  internet:
-    cidrs:
-      - cidr: 0.0.0.0/0
-        except:
-          - 10.0.0.0/8
-          - 100.64.0.0/10
-          - 172.16.0.0/12
-          - 192.168.0.0/16
-          - 169.254.0.0/16
-
+# Named peers (kube-apiserver, admin-gateway, apps-gateway, metrics,
+# internet) are defined in templates/_peers.tpl. See README.md.
 policies: []
 # - name: server
 #   selector:                      # pod labels; required and nonempty
 #     app.kubernetes.io/name: myapp
 #   ingress:
-#     - from: [apps-gateway]       # named peers from `peers`
+#     - from: [apps-gateway]       # named peers
 #       ports: [8080]              # TCP unless written as "53/UDP"
 #     - from:
 #         - pods:                  # pods by label; namespace defaults to this one

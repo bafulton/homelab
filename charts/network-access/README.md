@@ -52,7 +52,9 @@ not be empty. Use labels that stay stable across upgrades, such as
 Each `from` or `to` list holds peers. Each peer becomes its own Cilium rule,
 and the rule's `ports` apply to every peer in it.
 
-**Named peers** are defined centrally in this chart's `values.yaml`:
+**Named peers** are defined centrally in `templates/_peers.tpl`. They are a
+template rather than values, so every chart that uses them sees the same
+selectors and an app cannot redefine one:
 
 | Peer | Means |
 | --- | --- |
@@ -91,6 +93,27 @@ TCP port number or `"port/PROTOCOL"`, where the protocol is TCP, UDP or SCTP:
 ```yaml
 ports: [8080, "53/UDP", "3478/UDP"]
 ```
+
+## From other shared charts
+
+Shared charts that create workloads, such as oauth2-proxy, ship those
+workloads' policies by calling the `network-access.policy` template. Helm
+shares named templates across every chart in a render, so the calling chart
+does not depend on network-access itself. The app lists network-access beside
+it in `Chart.yaml`, the same way oauth2-proxy relies on the app's
+gateway-route. A render without it fails on the missing template.
+
+```yaml
+{{- include "network-access.policy" (dict
+      "name" (printf "%s-proxy" .Release.Name)
+      "namespace" .Release.Namespace
+      "owner" .Release.Name
+      "selector" (dict "app.kubernetes.io/name" "proxy")
+      "ingress" (list (dict "from" (list "apps-gateway") "ports" (list 4180)))) }}
+```
+
+`ingress` and `egress` take the same rules as `values.yaml`. `tests/consumer`
+is a minimal app chart that calls the template.
 
 ## Direct policies
 

@@ -1,0 +1,9 @@
+apiVersion: v2
+name: consumer
+description: Test fixture for a shared chart that ships its own network-access policies
+type: application
+version: 1.0.0
+dependencies:
+  - name: network-access
+    version: 1.0.0
+    repository: file://../..
