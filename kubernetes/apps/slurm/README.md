@@ -34,7 +34,8 @@ Adding a pod to research that runs at or above `research-compute` (a node
 agent, say) takes from that headroom: check that the worker still fits
 (`kubectl describe node research`, "Allocated resources") and lower its
 requests if not.
-- **1 GPU** (`--gres=gpu:1`). cgroups confine every job to what it was
+- **1 GPU**, a Quadro P400 (Pascal, 2 GiB): enough for light CUDA work,
+  too small for most deep learning (`--gres=gpu:1`). cgroups confine every job to what it was
   allocated, so a job that didn't ask for the GPU can't open it.
 
 ### Threads and parallelism
@@ -56,6 +57,31 @@ scales to about 8. Measure a short run at 4, 8 and 16 before asking for all
 A job asking for more than is free waits in the queue (`squeue` shows
 `Resources`). One asking for more than the node has (CPUs, memory or GPUs)
 is rejected at submission, whether or not the worker is running.
+
+### A first job
+
+```bash
+#!/bin/bash -l
+#SBATCH --job-name=test
+#SBATCH --cpus-per-task=4
+#SBATCH --mem=8G
+#SBATCH --output=%x-%j.out
+
+mkdir -p /research/results/my-project/$SLURM_JOB_ID
+cd /research/results/my-project/$SLURM_JOB_ID
+python3 ~/my-project/simulation.py
+```
+
+`sbatch my-job.sh` submits it, `squeue` shows it, `scancel <jobid>` stops it
+and `sacct` lists finished jobs. The first job after an idle spell waits a few
+minutes for the worker to start (see [Cold start](#autoscaling)). The
+bundled tools and Python setup are in
+[the image README](../../../images/README.md#slurm-images).
+
+For an interactive shell on the worker, run `interact` inside `tmux` on the
+login node. It asks for 4 CPUs, 8 GiB and 4 hours unless told otherwise
+(`interact -c 8 -m 16G -t 8:00:00 -g`; `-g` adds the GPU) and passes any
+other option to `srun`. The session holds the worker until the shell exits.
 
 ## Autoscaling
 
@@ -104,6 +130,12 @@ kubectl -n slurm get nodeset slurm-worker-gpu        # DESIRED, IDLE, ALLOCATED
 ```
 
 ## Login endpoint
+
+The login node is for editing, compiling, setting up environments and
+submitting jobs. Computations go through `sbatch` or `srun`: the login pod has
+a 3 GiB memory limit shared by every connected researcher's shells, editors
+and VS Code Remote servers, and the scheduler can't see the CPU it uses. A
+test of a few seconds is fine; anything longer belongs on the worker.
 
 The login node is `slurm.catfish-mountain.ts.net`, a Tailscale Service tagged
 `tag:k8s-research` that forwards TCP 22 to the login pods' SSH port. Only

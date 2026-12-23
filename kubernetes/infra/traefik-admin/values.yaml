@@ -104,3 +104,29 @@ gateway-route:
     service:
       name: traefik-admin-dashboard
       port: 8080
+    # The gateway serves its own dashboard, so its pods reach each other on 8080.
+    backends:
+    - selector:
+        app.kubernetes.io/name: traefik
+      ports: [8080]
+
+# Tailnet administrators arrive through the Tailscale proxy for this
+# Service, the only client of 443. SigNoz scrapes metrics on 9100. Without
+# this a pod reaching the proxy's address would be routed straight to the
+# gateway, bypassing the tailnet grant.
+network-access:
+  workloads:
+    gateway:
+      selector:
+        app.kubernetes.io/name: traefik
+      ingress:
+      - from:
+        - pods:
+            namespace: tailscale
+            selector:
+              tailscale.com/parent-resource: traefik-admin
+              tailscale.com/parent-resource-ns: traefik-admin
+              tailscale.com/parent-resource-type: svc
+        ports: [443]
+      - from: [metrics]
+        ports: [9100]

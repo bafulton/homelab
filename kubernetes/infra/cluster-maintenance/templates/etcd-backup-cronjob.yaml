@@ -26,6 +26,11 @@ spec:
       ttlSecondsAfterFinished: 86400
       backoffLimit: 1
       template:
+        metadata:
+          # A stable label to select these pods by; CronJob pods otherwise
+          # carry only a per-run job name.
+          labels:
+            app.kubernetes.io/name: etcd-backup
         spec:
           restartPolicy: Never
           automountServiceAccountToken: false

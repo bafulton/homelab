@@ -9,8 +9,9 @@ IPAM and native IPv4 routing, without a tunnel:
   subnet routes in table 52.
 - MetalLB, Traefik, the mDNS advertiser and the Tailscale operator are
   unchanged. Cilium's LB IPAM, Gateway API, Envoy and L7 proxy are off.
-- Network policies are applied but not enforced (`policyEnforcementMode:
-  never`).
+- Network policies are evaluated in audit mode (`policyEnforcementMode:
+  default`, `policyAuditMode: true`): traffic a policy would drop is forwarded
+  and recorded as an `AUDIT` verdict. See [Network policy](#network-policy).
 
 ## Ownership
 
@@ -54,6 +55,26 @@ covers the staged handoff from Flannel, the temporary settings and the
   in their own netfilter rules, which pod socket LB would bypass.
 - **Talos.** bpffs and cgroup2 are mounted by Talos, so Cilium's auto-mounts
   are off, and the agent drops `SYS_MODULE`, which Talos forbids.
+
+## Network policy
+
+In `default` mode an endpoint is checked against policy once any policy
+selects it, and endpoints no policy selects allow everything. Audit mode
+(`policyAuditMode: true`) forwards whatever those checks would drop and
+records it in Hubble with the `AUDIT` verdict, so gaps show up before
+anything is enforced:
+
+```sh
+hubble --server localhost:4245 observe --verdict AUDIT --last 100
+hubble --server localhost:4245 observe --verdict AUDIT --to-namespace longhorn -o compact
+```
+
+Agents read `cilium-config` only at startup. `rollOutCiliumPods: true` adds
+the ConfigMap's checksum to the agent pods, so a config change rolls them one
+node at a time.
+
+Application and infrastructure allow rules come from the shared
+[network-access](../../../charts/network-access/README.md) chart.
 
 ## Hubble
 

@@ -1,0 +1,59 @@
+#!/bin/bash
+# interact: open an interactive shell on a Slurm worker.
+set -euo pipefail
+
+cpus=4 mem=8G time=4:00:00
+extra=()
+
+usage() {
+    cat <<USAGE
+Usage: interact [-c CPUS] [-m MEM] [-t TIME] [-g] [srun options...]
+
+Opens a login shell on a Slurm worker. Defaults: $cpus CPUs, $mem memory,
+$time time limit, no GPU.
+
+  -c CPUS   CPUs for the session (default $cpus)
+  -m MEM    memory, for example 16G (default $mem)
+  -t TIME   time limit, for example 8:00:00 or 1-00:00:00 (default $time)
+  -g        include the GPU
+  -h        show this help
+
+Any other options go to srun unchanged, for example --job-name=explore.
+Exit the shell to end the session and free the worker.
+USAGE
+}
+
+needs_value() {
+    if [ $# -lt 2 ] || [ -z "$2" ]; then
+        echo "interact: $1 needs a value" >&2
+        usage >&2
+        exit 2
+    fi
+}
+
+while [ $# -gt 0 ]; do
+    case "$1" in
+        -c) needs_value "$@"; cpus=$2; shift 2 ;;
+        -m) needs_value "$@"; mem=$2; shift 2 ;;
+        -t) needs_value "$@"; time=$2; shift 2 ;;
+        -g) extra+=(--gres=gpu:1); shift ;;
+        -h|--help) usage; exit 0 ;;
+        *) extra+=("$1"); shift ;;
+    esac
+done
+
+if [ -n "${SLURM_JOB_ID:-}" ]; then
+    echo "interact: already inside Slurm job $SLURM_JOB_ID; exit it first" >&2
+    exit 1
+fi
+
+if [ -z "${TMUX:-}" ]; then
+    echo "interact: not inside tmux, so the session ends if this connection drops." >&2
+    echo "          Run tmux first to keep it across disconnects." >&2
+fi
+
+echo "interact: requesting $cpus CPUs, $mem memory, $time." >&2
+echo "          If the worker is idle it takes a few minutes to start." >&2
+
+exec srun --cpus-per-task="$cpus" --mem="$mem" --time="$time" \
+    "${extra[@]}" --pty bash -l
