@@ -12,6 +12,8 @@ namespace: kube-system
 #                    that run only on demand (hooks, runners, support bundles)
 #   selectors:       one exception per label selector, for pods running as
 #                    the namespace's default ServiceAccount or sharing one
+#   directions:      ingress, egress or both (the default); narrow it once a
+#                    workload declares one direction of its own
 # The home nodes' tailnet addresses. A home node's own traffic to a pod on a
 # remote node crosses Tailscale from this address, which is not the node's
 # InternalIP, so Cilium labels it world rather than remote-node. Update when
@@ -146,6 +148,8 @@ temporaryExceptions:
       - app.kubernetes.io/name: "time-machine"  # StatefulSet/time-machine
   traefik-admin:
     serviceAccounts: [traefik-admin]
+    # Ingress is declared in the traefik-admin app (network-access).
+    directions: [egress]
   traefik-apps:
     serviceAccounts: [traefik-apps]
   tuppr:
