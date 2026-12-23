@@ -1,0 +1,134 @@
+{{/* Entities an app may name directly. Broad ones such as world, cluster
+and all are left out: public egress uses the internet peer, and pod peers
+name their labels. */}}
+{{- define "network-access.entities" -}}
+{{- list "host" "remote-node" "kube-apiserver" | toJson -}}
+{{- end -}}
+
+{{/* Resolve one peer to a Cilium selector.
+Input: dict with root (chart context) and peer (a peer name or a pods,
+entities or cidrs map).
+Output: JSON object {"kind": "Endpoints"|"Entities"|"CIDRSet", "value": [...]}.
+*/}}
+{{- define "network-access.peer" -}}
+{{- $root := .root -}}
+{{- $peer := .peer -}}
+{{- $named := false -}}
+{{- if kindIs "string" $peer -}}
+{{- $found := get $root.Values.peers $peer -}}
+{{- if not $found -}}{{- fail (printf "network-access: unknown peer %q" $peer) -}}{{- end -}}
+{{- $peer = $found -}}
+{{- $named = true -}}
+{{- end -}}
+{{- if not (kindIs "map" $peer) -}}
+{{- fail "network-access: a peer is a peer name or a map with pods, entities or cidrs" -}}
+{{- end -}}
+{{- $allowed := ternary (list "endpoints" "entities" "cidrs") (list "pods" "entities" "cidrs") $named -}}
+{{- if ne (len (keys $peer)) 1 -}}
+{{- fail "network-access: a peer has exactly one of pods, entities or cidrs" -}}
+{{- end -}}
+{{- $key := keys $peer | first -}}
+{{- if not (has $key $allowed) -}}
+{{- fail (printf "network-access: unsupported peer field %q" $key) -}}
+{{- end -}}
+{{- $value := get $peer $key -}}
+{{- if eq $key "endpoints" -}}
+{{- dict "kind" "Endpoints" "value" (list (dict "matchLabels" $value)) | toJson -}}
+{{- else if eq $key "pods" -}}
+{{- if not (kindIs "map" $value) -}}{{- fail "network-access: pods takes namespace and labels" -}}{{- end -}}
+{{- range $k, $_ := $value -}}
+{{- if not (has $k (list "namespace" "labels")) -}}
+{{- fail (printf "network-access: unsupported pods field %q" $k) -}}
+{{- end -}}
+{{- end -}}
+{{- $labels := $value.labels -}}
+{{- if or (not (kindIs "map" $labels)) (not $labels) -}}
+{{- fail "network-access: pods needs nonempty labels; a whole namespace is not a peer" -}}
+{{- end -}}
+{{- $match := merge (dict "k8s:io.kubernetes.pod.namespace" ($value.namespace | default $root.Release.Namespace)) (deepCopy $labels) -}}
+{{- dict "kind" "Endpoints" "value" (list (dict "matchLabels" $match)) | toJson -}}
+{{- else if eq $key "entities" -}}
+{{- if or (not (kindIs "slice" $value)) (not $value) -}}{{- fail "network-access: entities must be a nonempty list" -}}{{- end -}}
+{{- if not $named -}}
+{{- $permitted := include "network-access.entities" . | fromJsonArray -}}
+{{- range $value -}}
+{{- if not (has . $permitted) -}}
+{{- fail (printf "network-access: entity %q is not allowed; use a named peer" .) -}}
+{{- end -}}
+{{- end -}}
+{{- end -}}
+{{- dict "kind" "Entities" "value" $value | toJson -}}
+{{- else -}}
+{{- if or (not (kindIs "slice" $value)) (not $value) -}}{{- fail "network-access: cidrs must be a nonempty list" -}}{{- end -}}
+{{- range $value -}}
+{{- if or (not (kindIs "map" .)) (not .cidr) -}}{{- fail "network-access: each cidrs entry needs cidr" -}}{{- end -}}
+{{- range $k, $_ := . -}}
+{{- if not (has $k (list "cidr" "except")) -}}
+{{- fail (printf "network-access: unsupported cidrs field %q" $k) -}}
+{{- end -}}
+{{- end -}}
+{{- if eq .cidr "0.0.0.0/0" -}}
+{{- if not $named -}}{{- fail "network-access: use the internet peer for public egress" -}}{{- end -}}
+{{- end -}}
+{{- end -}}
+{{- dict "kind" "CIDRSet" "value" $value | toJson -}}
+{{- end -}}
+{{- end -}}
+
+{{/* Translate a rule's ports.
+Input: list of ports, each an integer or "port/PROTOCOL".
+Output: JSON list of Cilium toPorts entries, empty when ports is unset.
+*/}}
+{{- define "network-access.ports" -}}
+{{- $ports := list -}}
+{{- range . -}}
+{{- $port := toString . -}}
+{{- $protocol := "TCP" -}}
+{{- if contains "/" $port -}}
+{{- $parts := splitList "/" $port -}}
+{{- $port = index $parts 0 -}}
+{{- $protocol = index $parts 1 -}}
+{{- end -}}
+{{- if not (regexMatch "^[0-9]+$" $port) -}}{{- fail (printf "network-access: invalid port %q" (toString .)) -}}{{- end -}}
+{{- if or (lt (atoi $port) 1) (gt (atoi $port) 65535) -}}{{- fail (printf "network-access: port %s out of range" $port) -}}{{- end -}}
+{{- if not (has $protocol (list "TCP" "UDP" "SCTP")) -}}
+{{- fail (printf "network-access: protocol %q must be TCP, UDP or SCTP" $protocol) -}}
+{{- end -}}
+{{- $ports = append $ports (dict "port" $port "protocol" $protocol) -}}
+{{- end -}}
+{{- if $ports -}}
+{{- list (dict "ports" $ports) | toJson -}}
+{{- else -}}
+{{- list | toJson -}}
+{{- end -}}
+{{- end -}}
+
+{{/* Translate one direction's rules.
+Input: dict with root, rules, direction ("ingress" or "egress").
+Output: JSON list of Cilium rules, one per peer.
+*/}}
+{{- define "network-access.rules" -}}
+{{- $root := .root -}}
+{{- $field := ternary "from" "to" (eq .direction "ingress") -}}
+{{- $out := list -}}
+{{- range .rules -}}
+{{- if not (kindIs "map" .) -}}{{- fail (printf "network-access: each %s rule is a map" $.direction) -}}{{- end -}}
+{{- range $k, $_ := . -}}
+{{- if not (has $k (list $field "ports")) -}}
+{{- fail (printf "network-access: unsupported %s rule field %q" $.direction $k) -}}
+{{- end -}}
+{{- end -}}
+{{- $peers := get . $field -}}
+{{- if or (not (kindIs "slice" $peers)) (not $peers) -}}
+{{- fail (printf "network-access: each %s rule needs a nonempty %s list" $.direction $field) -}}
+{{- end -}}
+{{- $ports := include "network-access.ports" (.ports | default list) | fromJsonArray -}}
+{{- range $peers -}}
+{{- $peer := include "network-access.peer" (dict "root" $root "peer" .) | fromJson -}}
+{{- $rule := dict (printf "%s%s" $field $peer.kind) $peer.value -}}
+{{- if $ports -}}{{- $_ := set $rule "toPorts" $ports -}}{{- end -}}
+{{- $out = append $out $rule -}}
+{{- end -}}
+{{- end -}}
+{{- $out | toJson -}}
+{{- end -}}

@@ -1,0 +1,108 @@
+# Network access
+
+Shared Helm chart for per-app network allow rules. An app lists who may reach
+each workload and what each workload may reach. The chart renders one
+`CiliumNetworkPolicy` per entry.
+
+```yaml
+# Chart.yaml
+dependencies:
+  - name: network-access
+    version: 1.0.0
+    repository: file://../../../charts/network-access
+
+# values.yaml
+network-access:
+  policies:
+    - name: server
+      selector:
+        app.kubernetes.io/name: myapp
+      ingress:
+        - from: [apps-gateway]
+          ports: [8080]
+        - from: [metrics]
+          ports: [9090]
+      egress:
+        - to: [kube-apiserver]
+          ports: [6443]
+        - to: [internet]
+          ports: [443]
+```
+
+The policy above is named `<release>-server`, lives in the release namespace,
+and carries `homelab.io/network-access: <release>`.
+
+## Allow rules only
+
+Every policy sets `enableDefaultDeny: false` in both directions. These
+policies add allowed paths and never deny anything themselves, so adding or
+removing one can only open or close that one path. Default deny comes from the
+cluster-wide baseline, which also allows DNS for every pod, so apps do not
+declare DNS.
+
+## Selectors
+
+`selector` is the pod labels the policy applies to. It is required and must
+not be empty. Use labels that stay stable across upgrades, such as
+`app.kubernetes.io/name` and `app.kubernetes.io/component`. Avoid
+`pod-template-hash`, chart versions and `helm.sh/chart`.
+
+## Peers
+
+Each `from` or `to` list holds peers. Each peer becomes its own Cilium rule,
+and the rule's `ports` apply to every peer in it.
+
+**Named peers** are defined centrally in this chart's `values.yaml`:
+
+| Peer | Means |
+| --- | --- |
+| `kube-apiserver` | The Kubernetes API server, port 6443 after Service translation |
+| `admin-gateway` | Traefik on the administrative gateway |
+| `apps-gateway` | Traefik on the household and public gateway |
+| `metrics` | The SigNoz collectors that scrape workloads |
+| `internet` | Public IPv4 only, excluding private, link-local and tailnet (`100.64.0.0/10`) ranges |
+
+**Pods by label:**
+
+```yaml
+- from:
+    - pods:
+        namespace: other          # optional, defaults to the release namespace
+        labels:
+          app.kubernetes.io/name: client
+```
+
+`labels` is required. A whole namespace is never a peer, including the app's
+own.
+
+**Node entities:** `entities` accepts `host`, `remote-node` and
+`kube-apiserver`. Use `host` and `remote-node` for clients on the host
+network, such as Home Assistant reaching Mosquitto. Broader entities are
+rejected.
+
+**Addresses:** `cidrs` takes `cidr` and optional `except` entries, for LAN or
+tailnet devices. `0.0.0.0/0` is rejected. Use `internet` instead.
+
+## Ports
+
+`ports` is optional. Without it the rule allows every port. Each entry is a
+TCP port number or `"port/PROTOCOL"`, where the protocol is TCP, UDP or SCTP:
+
+```yaml
+ports: [8080, "53/UDP", "3478/UDP"]
+```
+
+## Direct policies
+
+Unusual infrastructure that needs Cilium features outside this chart, such as
+node selectors, deny rules or ICMP, ships its own `CiliumNetworkPolicy` in the
+app's `templates/`. Keep those additive too, unless the deny is the point.
+
+## Tests
+
+```sh
+python3 -m unittest discover -s charts/network-access/tests
+```
+
+The tests render the chart with Helm and need PyYAML. CI runs them for every
+change under `charts/network-access/`.

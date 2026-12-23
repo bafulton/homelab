@@ -1,0 +1,6 @@
+apiVersion: v2
+name: network-access
+description: Per-app Cilium allow rules for who reaches a workload and what it reaches
+type: application
+version: 1.0.0
+appVersion: "1.0.0"
