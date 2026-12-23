@@ -156,25 +156,33 @@ See `charts/README.md` ("mDNS Advertisement") and `kubernetes/infra/mdns-adverti
 
 ### Network Access
 
-Every new workload declares who may reach it and what it may reach with the `network-access` shared chart. The gateway path comes from the route's `backends` (above), and shared charts such as oauth2-proxy ship their own workloads' policies. Rules are allow-only. Default deny and DNS come from the cluster-wide baseline, so never declare DNS and never add a deny or a blanket same-namespace rule.
+Every new workload declares who may reach it and what it may reach with the `network-access` shared chart. The gateway path comes from the route's `backends` (above), and shared charts such as oauth2-proxy ship their own workloads' policies. Rules are allow-only. Default deny and DNS come from the cluster-wide baseline, so never declare DNS and never add a deny or a blanket same-namespace rule. Egress rules always list their ports, and the chart rejects port 53 there.
 
 ```yaml
 network-access:
-  policies:
-    - name: server
+  workloads:
+    server:                        # policy <release>-server
       selector:                    # stable labels only, never pod-template-hash
         app.kubernetes.io/name: myapp
       ingress:
         - from: [apps-gateway]     # also admin-gateway, metrics
+          ports: [8080]
+        - from: [worker]           # a workload of this release, by name
           ports: [8080]
       egress:
         - to: [kube-apiserver]
           ports: [6443]
         - to: [internet]           # excludes LAN, link-local and tailnet ranges
           ports: [443]
+    worker:
+      selector:
+        app.kubernetes.io/name: myapp-worker
+      egress:
+        - to: [server]             # both sides declare a path between workloads
+          ports: [8080]
 ```
 
-Peers are named peers, `pods` with a `selector` (optionally in another `namespace`), `entities` (`host`, `remote-node`, `kube-apiserver`), or `cidrs`. Find the real ports with `kubectl get svc,pod` and the upstream chart before writing a rule. Infrastructure that needs other Cilium features ships a direct `CiliumNetworkPolicy` in `templates/`. See `charts/network-access/README.md`.
+Peers are this release's workloads by name, shared peers, `pods` with a `selector` (optionally in another `namespace`), `entities` (`host`, `remote-node`, `kube-apiserver`), or `cidrs`. Find the real ports with `kubectl get svc,pod` and the upstream chart before writing a rule. Infrastructure that needs other Cilium features ships a direct `CiliumNetworkPolicy` in `templates/`. See `charts/network-access/README.md`.
 
 ### PodSecurity
 
