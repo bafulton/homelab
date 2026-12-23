@@ -184,8 +184,17 @@ signoz:
     # within 10s. Traces keep the chart's 1s `batch`. SigNoz's log-pipeline
     # injection over OpAMP recognizes `batch/<id>` names and keeps its
     # processors ahead of them.
+    #
+    # memory_limiter runs first in each pipeline that agents send to. Near the
+    # container limit it refuses new data with a retryable error, so the agents
+    # keep it queued and resend it, instead of the collector being OOM-killed
+    # and losing everything in flight. Percentages follow the container limit.
     config:
       processors:
+        memory_limiter:
+          check_interval: 1s
+          limit_percentage: 80
+          spike_limit_percentage: 20
         batch/metrics:
           send_batch_size: 50000
           timeout: 30s
@@ -195,9 +204,18 @@ signoz:
       service:
         pipelines:
           metrics:
-            processors: [batch/metrics]
+            processors: [memory_limiter, batch/metrics]
           logs:
-            processors: [batch/logs]
+            processors: [memory_limiter, batch/logs]
+          # Restates the chart's list: Helm replaces lists rather than merging.
+          traces:
+            processors:
+              - memory_limiter
+              - signozspanmetrics/delta
+              - signozspanmapper
+              - signozllmpricing
+              - filter/drop_stale
+              - batch
 
   signoz:
     replicaCount: 1
