@@ -519,17 +519,21 @@ Run the bootstrap script to initialize the cluster and set up GitOps:
 The script will:
 1. Bootstrap the Talos cluster (`talosctl bootstrap`)
 2. Retrieve and install kubeconfig
-3. Prompt for secrets (ArgoCD admin password and Bitwarden access token)
-4. Create the required Kubernetes secrets
-5. Install core ArgoCD via Helm using `argocd-bootstrap-values.yaml`. The
+3. Install Cilium via Helm from `kubernetes/infra/cilium`, when
+   `patches/controlplane.yaml` has no `KubeFlannelCNIConfig` document, and wait
+   for the nodes to become Ready. The `cilium` Application adopts the same
+   objects later.
+4. Prompt for secrets (ArgoCD admin password and Bitwarden access token)
+5. Create the required Kubernetes secrets
+6. Install core ArgoCD via Helm using `argocd-bootstrap-values.yaml`. The
    bootstrap render omits HTTPRoutes and ExternalSecrets, whose CRDs do not
    exist yet on a clean cluster.
-6. Apply the root GitOps application. Its infra ApplicationSet starts the
+7. Apply the root GitOps application. Its infra ApplicationSet starts the
    `traefik-crds` and `external-secrets` apps, which install the Gateway API
    and External Secrets CRDs.
-7. Wait for those CRDs and for the full `argocd` Application to sync. The
+8. Wait for those CRDs and for the full `argocd` Application to sync. The
    GitOps app then adds ArgoCD's HTTPRoutes and webhook ExternalSecret.
-8. Verify the deployment.
+9. Verify the deployment.
 
 The bootstrap secret `argocd/argocd-secret` holds the bcrypt hash of the admin
 password you enter. Keep the password in your password manager; it cannot be

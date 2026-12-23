@@ -11,12 +11,13 @@ set -euo pipefail
 # This script:
 #   1. Bootstraps the Talos cluster (talosctl bootstrap)
 #   2. Retrieves kubeconfig
-#   3. Prompts for required secrets (ArgoCD password and Bitwarden token)
-#   4. Creates pre-bootstrap Kubernetes secrets
-#   5. Installs core ArgoCD via Helm without HTTPRoutes or ExternalSecrets
-#   6. Applies the root GitOps application
-#   7. Waits for prerequisite CRDs and the full GitOps ArgoCD configuration
-#   8. Verifies the deployment
+#   3. Installs Cilium via Helm when Talos no longer deploys Flannel
+#   4. Prompts for required secrets (ArgoCD password and Bitwarden token)
+#   5. Creates pre-bootstrap Kubernetes secrets
+#   6. Installs core ArgoCD via Helm without HTTPRoutes or ExternalSecrets
+#   7. Applies the root GitOps application
+#   8. Waits for prerequisite CRDs and the full GitOps ArgoCD configuration
+#   9. Verifies the deployment
 #
 # The script is idempotent - it skips secrets that already exist and only
 # prompts for missing ones. Safe to re-run on an existing cluster.
@@ -134,6 +135,41 @@ install_helm() {
     rm -rf "$tmp"
   fi
   log "helm: $(helm version --short 2>/dev/null || echo 'unknown')"
+}
+
+install_cilium() {
+  # Talos deploys Flannel while controlplane.yaml has a KubeFlannelCNIConfig
+  # document. Without it the nodes have no CNI until Cilium is installed, and
+  # ArgoCD cannot schedule.
+  if grep -q '^kind: KubeFlannelCNIConfig' "${SCRIPT_DIR}/patches/controlplane.yaml"; then
+    log "Talos deploys Flannel; skipping Cilium"
+    return
+  fi
+
+  # Once the Application exists, GitOps owns Cilium. See
+  # kubernetes/infra/cilium/README.md.
+  if kubectl -n argocd get application cilium >/dev/null 2>&1; then
+    log "Cilium application already exists; leaving Cilium to GitOps"
+    return
+  fi
+
+  log "Setting up the Cilium Helm repository"
+  helm repo add cilium https://helm.cilium.io --force-update
+  helm repo update cilium
+
+  log "Building Helm dependencies for Cilium"
+  helm dependency update "${KUBERNETES_DIR}/infra/cilium"
+
+  log "Installing Cilium"
+  # The same chart and values the cilium Application renders, so Argo CD
+  # adopts these objects unchanged. Upgrade handles an interrupted first run.
+  helm upgrade --install cilium "${KUBERNETES_DIR}/infra/cilium" \
+    -n kube-system \
+    --wait \
+    --timeout 10m
+
+  log "Waiting for nodes to become Ready"
+  kubectl wait --for=condition=Ready nodes --all --timeout=10m
 }
 
 prompt_secrets() {
@@ -330,6 +366,7 @@ main() {
   bootstrap_talos
   get_kubeconfig
   install_helm
+  install_cilium
   prompt_secrets
   create_secrets
   bootstrap_argocd
