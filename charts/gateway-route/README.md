@@ -110,14 +110,19 @@ gateway-route:
           ports: [8080]        # the container port behind the Service's 80
 ```
 
-`name` selects pods by `app.kubernetes.io/name`. Some charts give one name to
-several components, so `selector` takes the full pod labels instead; give
-exactly one of the two. Longhorn's UI, for example, shares
-`app.kubernetes.io/name: longhorn` with every Longhorn pod:
+Backends select pods the way network-access does: `name` for
+`app.kubernetes.io/name`, narrowed by `component` when a chart gives one name
+to several workloads, or full `labels` when those two cannot single the pods
+out. See [selecting pods](../network-access/README.md#selecting-pods).
 
 ```yaml
       backends:
-        - selector:
+        - name: garage           # garage's storage pods share the name
+          component: webui
+          ports: [3909]
+---
+      backends:
+        - labels:                # every Longhorn pod is named longhorn
             app: longhorn-ui
           ports: [8000]
 ```
