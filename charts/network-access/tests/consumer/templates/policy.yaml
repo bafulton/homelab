@@ -1,6 +1,0 @@
-{{- include "network-access.policy" (dict
-      "name" "consumer-proxy"
-      "namespace" .Release.Namespace
-      "owner" .Release.Name
-      "selector" (dict "app.kubernetes.io/name" "proxy")
-      "ingress" (list (dict "from" (list "apps-gateway") "ports" (list 4180)))) }}

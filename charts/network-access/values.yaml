@@ -2,16 +2,15 @@
 # internet) are defined in templates/_peers.tpl. See README.md.
 policies: []
 # - name: server
-#   selector:                      # pod labels; required and nonempty
-#     app.kubernetes.io/name: myapp
+#   selector:                      # name (+ component), or labels (README.md)
+#     name: myapp
 #   ingress:
 #     - from: [apps-gateway]       # named peers
 #       ports: [8080]              # TCP unless written as "53/UDP"
 #     - from:
-#         - pods:                  # pods by label; namespace defaults to this one
+#         - pods:                  # namespace defaults to this one
 #             namespace: other
-#             labels:
-#               app.kubernetes.io/name: client
+#             name: client
 #       ports: [8080]
 #   egress:
 #     - to: [kube-apiserver]

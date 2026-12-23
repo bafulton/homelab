@@ -161,19 +161,19 @@ Every new workload declares who may reach it and what it may reach with the `net
 network-access:
   policies:
     - name: server
-      selector:                    # stable labels only, never pod-template-hash
-        app.kubernetes.io/name: myapp
+      selector:                    # app.kubernetes.io/name; add component, or use labels
+        name: myapp
       ingress:
         - from: [apps-gateway]     # also admin-gateway, metrics
           ports: [8080]
       egress:
         - to: [kube-apiserver]
           ports: [6443]
-        - to: [internet]           # public IPs only, never LAN or tailnet
+        - to: [internet]           # excludes LAN, link-local and tailnet ranges
           ports: [443]
 ```
 
-Peers are named peers, `pods` with a label selector (optionally in another `namespace`), `entities` (`host`, `remote-node`, `kube-apiserver`), or `cidrs`. Find the real ports with `kubectl get svc,pod` and the upstream chart before writing a rule. Infrastructure that needs other Cilium features ships a direct `CiliumNetworkPolicy` in `templates/`. See `charts/network-access/README.md`.
+Pods are selected by `name` (`app.kubernetes.io/name`) with optional `component`, or by full `labels` when those cannot single them out. Peers are named peers, `pods` selected the same way (optionally in another `namespace`), `entities` (`host`, `remote-node`, `kube-apiserver`), or `cidrs`. Find the real ports with `kubectl get svc,pod` and the upstream chart before writing a rule. Infrastructure that needs other Cilium features ships a direct `CiliumNetworkPolicy` in `templates/`. See `charts/network-access/README.md`.
 
 ### PodSecurity
 

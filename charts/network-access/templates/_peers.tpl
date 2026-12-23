@@ -20,12 +20,15 @@ apps-gateway:
   endpoints:
     k8s:io.kubernetes.pod.namespace: traefik-apps
     app.kubernetes.io/name: traefik
-# The SigNoz collectors that scrape workloads (kubernetes/infra/signoz-k8s-infra).
+# The SigNoz collector that scrapes workloads (kubernetes/infra/signoz-k8s-infra).
+# The per-node agents read the kubelet and host, never app pods.
 metrics:
   endpoints:
     k8s:io.kubernetes.pod.namespace: signoz
     app.kubernetes.io/name: k8s-infra
-# Public addresses only: no private, link-local or tailnet ranges.
+    app.kubernetes.io/component: otel-deployment
+# IPv4 except RFC1918, link-local and the tailnet's 100.64.0.0/10, so LAN,
+# cluster and tailnet addresses stay out of reach.
 internet:
   cidrs:
     - cidr: 0.0.0.0/0
