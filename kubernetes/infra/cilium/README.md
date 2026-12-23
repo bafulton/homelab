@@ -80,7 +80,9 @@ Each agent also exports Hubble's `drop` metric on `:9965`, labeled by reason
 and by source and destination namespace. SigNoz scrapes it through the
 agents' `prometheus.io/*` annotations, and the
 [network-baseline](../network-baseline/README.md#policy-drops) app alerts on
-policy drops.
+policy drops. Hubble's static exporter also writes each `POLICY_DENIED` drop
+to the agent's stdout as a JSON flow, so SigNoz's logs keep the full
+details.
 
 Application and infrastructure allow rules come from the shared
 [network-access](../../../charts/network-access/README.md) chart.

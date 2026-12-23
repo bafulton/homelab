@@ -115,6 +115,15 @@ cilium:
       enabled:
         - drop:sourceContext=namespace|reserved-identity;destinationContext=namespace|reserved-identity
       port: 9965
+    # Every policy drop is also written to the agent's stdout as a JSON flow,
+    # so SigNoz keeps its full details (pods, ports, protocol) after Hubble's
+    # in-memory buffer has moved on. Only POLICY_DENIED drops are logged.
+    export:
+      static:
+        enabled: true
+        filePath: stdout
+        allowList:
+          - '{"verdict":["DROPPED"],"drop_reason_desc":["POLICY_DENIED"]}'
     relay:
       enabled: true
       # Relay is reachable only inside the cluster through its ClusterIP.
