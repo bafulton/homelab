@@ -167,13 +167,16 @@ signoz-alerts:
     # so any policy drop means a path a workload needs is not declared, or a
     # workload is reaching somewhere it should not.
     - name: Network Policy Drops
-      description: "Cilium dropped traffic from $source to $destination that no network policy allows. Find the path with `hubble observe --verdict DROPPED --from-namespace $source`, then declare it with network-access or, for an existing workload, restore its temporary exception."
+      description: "Cilium dropped traffic from $from_namespace to $to_namespace that no network policy allows. Find the path in SigNoz logs (cilium-agent, POLICY_DENIED) or with `hubble observe --verdict DROPPED --from-namespace $from_namespace`, then declare it with network-access or, for an existing workload, restore its temporary exception."
       severity: warning
       type: promql
       # Drops in the last 10 minutes, per series before summing. A new source
       # and destination appears already above zero, so increase() would miss
       # its first drops; a series with no sample 10 minutes ago counts from
       # zero instead. Agents create a series only once something is dropped.
-      query: 'sum by (source, destination) (hubble_drop_total{reason="POLICY_DENIED"} - (hubble_drop_total{reason="POLICY_DENIED"} offset 10m or hubble_drop_total{reason="POLICY_DENIED"} * 0))'
+      # Hubble's source and destination labels are renamed: every synced rule
+      # carries a source: gitops label, which would overwrite Hubble's and
+      # merge different senders into one alert.
+      query: 'sum by (from_namespace, to_namespace) (label_replace(label_replace(hubble_drop_total{reason="POLICY_DENIED"} - (hubble_drop_total{reason="POLICY_DENIED"} offset 10m or hubble_drop_total{reason="POLICY_DENIED"} * 0), "from_namespace", "$1", "source", "(.*)"), "to_namespace", "$1", "destination", "(.*)"))'
       op: ">"
       threshold: 0
