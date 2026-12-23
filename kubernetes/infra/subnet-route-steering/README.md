@@ -64,21 +64,53 @@ underlay is keyed on node IPs, that would drag pod traffic onto Tailscale too.
 So this DaemonSet also pins the whole home LAN (`localLanCIDR`, `192.168.1.0/24`)
 to `main` at priority 5260, keeping all home↔home node/LAN traffic on flannel.
 
+### Peer routes for native-routing CNIs
+
+The rules send home peers' pod CIDRs to `main`, so `main` must hold a route
+for them. Flannel installs one (via `flannel.1`). Cilium with native routing
+does not, because its automatic direct routes cannot pick out only the home
+pair. With `peerRoutes.enabled: true`, each home node installs the route
+itself, through the peer's LAN InternalIP on the connected LAN interface:
+
+    10.244.1.0/24 via 192.168.1.84 dev enp1s0 proto 242   # on beelink
+    10.244.0.0/24 via 192.168.1.86 dev end0   proto 242   # on rpi5
+
+Remote pod CIDRs still get no route in `main`; they stay in table 52. The
+node's own pod CIDR is never routed.
+
+Leave it `false` while Flannel runs. A route to the same destination from any
+other owner is never replaced: the controller logs it and keeps steering to
+`main`, where that route serves. Turn it on only once the Flannel routes are
+gone, and turn it off again before restoring Flannel. Off removes only routes
+tagged with protocol 242 and keeps the rules, so restored Flannel routes
+serve them again.
+
 ### Each tick (default 5m)
 
+The pod reconciles once at startup, then every tick. It reaches the API
+through the node's KubePrism endpoint (`127.0.0.1:7445`), so it keeps working
+while Service forwarding is down, such as during a CNI change.
+
 1. Discover local nodes and their `.spec.podCIDR` values. An API error or missing
-   CIDR leaves the existing rules in place and logs the failure.
+   CIDR leaves the existing rules and routes in place and logs the failure.
+   With peer routes on, every peer also needs a pod CIDR inside
+   `podNetworkCIDR`, exactly one InternalIP inside `localLanCIDR`, and the
+   node a single connected route for `localLanCIDR`; otherwise nothing
+   changes.
 2. Build the desired set from `localLanCIDR` and every other local node's pod
    CIDR (our own pods are local on `cni0`).
-3. Add missing rules, then remove obsolete rules. Each managed rule uses
-   priority 5260, table `main`, and routing protocol **242** as an ownership tag.
-   Errors are logged and retried on the next tick. If an add fails, pruning is
-   skipped for that tick.
+3. Add missing or changed peer routes, then missing rules, so a rule never
+   steers to `main` before its route exists. Then remove obsolete rules, then
+   obsolete routes. Each managed rule uses priority 5260, table `main`, and
+   routing protocol **242** as an ownership tag; managed routes use the same
+   protocol. Errors are logged and retried on the next tick. If an add fails,
+   pruning is skipped for that tick.
 
 It is a reconcile loop, not a one-shot, so the rules survive a Tailscale restart
 (which recreates `tailscale0` and can reset policy) and new local nodes are
 picked up with no redeploy. `enabled: false` removes only protocol-242 rules at
-the configured priority and table, then idles - the rollback path. Other rules
+the configured priority and table, then its protocol-242 routes, then idles -
+the rollback path. Other rules
 at the same priority are left alone.
 
 ## Why the invariant still holds

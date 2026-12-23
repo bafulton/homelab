@@ -1,7 +1,8 @@
 set -u
 
-# An otherwise unused routing protocol marks rules this controller owns. Match
-# priority and table as well, so another protocol 242 user is left alone.
+# An otherwise unused routing protocol marks rules and routes this controller
+# owns. Rules also match priority and table, so another protocol 242 user is
+# left alone.
 RULE_PROTOCOL=242
 log() { echo "subnet-route-steering: $*" >&2; }
 
@@ -14,13 +15,112 @@ owned_rules() {
   ' || { log "failed to parse IPv4 rules"; return 1; }
 }
 
+main_routes() {
+  ip -4 -j route show table main || { log "failed to list main-table routes"; return 1; }
+}
+
+# Owned peer routes as "cidr gateway dev" lines.
+owned_routes() {
+  routes=$(main_routes) || return 1
+  printf '%s\n' "$routes" | jq -r --arg protocol "$RULE_PROTOCOL" '
+    .[] | select(.protocol == $protocol and .gateway != null) |
+    "\(.dst) \(.gateway) \(.dev)"
+  ' || { log "failed to parse main-table routes"; return 1; }
+}
+
 contains() {
   printf '%s\n' "$1" | grep -Fxq -- "$2"
 }
 
+# Desired peer routes as "cidr gateway dev" lines. Every peer must have a pod
+# CIDR inside the pod network and exactly one InternalIP inside the LAN, which
+# must be reachable on-link through a single connected LAN route.
+desired_routes() {
+  routes=$(main_routes) || return 1
+  if ! dev=$(printf '%s\n' "$routes" | jq -er --arg lan "$LANCIDR" '
+    [.[] | select(.dst == $lan and .scope == "link" and .gateway == null) | .dev] |
+    unique | if length == 1 then .[0] else error("no single connected LAN route") end
+  '); then
+    log "no single connected route for $LANCIDR in main"
+    return 1
+  fi
+  # No -e: a lone local node has no peers and correctly yields no routes.
+  printf '%s\n' "$1" | jq -r --arg node "$NODE_NAME" --arg lan "$LANCIDR" \
+    --arg pods "$PODCIDR" --arg dev "$dev" '
+    def ip2int: split(".") | map(tonumber) |
+      if length == 4 and all(.[]; . >= 0 and . <= 255) then .[0] * 16777216 + .[1] * 65536 + .[2] * 256 + .[3]
+      else error("invalid IPv4 address") end;
+    def net: split("/") | {base: (.[0] | ip2int), bits: (.[1] | tonumber)} |
+      if .bits >= 0 and .bits <= 32 then . else error("invalid prefix") end;
+    # Floor division instead of %, which truncates to 32 bits in some jq builds.
+    def floor_to(bits): (pow(2; 32 - bits)) as $size | (. / $size | floor) * $size;
+    def aligned: (net) as $n | ($n.base | floor_to($n.bits)) == $n.base;
+    def within($outer): (net) as $n | ($outer | net) as $o |
+      $n.bits >= $o.bits and ($n.base | floor_to($o.bits)) == $o.base;
+    def address_within($outer): (. + "/32") | within($outer);
+    [.items[] | select(.metadata.name != $node)] |
+    map({cidr: .spec.podCIDR,
+         ips: [.status.addresses[]? | select(.type == "InternalIP") | .address |
+               select(test("^[0-9.]+$") and address_within($lan))]}) |
+    if all(.[]; (.cidr | test("^[0-9.]+/[0-9]+$") and aligned and within($pods)) and
+                (.ips | length == 1))
+    then .[] | "\(.cidr) \(.ips[0]) \($dev)"
+    else error("peer without a valid pod CIDR or LAN InternalIP") end
+  ' || { log "peer pod CIDR or LAN InternalIP failed validation"; return 1; }
+}
+
+# Install missing or changed peer routes. A route to the same destination from
+# another owner (Flannel, Cilium, an operator) is never replaced; the rule
+# still steers to main, where that route serves.
+add_routes() {
+  [ -n "$1" ] || return 0
+  routes=$(main_routes) || return 1
+  while IFS=' ' read -r cidr gateway dev; do
+    existing=$(printf '%s\n' "$routes" | jq -r --arg dst "$cidr" '
+      .[] | select(.dst == $dst) | "\(.protocol) \(.gateway // "-") \(.dev)"
+    ') || { log "failed to parse main-table routes"; return 1; }
+    if [ -z "$existing" ]; then
+      if ! ip -4 route add "$cidr" via "$gateway" dev "$dev" proto "$RULE_PROTOCOL"; then
+        log "failed to add route for $cidr via $gateway; preserving existing state"
+        return 1
+      fi
+      log "added route for $cidr via $gateway dev $dev"
+    elif printf '%s\n' "$existing" | grep -vq "^$RULE_PROTOCOL "; then
+      log "leaving foreign route for $cidr in place: $(printf '%s' "$existing" | tr '\n' ';')"
+    elif [ "$existing" != "$RULE_PROTOCOL $gateway $dev" ]; then
+      if ! ip -4 route replace "$cidr" via "$gateway" dev "$dev" proto "$RULE_PROTOCOL"; then
+        log "failed to update route for $cidr via $gateway; preserving existing state"
+        return 1
+      fi
+      log "updated route for $cidr via $gateway dev $dev"
+    fi
+  done <<EOF
+$1
+EOF
+}
+
+# Remove owned routes whose destination is no longer desired.
+prune_routes() {
+  current=$(owned_routes) || return 1
+  [ -n "$current" ] || return 0
+  keep=$(printf '%s\n' "$1" | cut -d' ' -f1)
+  while IFS=' ' read -r cidr gateway dev; do
+    if ! contains "$keep" "$cidr"; then
+      if ! ip -4 route del "$cidr" via "$gateway" dev "$dev" proto "$RULE_PROTOCOL"; then
+        log "failed to delete obsolete route for $cidr"
+        return 1
+      fi
+      log "deleted obsolete route for $cidr"
+    fi
+  done <<EOF
+$current
+EOF
+}
+
 reconcile() {
+  routes_desired=''
   if [ "$ENABLED" = "true" ]; then
-    # Finish discovery and validation before changing any host rule. Missing
+    # Finish discovery and validation before changing any host state. Missing
     # CIDRs are treated as incomplete discovery rather than removed peers.
     if ! nodes=$(kubectl get nodes -l "$SELECTOR" -o json 2>&1); then
       log "node discovery failed: $nodes"
@@ -31,12 +131,21 @@ reconcile() {
         ([$lan] + [.items[] | select(.metadata.name != $node) | .spec.podCIDR]) | unique | .[]
       else error("local node has no podCIDR") end
     '); then
-      log "invalid or incomplete node discovery; preserving existing rules"
+      log "invalid or incomplete node discovery; preserving existing state"
       return 1
+    fi
+    if [ "$PEER_ROUTES" = "true" ]; then
+      routes_desired=$(desired_routes "$nodes") || {
+        log "preserving existing state"
+        return 1
+      }
     fi
   else
     desired=''
   fi
+
+  # Routes go in before the rules that steer to them, and come out after.
+  add_routes "$routes_desired" || return 1
 
   current=$(owned_rules) || return 1
   if [ -n "$desired" ]; then
@@ -69,9 +178,11 @@ EOF
 $current
 EOF
   fi
+
+  prune_routes "$routes_desired"
 }
 
-log "enabled=$ENABLED node=$NODE_NAME selector='$SELECTOR' priority=$PRIORITY interval=${INTERVAL}s protocol=$RULE_PROTOCOL"
+log "enabled=$ENABLED peerRoutes=$PEER_ROUTES node=$NODE_NAME selector='$SELECTOR' priority=$PRIORITY interval=${INTERVAL}s protocol=$RULE_PROTOCOL"
 while true; do
   if ! reconcile; then
     log "reconciliation failed; retrying in ${INTERVAL}s"

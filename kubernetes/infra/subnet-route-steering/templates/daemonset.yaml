@@ -15,9 +15,9 @@ spec:
         app.kubernetes.io/name: subnet-route-steering
     spec:
       serviceAccountName: subnet-route-steering
-      # hostNetwork so `ip rule` acts on the node's routing policy, not a pod
-      # netns. Home nodes reach the API ClusterIP (10.96.0.1) over the LAN via
-      # kube-proxy, so kubectl's in-cluster config works with default DNS.
+      # hostNetwork so `ip rule` and `ip route` act on the node, not a pod
+      # netns. kubectl reaches the API through the node's KubePrism endpoint,
+      # so discovery does not depend on Service forwarding.
       hostNetwork: true
       {{- with .Values.nodeSelector }}
       nodeSelector:
@@ -33,8 +33,16 @@ spec:
             - |
 {{ .Files.Get "files/reconcile.sh" | indent 14 }}
           env:
+            - name: KUBERNETES_SERVICE_HOST
+              value: 127.0.0.1
+            - name: KUBERNETES_SERVICE_PORT
+              value: "7445"
             - name: ENABLED
               value: {{ .Values.enabled | quote }}
+            - name: PEER_ROUTES
+              value: {{ .Values.peerRoutes.enabled | quote }}
+            - name: PODCIDR
+              value: {{ .Values.podNetworkCIDR | quote }}
             - name: NODE_NAME
               valueFrom:
                 fieldRef:

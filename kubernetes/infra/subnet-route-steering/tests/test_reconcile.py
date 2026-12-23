@@ -15,9 +15,37 @@ import json, os, sys
 from pathlib import Path
 path = Path(os.environ["RULES_FILE"])
 rules = json.loads(path.read_text())
+routes_path = Path(os.environ["ROUTES_FILE"])
+routes = json.loads(routes_path.read_text())
 args = sys.argv[1:]
+with open(os.environ["IP_LOG"], "a") as log:
+    log.write(" ".join(args) + "\\n")
 if args == ["-4", "-j", "rule", "list"]:
     print(json.dumps(rules))
+    sys.exit(0)
+if args == ["-4", "-j", "route", "show", "table", "main"]:
+    print(json.dumps(routes))
+    sys.exit(0)
+if args[:2] == ["-4", "route"] and args[2] in ("add", "replace", "del"):
+    route = {"dst": args[3], "gateway": args[args.index("via") + 1],
+             "dev": args[args.index("dev") + 1],
+             "protocol": args[args.index("proto") + 1]}
+    same = [r for r in routes if r["dst"] == route["dst"]]
+    if args[2] == "add":
+        if args[3] == os.environ.get("FAIL_ADD_CIDR"):
+            print("injected add failure", file=sys.stderr)
+            sys.exit(1)
+        if same:
+            print("RTNETLINK answers: File exists", file=sys.stderr)
+            sys.exit(2)
+        routes.append(route)
+    elif args[2] == "replace":
+        routes = [r for r in routes if r["dst"] != route["dst"]] + [route]
+    else:
+        if route not in routes:
+            sys.exit(2)
+        routes.remove(route)
+    routes_path.write_text(json.dumps(routes))
     sys.exit(0)
 if len(args) < 3 or args[:2] != ["-4", "rule"] or args[2] not in ("add", "del"):
     sys.exit(2)
@@ -48,6 +76,15 @@ cat "$NODES_FILE"
 '''
 
 
+LAN_ROUTE = {"dst": "192.168.1.0/24", "dev": "enp1s0", "protocol": "kernel",
+             "scope": "link", "prefsrc": "192.168.1.86"}
+DEFAULT_ROUTE = {"dst": "default", "gateway": "192.168.1.254", "dev": "enp1s0"}
+
+
+def route(cidr, gateway, dev="enp1s0", protocol="242"):
+    return {"dst": cidr, "gateway": gateway, "dev": dev, "protocol": protocol}
+
+
 def rule(cidr, protocol="242", priority=5260):
     address, bits = cidr.split("/")
     return {"priority": priority, "protocol": protocol, "table": "main",
@@ -64,39 +101,60 @@ class ReconcileTest(unittest.TestCase):
             path.write_text(content)
             path.chmod(0o755)
         self.rules_file = root / "rules.json"
+        self.routes_file = root / "routes.json"
         self.nodes_file = root / "nodes.json"
+        self.ip_log = root / "ip.log"
         self.env = {**os.environ, "PATH": f'{root}:{os.environ["PATH"]}',
                     "RULES_FILE": str(self.rules_file), "NODES_FILE": str(self.nodes_file),
-                    "ENABLED": "true", "DISCOVERY_FAIL": "false", "NODE_NAME": "beelink",
-                    "SELECTOR": "homelab.io/location=local", "LANCIDR": "192.168.1.0/24",
+                    "ROUTES_FILE": str(self.routes_file), "IP_LOG": str(self.ip_log),
+                    "ENABLED": "true", "PEER_ROUTES": "false", "DISCOVERY_FAIL": "false",
+                    "NODE_NAME": "beelink", "SELECTOR": "homelab.io/location=local",
+                    "LANCIDR": "192.168.1.0/24", "PODCIDR": "10.244.0.0/16",
                     "PRIORITY": "5260"}
         self.set_rules([])
-        self.set_nodes([("beelink", "10.244.0.0/24"), ("rpi5", "10.244.1.0/24")])
+        self.set_routes([DEFAULT_ROUTE, LAN_ROUTE])
+        self.set_nodes([("beelink", "10.244.0.0/24", "192.168.1.86"),
+                        ("rpi5", "10.244.1.0/24", "192.168.1.84")])
 
     def set_rules(self, rules):
         self.rules_file.write_text(json.dumps(rules))
 
+    def set_routes(self, routes):
+        self.routes_file.write_text(json.dumps(routes))
+
+    def routes(self):
+        return json.loads(self.routes_file.read_text())
+
     def set_nodes(self, nodes):
         self.nodes_file.write_text(json.dumps({"items": [
-            {"metadata": {"name": name}, "spec": {"podCIDR": cidr}}
-            for name, cidr in nodes]}))
+            {"metadata": {"name": node[0]}, "spec": {"podCIDR": node[1]},
+             "status": {"addresses": [{"type": "InternalIP", "address": ip}
+                                      for ip in node[2:]] +
+                        [{"type": "Hostname", "address": node[0]}]}}
+            for node in nodes]}))
 
     def run_reconcile(self):
+        self.ip_log.write_text("")
         result = subprocess.run(["sh", "-c", FUNCTIONS + "\nreconcile"],
                                 env=self.env, text=True, capture_output=True)
         return result, json.loads(self.rules_file.read_text())
+
+    def ip_calls(self):
+        return [line for line in self.ip_log.read_text().splitlines()
+                if " add " in f" {line} " or " del " in f" {line} " or " replace " in f" {line} "]
 
     def test_cidr_change_and_removed_peer_prune_only_owned_rules(self):
         unrelated = rule("10.244.99.0/24", protocol="static")
         legacy = rule("10.244.1.0/24", protocol="boot")
         self.set_rules([rule("192.168.1.0/24"), rule("10.244.1.0/24"),
                         unrelated, legacy])
-        self.set_nodes([("beelink", "10.244.0.0/24"), ("rpi5", "10.244.2.0/24")])
+        self.set_nodes([("beelink", "10.244.0.0/24", "192.168.1.86"),
+                        ("rpi5", "10.244.2.0/24", "192.168.1.84")])
         result, rules = self.run_reconcile()
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertCountEqual(rules, [rule("192.168.1.0/24"),
                                       rule("10.244.2.0/24"), unrelated, legacy])
-        self.set_nodes([("beelink", "10.244.0.0/24")])
+        self.set_nodes([("beelink", "10.244.0.0/24", "192.168.1.86")])
         result, rules = self.run_reconcile()
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertNotIn(rule("10.244.2.0/24"), rules)
@@ -110,7 +168,8 @@ class ReconcileTest(unittest.TestCase):
         self.assertEqual(rules, original)
         self.assertIn("node discovery failed", result.stderr)
         self.env["DISCOVERY_FAIL"] = "false"
-        self.set_nodes([("beelink", "10.244.0.0/24"), ("rpi5", "")])
+        self.set_nodes([("beelink", "10.244.0.0/24", "192.168.1.86"),
+                        ("rpi5", "", "192.168.1.84")])
         result, rules = self.run_reconcile()
         self.assertNotEqual(result.returncode, 0)
         self.assertEqual(rules, original)
@@ -127,12 +186,147 @@ class ReconcileTest(unittest.TestCase):
     def test_add_failure_does_not_prune_previous_rules(self):
         original = [rule("10.244.1.0/24")]
         self.set_rules(original)
-        self.set_nodes([("beelink", "10.244.0.0/24"), ("rpi5", "10.244.2.0/24")])
+        self.set_nodes([("beelink", "10.244.0.0/24", "192.168.1.86"),
+                        ("rpi5", "10.244.2.0/24", "192.168.1.84")])
         self.env["FAIL_ADD_CIDR"] = "10.244.2.0/24"
         result, rules = self.run_reconcile()
         self.assertNotEqual(result.returncode, 0)
         self.assertIn(rule("10.244.1.0/24"), rules)
-        self.assertIn("failed to add rule", result.stderr)
+        # With peer routes on, the injected failure hits the route first.
+        self.assertRegex(result.stderr, "failed to add (rule|route)")
+
+
+class PeerRouteTest(ReconcileTest):
+    """Main-table peer routes for a CNI without its own LAN routes. Inherits
+    the rule tests, which must also hold with peer routes enabled."""
+
+    def setUp(self):
+        super().setUp()
+        self.env["PEER_ROUTES"] = "true"
+
+    def test_installs_route_before_rule_and_reconciles_idempotently(self):
+        result, rules = self.run_reconcile()
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn(route("10.244.1.0/24", "192.168.1.84"), self.routes())
+        self.assertCountEqual(rules, [rule("192.168.1.0/24"), rule("10.244.1.0/24")])
+        calls = self.ip_calls()
+        route_add = calls.index("-4 route add 10.244.1.0/24 via 192.168.1.84 dev enp1s0 proto 242")
+        rule_add = next(i for i, c in enumerate(calls) if c.startswith("-4 rule add to 10.244.1.0/24"))
+        self.assertLess(route_add, rule_add)
+        # The node's own pod CIDR is never routed.
+        self.assertFalse(any(r["dst"] == "10.244.0.0/24" for r in self.routes()))
+        result, _ = self.run_reconcile()
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(self.ip_calls(), [])
+
+    def test_existing_rules_keep_working_through_the_transition(self):
+        # Rules left from the Flannel era stay; the route appears under them.
+        self.set_rules([rule("192.168.1.0/24"), rule("10.244.1.0/24")])
+        result, rules = self.run_reconcile()
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertCountEqual(rules, [rule("192.168.1.0/24"), rule("10.244.1.0/24")])
+        self.assertIn(route("10.244.1.0/24", "192.168.1.84"), self.routes())
+
+    def test_foreign_route_is_never_replaced(self):
+        flannel = {"dst": "10.244.1.0/24", "gateway": "10.244.1.0", "dev": "flannel.1",
+                   "flags": ["onlink"]}
+        self.set_routes([DEFAULT_ROUTE, LAN_ROUTE, flannel])
+        result, rules = self.run_reconcile()
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn(flannel, self.routes())
+        self.assertNotIn(route("10.244.1.0/24", "192.168.1.84"), self.routes())
+        self.assertIn(rule("10.244.1.0/24"), rules)
+        self.assertIn("leaving foreign route", result.stderr)
+
+    def test_changed_peer_ip_updates_owned_route(self):
+        self.set_routes([DEFAULT_ROUTE, LAN_ROUTE, route("10.244.1.0/24", "192.168.1.80")])
+        result, _ = self.run_reconcile()
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn(route("10.244.1.0/24", "192.168.1.84"), self.routes())
+        self.assertNotIn(route("10.244.1.0/24", "192.168.1.80"), self.routes())
+
+    def test_moved_peer_cidr_prunes_old_route_and_rule(self):
+        self.set_rules([rule("192.168.1.0/24"), rule("10.244.1.0/24")])
+        self.set_routes([DEFAULT_ROUTE, LAN_ROUTE, route("10.244.1.0/24", "192.168.1.84")])
+        self.set_nodes([("beelink", "10.244.0.0/24", "192.168.1.86"),
+                        ("rpi5", "10.244.2.0/24", "192.168.1.84")])
+        result, rules = self.run_reconcile()
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertCountEqual(rules, [rule("192.168.1.0/24"), rule("10.244.2.0/24")])
+        self.assertEqual([r for r in self.routes() if r.get("protocol") == "242"],
+                         [route("10.244.2.0/24", "192.168.1.84")])
+
+    def test_invalid_peer_data_preserves_state(self):
+        original_rules = [rule("192.168.1.0/24"), rule("10.244.1.0/24")]
+        original_routes = [DEFAULT_ROUTE, LAN_ROUTE, route("10.244.1.0/24", "192.168.1.84")]
+        cases = {
+            "IP outside the LAN": [("beelink", "10.244.0.0/24", "192.168.1.86"),
+                                   ("rpi5", "10.244.1.0/24", "100.64.0.9")],
+            "no InternalIP": [("beelink", "10.244.0.0/24", "192.168.1.86"),
+                              ("rpi5", "10.244.1.0/24")],
+            "two LAN IPs": [("beelink", "10.244.0.0/24", "192.168.1.86"),
+                            ("rpi5", "10.244.1.0/24", "192.168.1.84", "192.168.1.85")],
+            "CIDR outside the pod network": [("beelink", "10.244.0.0/24", "192.168.1.86"),
+                                             ("rpi5", "10.245.1.0/24", "192.168.1.84")],
+            "misaligned CIDR": [("beelink", "10.244.0.0/24", "192.168.1.86"),
+                                ("rpi5", "10.244.1.7/24", "192.168.1.84")],
+        }
+        for name, nodes in cases.items():
+            with self.subTest(name):
+                self.set_rules(original_rules)
+                self.set_routes(original_routes)
+                self.set_nodes(nodes)
+                result, rules = self.run_reconcile()
+                self.assertNotEqual(result.returncode, 0)
+                self.assertEqual(rules, original_rules)
+                self.assertEqual(self.routes(), original_routes)
+                self.assertEqual(self.ip_calls(), [])
+
+    def test_missing_lan_route_preserves_state(self):
+        self.set_routes([DEFAULT_ROUTE])
+        result, rules = self.run_reconcile()
+        self.assertNotEqual(result.returncode, 0)
+        self.assertEqual(rules, [])
+        self.assertIn("no single connected route", result.stderr)
+
+    def test_route_add_failure_adds_no_rule(self):
+        self.env["FAIL_ADD_CIDR"] = "10.244.1.0/24"
+        result, rules = self.run_reconcile()
+        self.assertNotEqual(result.returncode, 0)
+        self.assertEqual(rules, [])
+        self.assertIn("failed to add route", result.stderr)
+
+    def test_lone_local_node_needs_no_routes(self):
+        self.set_nodes([("beelink", "10.244.0.0/24", "192.168.1.86")])
+        result, rules = self.run_reconcile()
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(rules, [rule("192.168.1.0/24")])
+
+    def test_disabling_peer_routes_removes_only_owned_routes(self):
+        unrelated = route("10.244.99.0/24", "192.168.1.50", protocol="static")
+        self.set_rules([rule("192.168.1.0/24"), rule("10.244.1.0/24")])
+        self.set_routes([DEFAULT_ROUTE, LAN_ROUTE, route("10.244.1.0/24", "192.168.1.84"),
+                         unrelated])
+        self.env["PEER_ROUTES"] = "false"
+        result, rules = self.run_reconcile()
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(self.routes(), [DEFAULT_ROUTE, LAN_ROUTE, unrelated])
+        # The rules stay, so Flannel's restored routes serve them again.
+        self.assertCountEqual(rules, [rule("192.168.1.0/24"), rule("10.244.1.0/24")])
+
+    def test_disable_removes_rules_before_routes(self):
+        self.set_rules([rule("192.168.1.0/24"), rule("10.244.1.0/24")])
+        self.set_routes([DEFAULT_ROUTE, LAN_ROUTE, route("10.244.1.0/24", "192.168.1.84")])
+        self.env["ENABLED"] = "false"
+        self.env["DISCOVERY_FAIL"] = "true"
+        result, rules = self.run_reconcile()
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(rules, [])
+        self.assertEqual(self.routes(), [DEFAULT_ROUTE, LAN_ROUTE])
+        calls = self.ip_calls()
+        last_rule_del = max(i for i, c in enumerate(calls) if c.startswith("-4 rule del"))
+        route_del = next(i for i, c in enumerate(calls) if c.startswith("-4 route del"))
+        self.assertLess(last_rule_del, route_del)
 
 
 if __name__ == "__main__":
