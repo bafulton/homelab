@@ -31,6 +31,12 @@ k8s-infra:
       # Applies only to files without a checkpoint (otelAgent below), such as
       # pods started while the agent was down, so they are read in full.
       startAt: beginning
+      # kube-system too, which the chart leaves out by default: Cilium logs
+      # every network policy drop there (kubernetes/infra/cilium), and
+      # CoreDNS, Hubble and control-plane errors belong in search. The
+      # namespace logs about a thousand lines an hour per Cilium agent.
+      blacklist:
+        namespaces: []
       operators:
         - id: container-parser
           type: container
