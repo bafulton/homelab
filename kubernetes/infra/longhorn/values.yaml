@@ -248,3 +248,26 @@ gateway-route:
       service:
         name: longhorn-frontend
         port: 80
+
+signoz-alerts:
+  alerts:
+    # After a Longhorn upgrade, volumes move to the new default engine on
+    # their own: attached ones live, detached ones offline. Strict-local
+    # volumes are never upgraded live, so they wait until they next detach
+    # (for SigNoz, see "Quiescing SigNoz" in its README). A volume left behind
+    # keeps an old engine image deployed, and a later Longhorn release can
+    # drop support for it.
+    - name: Longhorn Engine Versions Mixed
+      description: >-
+        Longhorn volumes have run more than one engine version for a day.
+        List the stragglers with `kubectl -n longhorn get volumes.longhorn.io
+        -o custom-columns=NAME:.metadata.name,STATE:.status.state,IMAGE:.status.currentImage`;
+        strict-local volumes upgrade when detached. Then delete the unused
+        engine images in the Longhorn UI.
+      severity: warning
+      type: promql
+      query: 'count(count by (image) (longhorn_engine_info == 1))'
+      op: ">"
+      threshold: 1
+      for: 24h0m0s
+      frequency: 1h0m0s
