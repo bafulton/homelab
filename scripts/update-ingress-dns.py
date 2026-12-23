@@ -17,6 +17,7 @@ ADMIN_NAMES = (
     'garage',
     'signoz',
     'goldpinger',
+    'hubble',
     'traefik-apps',
     'traefik-admin',
 )

@@ -65,7 +65,7 @@ coredns:
       contents: |
         $ORIGIN catfish-mountain.com.
         @       3600 IN SOA sns.dns.icann.org. noc.dns.icann.org. (
-                                2024010102 ; serial
+                                2024010103 ; serial
                                 7200       ; refresh (2 hours)
                                 3600       ; retry (1 hour)
                                 1209600    ; expire (2 weeks)
@@ -79,5 +79,6 @@ coredns:
         garage          60 IN A 100.70.191.70
         signoz          60 IN A 100.70.191.70
         goldpinger      60 IN A 100.70.191.70
+        hubble          60 IN A 100.70.191.70
         traefik-apps    60 IN A 100.70.191.70
         traefik-admin   60 IN A 100.70.191.70
