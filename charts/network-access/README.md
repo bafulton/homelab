@@ -88,13 +88,22 @@ tailnet devices. `0.0.0.0/0` is rejected. Use `internet` instead.
 
 ## Ports
 
-`ports` is optional. Without it the rule allows every port. When given, it
-must be a nonempty list. Each entry is a
-TCP port number or `"port/PROTOCOL"`, where the protocol is TCP, UDP or SCTP:
+Each entry is a TCP port number or `"port/PROTOCOL"`, where the protocol is
+TCP, UDP or SCTP. When given, `ports` must be a nonempty list. Ingress rules
+may omit it to allow every port. Egress rules must list theirs, and cannot
+include 53: see [DNS](#dns).
 
 ```yaml
-ports: [8080, "53/UDP", "3478/UDP"]
+ports: [8080, "3478/UDP"]
 ```
+
+## DNS
+
+DNS is allowed in one place, the cluster-wide baseline, for every pod to the
+cluster's `kube-dns`. Application policies never allow it themselves, so all
+DNS handling stays in that one rule. The chart enforces this: an egress rule must list its
+ports, since every port includes 53, and 53 itself is rejected. A DNS server
+that forwards upstream ships that path as a direct policy.
 
 ## From other shared charts
 
