@@ -1,0 +1,43 @@
+{{- /* One allow-all policy per namespace's ServiceAccounts and one per
+selector, so retiring a workload's exception is deleting its entry. */ -}}
+{{- range $ns, $e := .Values.temporaryExceptions }}
+{{- range $k, $_ := $e }}
+{{- if not (has $k (list "serviceAccounts" "selectors")) }}
+{{- fail (printf "network-baseline: unsupported field %q in %s" $k $ns) }}
+{{- end }}
+{{- end }}
+{{- $selectors := list }}
+{{- with $e.serviceAccounts }}
+{{- $selectors = append $selectors (dict "name" (printf "temporary-%s" $ns) "selector" (dict
+      "matchLabels" (dict "k8s:io.kubernetes.pod.namespace" $ns)
+      "matchExpressions" (list (dict "key" "k8s:io.cilium.k8s.policy.serviceaccount" "operator" "In" "values" .)))) }}
+{{- end }}
+{{- range $i, $labels := $e.selectors }}
+{{- if or (not (kindIs "map" $labels)) (not $labels) }}
+{{- fail (printf "network-baseline: %s selector %d must be a nonempty label map" $ns $i) }}
+{{- end }}
+{{- $selectors = append $selectors (dict "name" (printf "temporary-%s-%d" $ns (add1 $i)) "selector" (dict
+      "matchLabels" (merge (dict "k8s:io.kubernetes.pod.namespace" $ns) $labels))) }}
+{{- end }}
+{{- range $selectors }}
+---
+apiVersion: cilium.io/v2
+kind: CiliumClusterwideNetworkPolicy
+metadata:
+  name: {{ .name }}
+  labels:
+    homelab.io/temporary-exception: {{ $ns | quote }}
+spec:
+  endpointSelector:
+    {{- toYaml .selector | nindent 4 }}
+  enableDefaultDeny:
+    ingress: false
+    egress: false
+  ingress:
+    - fromEntities:
+        - all
+  egress:
+    - toEntities:
+        - all
+{{- end }}
+{{- end }}

@@ -1,0 +1,16 @@
+# Every endpoint in the cluster is denied in both directions unless some
+# policy allows the traffic. Host-network pods are not endpoints and are
+# unaffected. Each empty rule selects no peer, so this policy allows nothing.
+apiVersion: cilium.io/v2
+kind: CiliumClusterwideNetworkPolicy
+metadata:
+  name: baseline-default-deny
+spec:
+  endpointSelector: {}
+  enableDefaultDeny:
+    ingress: true
+    egress: true
+  ingress:
+    - {}
+  egress:
+    - {}
