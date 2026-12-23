@@ -151,7 +151,7 @@ k8s-infra:
         memory: 128Mi
         cpu: 100m
       limits:
-        memory: 256Mi
+        memory: 512Mi
     config:
       processors:
         transform/normalize_severity:
@@ -185,7 +185,7 @@ k8s-infra:
         memory: 192Mi
         cpu: 25m
       limits:
-        memory: 768Mi
+        memory: 1Gi
     extraVolumes:
       - name: ha-metrics-token
         secret:
