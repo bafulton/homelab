@@ -44,7 +44,12 @@ Output: JSON object {"kind": "Endpoints"|"Entities"|"CIDRSet", "value": [...]}.
 {{- if or (not (kindIs "map" $labels)) (not $labels) -}}
 {{- fail "network-access: pods needs nonempty labels; a whole namespace is not a peer" -}}
 {{- end -}}
-{{- $match := merge (dict "k8s:io.kubernetes.pod.namespace" ($value.namespace | default $.namespace)) (deepCopy $labels) -}}
+{{- range $k, $_ := $labels -}}
+{{- if contains "io.kubernetes.pod.namespace" $k -}}
+{{- fail "network-access: set a pods peer's namespace with namespace, not a label" -}}
+{{- end -}}
+{{- end -}}
+{{- $match := merge (dict "k8s:io.kubernetes.pod.namespace" ($value.namespace | default $.namespace)) $labels -}}
 {{- dict "kind" "Endpoints" "value" (list (dict "matchLabels" $match)) | toJson -}}
 {{- else if eq $key "entities" -}}
 {{- if or (not (kindIs "slice" $value)) (not $value) -}}{{- fail "network-access: entities must be a nonempty list" -}}{{- end -}}

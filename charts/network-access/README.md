@@ -75,7 +75,8 @@ selectors and an app cannot redefine one:
 ```
 
 `labels` is required. A whole namespace is never a peer, including the app's
-own.
+own. The namespace comes only from `namespace`, so a namespace label in
+`labels` is rejected.
 
 **Node entities:** `entities` accepts `host`, `remote-node` and
 `kube-apiserver`. Use `host` and `remote-node` for clients on the host
@@ -112,20 +113,10 @@ gateway-route. A render without it fails on the missing template.
       "ingress" (list (dict "from" (list "apps-gateway") "ports" (list 4180)))) }}
 ```
 
-`ingress` and `egress` take the same rules as `values.yaml`. `tests/consumer`
-is a minimal app chart that calls the template.
+`ingress` and `egress` take the same rules as `values.yaml`.
 
 ## Direct policies
 
 Unusual infrastructure that needs Cilium features outside this chart, such as
 node selectors, deny rules or ICMP, ships its own `CiliumNetworkPolicy` in the
 app's `templates/`. Keep those additive too, unless the deny is the point.
-
-## Tests
-
-```sh
-python3 -m unittest discover -s charts/network-access/tests
-```
-
-The tests render the chart with Helm and need PyYAML. CI runs them for every
-change under `charts/network-access/`.
