@@ -1,0 +1,41 @@
+{{/* Infrastructure-owned peers. Apps name them in rules instead of repeating
+their selectors. They live in a template rather than values so that other
+shared charts get the same peers and apps cannot redefine them. Each peer is
+exactly one of:
+  endpoints: Cilium endpoint selector labels, namespace included
+  entities:  Cilium entities
+  cidrs:     CIDR blocks, with optional except
+*/}}
+{{- define "network-access.peers" -}}
+# The API server, wherever its endpoints live.
+kube-apiserver:
+  entities: [kube-apiserver]
+# Traefik on the administrative gateway (kubernetes/infra/traefik-admin).
+admin-gateway:
+  endpoints:
+    k8s:io.kubernetes.pod.namespace: traefik-admin
+    app.kubernetes.io/name: traefik
+# Traefik on the household and public gateway (kubernetes/infra/traefik-apps).
+apps-gateway:
+  endpoints:
+    k8s:io.kubernetes.pod.namespace: traefik-apps
+    app.kubernetes.io/name: traefik
+# The SigNoz collector that scrapes workloads (kubernetes/infra/signoz-k8s-infra).
+# The per-node agents read the kubelet and host, never app pods.
+metrics:
+  endpoints:
+    k8s:io.kubernetes.pod.namespace: signoz
+    app.kubernetes.io/name: k8s-infra
+    app.kubernetes.io/component: otel-deployment
+# IPv4 except RFC1918, link-local and the tailnet's 100.64.0.0/10, so LAN,
+# cluster and tailnet addresses stay out of reach.
+internet:
+  cidrs:
+    - cidr: 0.0.0.0/0
+      except:
+        - 10.0.0.0/8
+        - 100.64.0.0/10
+        - 172.16.0.0/12
+        - 192.168.0.0/16
+        - 169.254.0.0/16
+{{- end -}}

@@ -1,0 +1,18 @@
+{{- $names := list }}
+{{- range .Values.policies }}
+{{- $name := required "network-access: every policy needs a name" .name }}
+{{- if has $name $names }}{{- fail (printf "network-access: duplicate policy %q" $name) }}{{- end }}
+{{- $names = append $names $name }}
+{{- range $k, $_ := . }}
+{{- if not (has $k (list "name" "selector" "ingress" "egress")) }}
+{{- fail (printf "network-access: unsupported policy field %q" $k) }}
+{{- end }}
+{{- end }}
+{{- include "network-access.policy" (dict
+      "name" (printf "%s-%s" $.Release.Name $name)
+      "namespace" $.Release.Namespace
+      "owner" $.Release.Name
+      "selector" .selector
+      "ingress" .ingress
+      "egress" .egress) }}
+{{- end }}

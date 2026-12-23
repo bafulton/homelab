@@ -148,6 +148,28 @@ service:
 
 See `charts/README.md` ("mDNS Advertisement") and `kubernetes/infra/mdns-advertiser/README.md` for every annotation, including TXT records.
 
+### Network Access
+
+Every new workload declares who may reach it and what it may reach with the `network-access` shared chart. Rules are allow-only. Default deny and DNS come from the cluster-wide baseline, so never declare DNS and never add a deny or a blanket same-namespace rule.
+
+```yaml
+network-access:
+  policies:
+    - name: server
+      selector:                    # stable labels only, never pod-template-hash
+        app.kubernetes.io/name: myapp
+      ingress:
+        - from: [apps-gateway]     # also admin-gateway, metrics
+          ports: [8080]
+      egress:
+        - to: [kube-apiserver]
+          ports: [6443]
+        - to: [internet]           # excludes LAN, link-local and tailnet ranges
+          ports: [443]
+```
+
+Peers are named peers, `pods` with a `selector` (optionally in another `namespace`), `entities` (`host`, `remote-node`, `kube-apiserver`), or `cidrs`. Find the real ports with `kubectl get svc,pod` and the upstream chart before writing a rule. Infrastructure that needs other Cilium features ships a direct `CiliumNetworkPolicy` in `templates/`. See `charts/network-access/README.md`.
+
 ### PodSecurity
 
 Kubernetes enforces PodSecurity standards. Most namespaces use "baseline" but some require "privileged":
