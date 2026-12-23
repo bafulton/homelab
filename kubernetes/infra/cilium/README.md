@@ -9,9 +9,9 @@ IPAM and native IPv4 routing, without a tunnel:
   subnet routes in table 52.
 - MetalLB, Traefik, the mDNS advertiser and the Tailscale operator are
   unchanged. Cilium's LB IPAM, Gateway API, Envoy and L7 proxy are off.
-- Network policies are evaluated in audit mode (`policyEnforcementMode:
-  default`, `policyAuditMode: true`): traffic a policy would drop is forwarded
-  and recorded as an `AUDIT` verdict. See [Network policy](#network-policy).
+- Network policies are enforced (`policyEnforcementMode: default`), with the
+  [network-baseline](../network-baseline/README.md) app's default deny
+  selecting every pod. See [Network policy](#network-policy).
 
 ## Ownership
 
@@ -59,15 +59,38 @@ covers the staged handoff from Flannel, the temporary settings and the
 ## Network policy
 
 In `default` mode an endpoint is checked against policy once any policy
-selects it, and endpoints no policy selects allow everything. Audit mode
-(`policyAuditMode: true`) forwards whatever those checks would drop and
-records it in Hubble with the `AUDIT` verdict, so gaps show up before
-anything is enforced:
+selects it. The network-baseline app's default deny selects every pod, so
+traffic that no policy allows is dropped, and Hubble records it with the
+`DROPPED` verdict and the reason `POLICY_DENIED`:
 
 ```sh
-hubble --server localhost:4245 observe --verdict AUDIT --last 100
-hubble --server localhost:4245 observe --verdict AUDIT --to-namespace longhorn -o compact
+hubble --server localhost:4245 observe --verdict DROPPED --last 100
+hubble --server localhost:4245 observe --verdict DROPPED --to-namespace longhorn -o compact
 ```
+
+Audit mode (`policyAuditMode: true`) evaluates the same policies but forwards
+what they would drop, recording it as `AUDIT` instead. Use it to test a large
+policy change before enforcing it.
+
+### Local recovery
+
+If enforcement cuts off something that matters, put every agent into audit
+mode at runtime. This takes effect within seconds and needs neither Argo CD
+nor a rollout. Each agent keeps it until it restarts, then reads
+`cilium-config` again:
+
+```sh
+for p in $(kubectl -n kube-system get pod -l k8s-app=cilium -o name); do
+  kubectl -n kube-system exec "$p" -c cilium-agent -- cilium-dbg config PolicyAuditMode=Enabled
+done
+```
+
+`kubectl` reaches the API server directly, so this works while pod traffic is
+broken. Over the LAN, add the overrides from
+[local break-glass access](../../../docs/local-break-glass-access.md). Find the
+dropped path with Hubble, fix the policy, then restore enforcement the same
+way with `PolicyAuditMode=Disabled`, or restart the agents. For a lasting
+return to audit mode, set `policyAuditMode: true` in `values.yaml`.
 
 Agents read `cilium-config` only at startup. `rollOutCiliumPods: true` adds
 the ConfigMap's checksum to the agent pods, so a config change rolls them one

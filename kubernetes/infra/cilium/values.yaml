@@ -75,11 +75,11 @@ cilium:
   MTU: 1450
   fragmentTracking: true
 
-  # Policies are evaluated, and every endpoint a policy selects is checked
-  # against it. Audit mode forwards what would be dropped and records it as
-  # an AUDIT verdict in Hubble instead.
+  # Policies are enforced. Every endpoint is selected by the network-baseline
+  # app's default deny, so traffic no policy allows is dropped. See README.md
+  # for audit mode and local recovery.
   policyEnforcementMode: default
-  policyAuditMode: true
+  policyAuditMode: false
   l7Proxy: false
   envoy:
     enabled: false
