@@ -295,30 +295,31 @@ wait_for_change() {
   done
 }
 
-# This node's address inside the LAN, read from the host: the Tailscale route
-# loop must work while the API is down. Exactly one address, or nothing.
-own_lan_ip() {
+# This node's addresses inside the LAN as a JSON array, read from the host:
+# the Tailscale route loop must work while the API is down. A control-plane
+# node holding the API virtual IP has it here next to its DHCP address.
+own_lan_ips() {
   dev=$(lan_device) || return 1
   [ -n "$dev" ] || return 1
   addrs=$(ip -4 -j addr show dev "$dev") || return 1
-  printf '%s\n' "$addrs" | jq -er --arg lan "$LANCIDR" '
+  printf '%s\n' "$addrs" | jq -ec --arg lan "$LANCIDR" '
     def ip2int: split(".") | map(tonumber) | .[0] * 16777216 + .[1] * 65536 + .[2] * 256 + .[3];
     ($lan | split("/")) as $l | ($l[0] | ip2int) as $base | (pow(2; 32 - ($l[1] | tonumber))) as $size |
     [.[].addr_info[]? | select(.family == "inet") | .local |
-     select((ip2int / $size | floor) * $size == $base)] |
-    if length == 1 then .[0] else error("not exactly one LAN address") end
+     select((ip2int / $size | floor) * $size == $base)] | unique |
+    if length > 0 then . else error("no LAN address") end
   ' 2>/dev/null
 }
 
 # The routes to advertise: the current ones, minus any /32 inside the LAN,
-# plus this node's LAN address. Pod /24s and anything else pass through, so
-# TS_EXTRA_ARGS stays the owner of the pod route.
+# plus a /32 for each of this node's LAN addresses. Pod /24s and anything else
+# pass through, so TS_EXTRA_ARGS stays the owner of the pod route.
 desired_ts_routes() {
-  printf '%s\n' "$1" | jq -c --arg lan "$LANCIDR" --arg ip "$2" '
+  printf '%s\n' "$1" | jq -c --arg lan "$LANCIDR" --argjson ips "$2" '
     def ip2int: split(".") | map(tonumber) | .[0] * 16777216 + .[1] * 65536 + .[2] * 256 + .[3];
     ($lan | split("/")) as $l | ($l[0] | ip2int) as $base | (pow(2; 32 - ($l[1] | tonumber))) as $size |
     def lan_host: endswith("/32") and ((rtrimstr("/32") | ip2int) / $size | floor) * $size == $base;
-    [(.AdvertiseRoutes // [])[] | select(lan_host | not)] + [$ip + "/32"]
+    [(.AdvertiseRoutes // [])[] | select(lan_host | not)] + [$ips[] + "/32"]
   '
 }
 
@@ -331,12 +332,12 @@ ts_api() {
 # new DHCP lease. Local nodes only; remote nodes' routes are left alone.
 reconcile_ts_route() {
   [ "$(cat "$LOCAL_STATE" 2>/dev/null)" = "true" ] || return 0
-  lan_ip=$(own_lan_ip) || { log "tailscale route: no single LAN address yet"; return 1; }
+  lan_ips=$(own_lan_ips) || { log "tailscale route: no LAN address yet"; return 1; }
   prefs=$(ts_api http://local-tailscaled.sock/localapi/v0/prefs) || {
     log "tailscale route: cannot read prefs"
     return 1
   }
-  desired=$(desired_ts_routes "$prefs" "$lan_ip") || return 1
+  desired=$(desired_ts_routes "$prefs" "$lan_ips") || return 1
   current=$(printf '%s\n' "$prefs" | jq -c '.AdvertiseRoutes // []') || return 1
   [ "$desired" = "$current" ] && return 0
   if ! ts_api -o /dev/null -X PATCH -H 'Content-Type: application/json' \

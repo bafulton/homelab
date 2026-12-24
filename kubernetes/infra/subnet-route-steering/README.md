@@ -59,16 +59,19 @@ ride Tailscale.
 
 The home nodes also advertise their own **node `/32`** (e.g. `192.168.1.86/32`)
 as a subnet route, so the remote node can reach the apiserver — the `kubernetes`
-ClusterIP (`10.96.0.1`) DNATs to a control-plane node's LAN IP — and any other
+ClusterIP (`10.96.0.1`) DNATs to the API virtual IP on the LAN — and any other
 node-IP-backed service. Without it, every pod on the remote node fails to reach
 the API.
 
 The node's LAN address comes from DHCP, so this DaemonSet advertises the
 `/32` itself (`tailscaleNodeRoute`). Every 15s, on local nodes only, it reads
-the node's single address inside `localLanCIDR` from the host and the current
+the node's addresses inside `localLanCIDR` from the host and the current
 routes from tailscaled's LocalAPI (the extension's socket, mounted from
 `/run/tailscale`). It replaces any `/32` inside the LAN with the current
-address and leaves every other route alone. `TS_EXTRA_ARGS` advertises only the
+addresses and leaves every other route alone. The control-plane node holding
+the API virtual IP (`192.168.1.50`, see `talos/patches/controlplane.yaml`) has
+it on its LAN link too, so the virtual IP's `/32` is advertised by whichever
+node holds it. `TS_EXTRA_ARGS` advertises only the
 pod `/24`, so a Tailscale restart resets the list to that and the loop adds the
 `/32` back within one interval. The flag stays in `TS_EXTRA_ARGS` on purpose:
 `tailscale up` fails on a pref that was set before and is no longer mentioned.
