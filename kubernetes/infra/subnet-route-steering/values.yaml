@@ -36,7 +36,7 @@ localNodeSelector: "homelab.io/location=local"
 
 # The home LAN - node IPs live here. The home nodes also advertise their own
 # node /32 as a subnet route so the remote node can reach the apiserver (the
-# kubernetes ClusterIP DNATs to the API virtual IP on the LAN) and other
+# kubernetes ClusterIP DNATs to a control-plane node's LAN IP) and other
 # node-IP-backed services. That means each home node accepts the other's /32
 # into table 52, which would send home<->home node traffic over Tailscale.
 # Pinning the whole LAN to main keeps it on the LAN. Static (one subnet), so no
