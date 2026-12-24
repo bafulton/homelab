@@ -233,6 +233,15 @@ workspaceDefaults:
   branchPlanner:
     enablePathScope: true
   runnerPodTemplate:
+    metadata:
+      labels:
+        # Changing this label gives the runners a new Cilium identity. Cilium
+        # carries a pod's identity in the fwmark of its traffic to the host
+        # stack, and an identity whose low byte is 0x08 sets Tailscale's
+        # own-packet mark (0x80000/0xff0000), which routes the traffic to
+        # main instead of to the other nodes' pod routes in table 52. Bump it
+        # if `kubectl get ciliumendpoints -n opentofu` shows such an identity.
+        homelab.io/identity-epoch: "1"
     spec:
       resources:
         requests:
