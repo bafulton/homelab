@@ -19,9 +19,8 @@ if ! cmp -s <(printf '%s\n' "$first") <(render); then
 fi
 
 network=$(yq -o=json 'select(.kind == "KubeNetworkConfig")' talos/patches/all.yaml)
-flannel_routes=$(yq -o=json '.routes' kubernetes/infra/route-mtu/values.yaml)
 printf '%s\n' "$first" | yq -o=json '.' | jq -es \
-  --argjson net "$network" --argjson flannel "$flannel_routes" '
+  --argjson net "$network" '
   def one(kind; name): [.[] | select(.kind == kind and .metadata.name == name)] |
     if length == 1 then .[0] else error("expected one \(kind)/\(name)") end;
   one("ConfigMap"; "cilium-config").data as $config |
@@ -40,11 +39,9 @@ printf '%s\n' "$first" | yq -o=json '.' | jq -es \
   ($config["read-cni-conf"] | endswith("/cni-config")) and
   $config["cni-exclusive"] == "true" and
 
-  # Both cluster ranges stay at the Tailscale MTU, in step with the Flannel
-  # installer while it remains the rollback path.
+  # Both cluster ranges stay at the Tailscale MTU.
   ([$net.podSubnets[], $net.serviceSubnets[]] -
     [$installed.routes[] | select(.mtu == 1280) | .cidr] | length == 0) and
-  $installed.routes == $flannel and
   $config["ipv4-native-routing-cidr"] == $net.podSubnets[0] and
   $config.mtu == "1450" and
 

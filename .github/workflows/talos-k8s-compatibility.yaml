@@ -5,7 +5,6 @@ on:
     paths:
       - 'talos/cluster.yaml'
       - 'talos/patches/all.yaml'
-      - 'kubernetes/infra/route-mtu/**'
       - 'kubernetes/infra/cilium/**'
       - 'kubernetes/infra/tuppr/values.yaml'
       - 'kubernetes/infra/tuppr/templates/talos-upgrade.yaml'
@@ -19,8 +18,6 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
-      - name: Check route MTUs and rendered Flannel policy
-        run: bash kubernetes/infra/route-mtu/tests/check.sh
       - name: Check the rendered Cilium chart
         run: bash kubernetes/infra/cilium/tests/check.sh
       - name: Test compatibility check

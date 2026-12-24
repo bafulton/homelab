@@ -1,4 +1,0 @@
-apiVersion: v2
-name: route-mtu
-description: Install cluster route MTUs before Talos publishes the Flannel network
-version: 1.0.0

@@ -37,14 +37,8 @@ Nothing is generated at render time, so both paths produce identical objects.
   `tailscale0`. NodePorts listen only on the home LAN and tailnet ranges in
   `nodePort.addresses`, which hold every node's InternalIP, so a new node or
   DHCP lease needs no edit.
-- **MTU.** Pod interfaces and default routes are 1450. The `route-mtu` plugin,
-  chained after `cilium-cni`, sets 1280 on the pod and Service ranges so
-  cross-site traffic fits Tailscale. The `install-route-mtu` init container
-  copies the binary into `/opt/cni/bin` before the agent publishes its
-  conflist. `templates/cni-config.yaml` builds the conflist from that
-  container's own config argument. Keep its routes equal to
-  `kubernetes/infra/route-mtu/values.yaml`. See
-  [Pod route MTUs](../route-mtu/README.md).
+- **MTU.** Pod interfaces and default routes are 1450, and the pod and Service
+  ranges are 1280. See [Pod route MTUs](#pod-route-mtus).
 - **Masquerading.** iptables masquerading for traffic leaving the pod range,
   and legacy host routing so host traffic keeps passing through netfilter,
   where Tailscale's rules live.
@@ -52,6 +46,84 @@ Nothing is generated at render time, so both paths produce identical objects.
   in their own netfilter rules, which pod socket LB would bypass.
 - **Talos.** bpffs and cgroup2 are mounted by Talos, so Cilium's auto-mounts
   are off, and the agent drops `SYS_MODULE`, which Talos forbids.
+
+## Pod route MTUs
+
+The [route-mtu plugin](../../../images/route-mtu/README.md), chained after
+`cilium-cni`, sets a 1280-byte MTU on routes to the pod and Service ranges
+while the pod interface and default route stay at 1450. Both ranges use the
+Tailscale MTU because pod IPs and Service IPs can both lead to remote
+backends, and Linux can then fragment ordinary UDP at the sender before it
+reaches the smaller link. A socket that forbids fragmentation can still
+receive `EMSGSIZE`. Node routing still picks the LAN or Tailscale path, and
+host-network pods bypass CNI.
+
+The agent's `install-route-mtu` init container copies the binary into
+`/opt/cni/bin` before the agent publishes its conflist.
+`templates/cni-config.yaml` builds the conflist from that container's own
+config argument, so the installed configuration and the active one cannot
+drift apart.
+
+### Route configuration
+
+Each entry in the init container's config argument pairs an IPv4 `cidr` with
+its `mtu`. Keep the pod and Service ranges equal to `KubeNetworkConfig` in
+`talos/patches/all.yaml`; `tests/check.sh` requires both at 1280. For another
+network, add an entry with the smallest MTU on its paths from every node. A
+route cannot exceed the pod interface MTU. The
+[plugin README](../../../images/route-mtu/README.md) has a mixed-MTU example.
+
+### Upgrading the plugin
+
+Renovate opens the PR that changes the image (version and digest together).
+It is never automerged, because a new image rolls every agent and a failed
+init container keeps that node's agent down. Before merging:
+
+1. From the repository root, resolve the tag and check anonymous pulls for
+   both architectures:
+
+   ```sh
+   (
+     set -eu
+     work=$(mktemp -d)
+     export DOCKER_CONFIG="$work"
+     image=ghcr.io/bafulton/route-mtu
+     digest=$(crane digest "${image}:$(cat images/route-mtu/VERSION)")
+     for arch in amd64 arm64; do
+       crane pull --platform "linux/$arch" "$image@$digest" "$work/$arch.tar"
+     done
+     printf '%s\n' "$digest"
+   )
+   ```
+
+2. Check that the PR's digest matches the multi-platform index printed above,
+   and pre-pull that image on each node, so a registry outage cannot block an
+   agent from starting.
+3. Run `bash kubernetes/infra/cilium/tests/check.sh`.
+4. After the sync, check that `install-route-mtu` completed on each agent,
+   then [check a node](#check-a-node). Existing pods keep their routes until
+   they are recreated.
+
+For a regression, restore the previous image and configuration together.
+
+### Check a node
+
+Run from the repository root with `node` set to the Kubernetes node name.
+Expect `eth0` and the default route at 1450, and each configured range at its
+MTU:
+
+```sh
+: "${node:?Set node to the Kubernetes node name}"
+kubectl -n kube-system get pods -l k8s-app=cilium --field-selector "spec.nodeName=$node" \
+  -o 'custom-columns=NODE:.spec.nodeName,INIT:.spec.initContainers[*].name,EXIT:.status.initContainerStatuses[*].state.terminated.exitCode'
+kubectl run "mtu-check-$node" --rm -i --restart=Never \
+  --image="ghcr.io/bafulton/homelab-toolbox:$(cat images/homelab-toolbox/VERSION)" \
+  --overrides="{\"spec\":{\"nodeName\":\"$node\",\"automountServiceAccountToken\":false}}" \
+  --command -- sh -ec 'ip link show eth0 && ip -4 route show'
+```
+
+Changing the interface MTU is a separate
+[Talos operation](../../../talos/README.md#changing-the-pod-mtu).
 
 ## Network policy
 

@@ -82,7 +82,7 @@ cilium:
 
   # Pod interfaces and default routes are 1450. route-mtu keeps the pod and
   # Service ranges at 1280 so cross-site traffic fits Tailscale. See
-  # kubernetes/infra/route-mtu/README.md.
+  # README.md ("Pod route MTUs").
   MTU: 1450
   fragmentTracking: true
 
@@ -153,9 +153,9 @@ cilium:
 
   # Installs the route-mtu plugin binary before the agent publishes the
   # conflist. templates/cni-config.yaml reads its routes from the config
-  # argument below. The installer also writes a Flannel drop-in, which lands in
-  # a throwaway emptyDir. Keep the routes aligned with
-  # kubernetes/infra/route-mtu/values.yaml.
+  # argument below. The installer also writes a standalone config file, which
+  # lands in a throwaway emptyDir. Keep the routes covering KubeNetworkConfig's
+  # pod and Service ranges; tests/check.sh enforces it.
   extraInitContainers:
     - name: install-route-mtu
       image: ghcr.io/bafulton/route-mtu:1.1.1@sha256:5dd6f83eaa6bb1060adeec781636abbc2d96bf9b0c9fe95eb5a8fd4d1ce444d2

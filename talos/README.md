@@ -113,22 +113,21 @@ Cilium identity mark can otherwise match.
 This fits the outer WireGuard packets reaching Tailscale proxy pods
 and the 1308-byte Cloudflare QUIC handshake packets that failed at 1280.
 
-The [route-mtu plugin](../kubernetes/infra/route-mtu/README.md) sets the MTU
+The [route-mtu plugin](../kubernetes/infra/cilium/README.md#pod-route-mtus) sets the MTU
 for `10.244.0.0/16` and `10.96.0.0/12` to match the cross-site Tailscale
 link. Linux can fragment ordinary UDP at the sender before Traefik gets a
-“message too long” error that would end a player's session (CAT-105).
+“message too long” error that would end a player's session.
 Home-to-home traffic keeps its LAN path.
 
 ### Changing the pod MTU
 
 1. Check the smallest link on each path. If a destination needs a smaller
-   MTU than the proposed pod interface, install its route first. Follow the
-   [route-mtu guide](../kubernetes/infra/route-mtu/README.md) to verify the
+   MTU than the proposed pod interface, install its route first. Follow
+   [Check a node](../kubernetes/infra/cilium/README.md#check-a-node) to verify the
    explicit routes in a new pod on every node. Keep each route MTU at or
    below the interface MTU throughout the rollout.
-2. Change `cilium.MTU` in the Cilium wrapper. Keep its chained routes aligned
-   with the route-mtu chart and run `bash kubernetes/infra/cilium/tests/check.sh`
-   from the repository root. Sync via Argo CD and verify agent readiness.
+2. Change `cilium.MTU` in the Cilium wrapper and run
+   `bash kubernetes/infra/cilium/tests/check.sh` from the repository root. Sync via Argo CD and verify agent readiness.
 3. Recreate pod sandboxes one node at a time using
    `scripts/safe-reboot-node.sh`. Verify fresh pod links and routes, home LAN
    routing, cross-site TCP and connected UDP before proceeding.
