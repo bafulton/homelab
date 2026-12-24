@@ -78,7 +78,9 @@ provisioning:
 filesystem:
   type: xfs
 ---
-# The API virtual IP that the API server advertises (patches/controlplane.yaml).
+# The API virtual IP: a fixed LAN address for the Kubernetes API, for clients
+# outside the cluster. The API server doesn't advertise it; see
+# patches/controlplane.yaml.
 # Control-plane nodes elect its holder through etcd, and the holder announces
 # it on the LAN with gratuitous ARP. It must stay outside the router's DHCP
 # pool (.64-.253). subnet-route-steering advertises it over Tailscale from the

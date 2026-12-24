@@ -59,7 +59,7 @@ ride Tailscale.
 
 The home nodes also advertise their own **node `/32`** (e.g. `192.168.1.86/32`)
 as a subnet route, so the remote node can reach the apiserver — the `kubernetes`
-ClusterIP (`10.96.0.1`) DNATs to the API virtual IP on the LAN — and any other
+ClusterIP (`10.96.0.1`) DNATs to a control-plane node's LAN IP — and any other
 node-IP-backed service. Without it, every pod on the remote node fails to reach
 the API.
 
