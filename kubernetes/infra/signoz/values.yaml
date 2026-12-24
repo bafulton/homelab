@@ -199,7 +199,7 @@ signoz:
   # just when it changes, and the sync waits for it to finish - so the migrator
   # needs ClickHouse up (see "Quiescing SigNoz" in the README).
   telemetryStoreMigrator:
-    enabled: true
+    enabled: false
     annotations:
       argocd.argoproj.io/sync-options: Force=true,Replace=true
 
@@ -286,7 +286,7 @@ signoz:
       prometheus.io/port: "8888"
 
   otelCollector:
-    replicaCount: 1
+    replicaCount: 0
     # Placement: local only — writes to the local ClickHouse; keep it beside the
     # store rather than shipping all telemetry cloud->home.
     nodeSelector:
@@ -359,7 +359,7 @@ signoz:
               - batch
 
   signoz:
-    replicaCount: 1
+    replicaCount: 0
     # Placement: beelink only. Its volume is a single strict-local replica on beelink's
     # NVMe (the `state` class), so Longhorn will attach it nowhere else - and
     # if it could run elsewhere, its replica would stay in use through a beelink
