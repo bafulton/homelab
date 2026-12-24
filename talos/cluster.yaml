@@ -41,9 +41,9 @@ nodes:
     # GMKtec M6 Ultra (Ryzen 5 7640HS). Its one NVMe is the install disk and
     # holds EPHEMERAL plus the Longhorn user volume (patches/nodes/gmktec.yaml).
     installDisk: /dev/nvme0n1
-    # amd-ucode, iscsi-tools, realtek-firmware (RTL8125 2.5GbE), tailscale,
-    # util-linux-tools
-    schematic: a0aaab5475aed7dac4cc348f198999e724a49e77116ada16cef78cced373fcc7
+    # amd-ucode, btrfs (archive drive), iscsi-tools, realtek-firmware
+    # (RTL8125 2.5GbE), tailscale, util-linux-tools
+    schematic: 77b07d7d38606e1532619e42025013e34261b2dc65941d1f790b3fadbf2f8526
 
   - name: ocifree
     role: worker
