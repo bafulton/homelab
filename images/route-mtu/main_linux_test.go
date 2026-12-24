@@ -15,13 +15,10 @@ import (
 
 const settings = `{"type":"route-mtu","routes":[{"cidr":"10.244.0.0/16","mtu":1280},{"cidr":"10.96.0.0/12","mtu":1280},{"cidr":"192.0.2.0/24","mtu":1380}]}`
 
-const legacy = `{"type":"route-mtu","mtu":1280,"destinations":["10.244.0.0/16","10.96.0.0/12"]}`
-
 func TestInstall(t *testing.T) {
 	bin := t.TempDir()
-	dir := filepath.Join(t.TempDir(), "cbr0")
 	for range 2 {
-		if err := install(bin, dir, []byte(settings)); err != nil {
+		if err := install(bin, []byte(settings)); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -29,12 +26,11 @@ func TestInstall(t *testing.T) {
 	if err != nil || exe.Mode().Perm() != 0755 {
 		t.Fatalf("installer executable %v: %v", exe, err)
 	}
-	if err := install(bin, dir, []byte("{}")); err == nil {
+	if err := install(bin, []byte("{}")); err == nil {
 		t.Fatal("accepted invalid config")
 	}
-	data, err := os.ReadFile(filepath.Join(dir, plugin+".conf"))
-	if err != nil || string(data) != settings {
-		t.Fatalf("config %s: %v", data, err)
+	if files, err := os.ReadDir(bin); err != nil || len(files) != 1 {
+		t.Fatalf("installed %v: %v", files, err)
 	}
 }
 
@@ -81,8 +77,6 @@ func TestInvalidRoutes(t *testing.T) {
 		`"routes":[{"cidr":"10.0.0.0/8","mtu":1279}]`,
 		`"routes":[{"cidr":"10.0.0.0/8","mtu":65536}]`,
 		`"routes":[{"cidr":"10.0.0.0/8","mtu":1280},{"cidr":"10.0.0.0/8","mtu":1380}]`,
-		`"routes":[{"cidr":"10.0.0.0/8","mtu":1280}],"mtu":1380,"destinations":["192.0.2.0/24"]`,
-		`"destinations":["192.0.2.0/24"]`,
 	} {
 		if _, _, err := parse([]byte(`{"type":"route-mtu",` + bad + `}`)); err == nil {
 			t.Errorf("accepted %s", bad)
@@ -111,13 +105,6 @@ func TestPlan(t *testing.T) {
 	current := append(initial, changes...)
 	if diff, err := plan(current, link, want); err != nil || len(diff) != 0 {
 		t.Fatalf("repeated plan %v: %v", diff, err)
-	}
-	_, old, err := parse([]byte(legacy))
-	if err != nil || len(old) != 2 {
-		t.Fatalf("legacy config %v: %v", old, err)
-	}
-	if diff, err := plan(current[:3], link, old); err != nil || len(diff) != 0 {
-		t.Fatalf("legacy plan %v: %v", diff, err)
 	}
 	current[3].MTU = 1280
 	diff, err := plan(current, link, want)

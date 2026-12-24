@@ -4,8 +4,8 @@ This chained IPv4 CNI plugin sets a route MTU for each destination via the
 pod interface's existing default gateway. It leaves the interface MTU, default
 route and node routing policy alone.
 
-Use `routes` for new configurations. The last entry here illustrates a separate
-network with a different path limit.
+The last entry here illustrates a separate network with a different path
+limit.
 
 ```json
 {
@@ -28,7 +28,8 @@ between 1280 and the pod interface MTU. ADD checks all routes for conflicts
 before applying changes. CHECK reports missing or mismatched routes. DEL
 leaves cleanup to the primary plugin when it removes the interface.
 
-Version 1.1 also accepts the 1.0 format with one `mtu` and a `destinations`
-array. The two formats are mutually exclusive. Upgrade the binary before
-switching to `routes`. To roll back to 1.0, restore a compatible configuration
-first. Existing pod namespaces retain their routes until recreated.
+`route-mtu install '<config>'` validates the configuration and copies the
+binary into `/host/bin`, so a bad configuration fails the installer rather than
+each pod's network setup. The Cilium agent runs it as an init container and
+publishes the same configuration in its conflist. See
+[Pod route MTUs](../../kubernetes/infra/cilium/README.md#pod-route-mtus).
