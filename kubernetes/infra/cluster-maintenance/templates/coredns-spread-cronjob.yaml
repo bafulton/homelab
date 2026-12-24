@@ -38,6 +38,11 @@ spec:
     spec:
       ttlSecondsAfterFinished: 3600
       template:
+        metadata:
+          # A stable label for the maintenance jobs' network policy; CronJob
+          # pods otherwise carry only a per-run job name.
+          labels:
+            app.kubernetes.io/name: cluster-maintenance
         spec:
           serviceAccountName: cluster-maintenance
           restartPolicy: OnFailure

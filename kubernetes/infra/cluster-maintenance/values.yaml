@@ -97,3 +97,30 @@ bitwarden-secret:
       data:
         AWS_ACCESS_KEY_ID: "GK692f81c1982632383b08d5ff"
         AWS_SECRET_ACCESS_KEY: "154f9f3f-ec4f-40d8-8ae1-b4e701515074"
+
+# The maintenance jobs (pod and ReplicaSet cleanup, node-out-of-service,
+# coredns-spread) work only through the API server. etcd-backup takes its
+# snapshot through the Talos API on the control-plane node and uploads it to
+# Garage. fstrim works on host paths and needs no rules.
+network-access:
+  workloads:
+    jobs:
+      selector:
+        app.kubernetes.io/name: cluster-maintenance
+      egress:
+        - to: [kube-apiserver]
+          ports: [6443]
+    etcd-backup:
+      selector:
+        app.kubernetes.io/name: etcd-backup
+      egress:
+        - to:
+            - entities: [host, remote-node]
+          ports: [50000]
+        - to:
+            - pods:
+                namespace: garage
+                selector:
+                  app.kubernetes.io/name: garage
+                  app.kubernetes.io/component: garage
+          ports: [3900]
