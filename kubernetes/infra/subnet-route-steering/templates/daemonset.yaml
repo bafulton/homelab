@@ -53,6 +53,10 @@ spec:
               value: {{ .Values.localLanCIDR | quote }}
             - name: PRIORITY
               value: {{ .Values.rulePriority | quote }}
+            - name: POD_RULE_PRIORITY
+              value: {{ .Values.podRulePriority | quote }}
+            - name: TAILSCALE_TABLE_PRIORITY
+              value: {{ .Values.tailscaleTablePriority | quote }}
             - name: INTERVAL
               value: {{ .Values.reconcileInterval | quote }}
           securityContext:

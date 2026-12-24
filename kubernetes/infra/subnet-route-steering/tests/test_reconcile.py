@@ -49,16 +49,30 @@ if args[:2] == ["-4", "route"] and args[2] in ("add", "replace", "del"):
     sys.exit(0)
 if len(args) < 3 or args[:2] != ["-4", "rule"] or args[2] not in ("add", "del"):
     sys.exit(2)
-cidr = args[args.index("to") + 1]
-address, bits = cidr.split("/")
-rule = {"priority": int(args[args.index("priority") + 1]),
-        "protocol": args[args.index("protocol") + 1],
-        "table": args[args.index("table") + 1], "src": "all",
-        "dst": address, "dstlen": int(bits)}
+if "goto" in args:
+    cidr = args[args.index("from") + 1]
+    address, bits = cidr.split("/")
+    rule = {"priority": int(args[args.index("priority") + 1]),
+            "src": address, "srclen": int(bits),
+            "goto": int(args[args.index("goto") + 1]),
+            "protocol": args[args.index("protocol") + 1]}
+else:
+    cidr = args[args.index("to") + 1]
+    address, bits = cidr.split("/")
+    rule = {"priority": int(args[args.index("priority") + 1]),
+            "protocol": args[args.index("protocol") + 1],
+            "table": args[args.index("table") + 1], "src": "all",
+            "dst": address, "dstlen": int(bits)}
 if args[2] == "add":
     if cidr == os.environ.get("FAIL_ADD_CIDR"):
         print("injected add failure", file=sys.stderr)
         sys.exit(1)
+    # Like the kernel, a goto rule is a duplicate by priority and source alone.
+    if "goto" in rule and any("goto" in r and r["priority"] == rule["priority"] and
+                              r["src"] == rule["src"] and r["srclen"] == rule["srclen"]
+                              for r in rules):
+        print("RTNETLINK answers: File exists", file=sys.stderr)
+        sys.exit(2)
     rules.append(rule)
 else:
     try:
@@ -91,6 +105,11 @@ def rule(cidr, protocol="242", priority=5260):
             "src": "all", "dst": address, "dstlen": int(bits)}
 
 
+def pod_rule(target, protocol="242", priority=5200):
+    return {"priority": priority, "src": "10.244.0.0", "srclen": 16,
+            "goto": target, "protocol": protocol}
+
+
 class ReconcileTest(unittest.TestCase):
     def setUp(self):
         self.temp = tempfile.TemporaryDirectory()
@@ -110,7 +129,8 @@ class ReconcileTest(unittest.TestCase):
                     "ENABLED": "true", "PEER_ROUTES": "false", "DISCOVERY_FAIL": "false",
                     "NODE_NAME": "beelink", "SELECTOR": "homelab.io/location=local",
                     "LANCIDR": "192.168.1.0/24", "PODCIDR": "10.244.0.0/16",
-                    "PRIORITY": "5260"}
+                    "PRIORITY": "5260", "POD_RULE_PRIORITY": "5200",
+                    "TAILSCALE_TABLE_PRIORITY": "5270"}
         self.set_rules([])
         self.set_routes([DEFAULT_ROUTE, LAN_ROUTE])
         self.set_nodes([("beelink", "10.244.0.0/24", "192.168.1.86"),
@@ -137,7 +157,13 @@ class ReconcileTest(unittest.TestCase):
         self.ip_log.write_text("")
         result = subprocess.run(["sh", "-c", FUNCTIONS + "\nreconcile"],
                                 env=self.env, text=True, capture_output=True)
-        return result, json.loads(self.rules_file.read_text())
+        return result, [r for r in self.all_rules() if "goto" not in r]
+
+    def all_rules(self):
+        return json.loads(self.rules_file.read_text())
+
+    def pod_rules(self):
+        return [r for r in self.all_rules() if "goto" in r]
 
     def ip_calls(self):
         return [line for line in self.ip_log.read_text().splitlines()
@@ -194,6 +220,43 @@ class ReconcileTest(unittest.TestCase):
         self.assertIn(rule("10.244.1.0/24"), rules)
         # With peer routes on, the injected failure hits the route first.
         self.assertRegex(result.stderr, "failed to add (rule|route)")
+
+
+    def test_local_node_pod_rule_jumps_to_pins_after_they_exist(self):
+        result, _ = self.run_reconcile()
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(self.pod_rules(), [pod_rule(5260)])
+        calls = self.ip_calls()
+        goto_add = calls.index("-4 rule add from 10.244.0.0/16 goto 5260 priority 5200 protocol 242")
+        pin_adds = [i for i, c in enumerate(calls) if c.startswith("-4 rule add to ")]
+        self.assertLess(max(pin_adds), goto_add)
+
+    def test_remote_node_gets_only_the_pod_rule(self):
+        self.env["NODE_NAME"] = "ocifree"
+        self.set_rules([rule("192.168.1.0/24")])
+        result, rules = self.run_reconcile()
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(rules, [])
+        self.assertEqual(self.pod_rules(), [pod_rule(5270)])
+        self.assertFalse(any(r.get("protocol") == "242" for r in self.routes()))
+
+    def test_pod_rule_follows_a_location_change(self):
+        unrelated = pod_rule(5300, protocol="static", priority=5201)
+        self.set_rules([pod_rule(5270), unrelated])
+        result, _ = self.run_reconcile()
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertCountEqual(self.pod_rules(), [pod_rule(5260), unrelated])
+
+    def test_disable_removes_pod_rule_before_pins(self):
+        self.set_rules([rule("192.168.1.0/24"), pod_rule(5260)])
+        self.env["ENABLED"] = "false"
+        self.env["DISCOVERY_FAIL"] = "true"
+        result, _ = self.run_reconcile()
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(self.all_rules(), [])
+        calls = self.ip_calls()
+        self.assertLess(calls.index("-4 rule del from 10.244.0.0/16 goto 5260 priority 5200 protocol 242"),
+                        calls.index("-4 rule del to 192.168.1.0/24 table main priority 5260 protocol 242"))
 
 
 class PeerRouteTest(ReconcileTest):

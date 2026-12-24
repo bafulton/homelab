@@ -1,8 +1,13 @@
 # subnet-route-steering
 
-Home-node companion to the per-node Tailscale **subnet-route** pod mesh. A tiny
-NET_ADMIN DaemonSet (one pod per `local` node) that keeps **local↔local** pod
-traffic on the bare LAN, while **remote** pod traffic rides Tailscale.
+Host routing companion to the per-node Tailscale **subnet-route** pod mesh. A
+tiny NET_ADMIN DaemonSet, one pod per node, that:
+
+- keeps **local↔local** pod traffic on the bare LAN, while **remote** pod
+  traffic rides Tailscale (local nodes), and
+- keeps every pod's traffic out of Tailscale's own fwmark rules, which Cilium's
+  identity marks can match (every node; see
+  [Pod traffic and Tailscale's fwmark](#pod-traffic-and-tailscales-fwmark)).
 
 ## The point
 
@@ -84,13 +89,52 @@ gone, and turn it off again before restoring Flannel. Off removes only routes
 tagged with protocol 242 and keeps the rules, so restored Flannel routes
 serve them again.
 
+### Pod traffic and Tailscale's fwmark
+
+Cilium carries a pod's security identity in the upper 16 bits of the fwmark on
+traffic it hands to the host stack, both ordinary pod traffic (legacy host
+routing) and its DNS and L7 proxies' upstream connections. Tailscale marks its
+own packets with `0x80000/0xff0000` and routes anything carrying that mark to
+`main` (rules 5210-5250) so it never loops into `tailscale0`. An identity whose
+low byte is `0x08` sets exactly those bits, so without help that pod's traffic
+to another node skips table 52 and is lost. That is about 1 in 256 identities,
+and identities change whenever a pod's labels do. Neither project offers a way
+to move its bits: Tailscale's mark is fixed, and Cilium uses nearly the whole
+mark ([cilium/cilium#36104](https://github.com/cilium/cilium/issues/36104)).
+
+So every node gets one more rule, at priority **5200**, that sends pod-sourced
+traffic past Tailscale's fwmark rules:
+
+    5200:  from 10.244.0.0/16  goto 5260   # local node: on to the LAN pins
+    5200:  from 10.244.0.0/16  goto 5270   # remote node: on to table 52
+
+From there, pod traffic follows the same rules whatever its mark: the LAN pins,
+then table 52, then `main`. Pod-sourced is the right selector because Cilium's
+proxies keep the pod's source address (`dnsproxy-enable-transparent-mode`,
+`proxy-use-original-source-address`), while Tailscale's own packets leave from
+the node's address and still meet its fwmark rules. A table-52 lookup that
+finds no route continues to the next rule, so traffic to the internet, the
+LAN and the node's own pods still reaches `main`.
+
+A `goto` whose target rule is missing is skipped by the kernel, so if Tailscale
+is down or moves its table-52 rule, routing is simply what it would be without
+this rule. The kernel resolves the jump again when the target reappears.
+
+To find the workloads this rule protects:
+
+    kubectl get ciliumendpoints -A -o json |
+      jq -r '.items[] | select(.status.identity.id % 256 == 8) |
+        "\(.metadata.namespace)/\(.metadata.name) \(.status.identity.id)"'
+
 ### Each tick (default 5m)
 
 The pod reconciles once at startup, then every tick. It reaches the API
 through the node's KubePrism endpoint (`127.0.0.1:7445`), so it keeps working
 while Service forwarding is down, such as during a CNI change.
 
-1. Discover local nodes and their `.spec.podCIDR` values. An API error or missing
+1. Discover local nodes and their `.spec.podCIDR` values. A node outside that
+   set is remote and gets only the [pod-traffic rule](#pod-traffic-and-tailscales-fwmark).
+   An API error or missing
    CIDR leaves the existing rules and routes in place and logs the failure.
    With peer routes on, every peer also needs a pod CIDR inside
    `podNetworkCIDR`, exactly one InternalIP inside `localLanCIDR`, and the
@@ -102,13 +146,15 @@ while Service forwarding is down, such as during a CNI change.
    steers to `main` before its route exists. Then remove obsolete rules, then
    obsolete routes. Each managed rule uses priority 5260, table `main`, and
    routing protocol **242** as an ownership tag; managed routes use the same
-   protocol. Errors are logged and retried on the next tick. If an add fails,
-   pruning is skipped for that tick.
+   protocol. The pod-traffic rule (priority 5200, protocol 242) goes in after
+   the pins, so its jump target exists. Errors are logged and retried on the
+   next tick. If an add fails, pruning is skipped for that tick.
 
 It is a reconcile loop, not a one-shot, so the rules survive a Tailscale restart
 (which recreates `tailscale0` and can reset policy) and new local nodes are
 picked up with no redeploy. `enabled: false` removes only protocol-242 rules at
-the configured priority and table, then its protocol-242 routes, then idles -
+the configured priority and table, the pod-traffic rule first, then its
+protocol-242 routes, then idles -
 the rollback path. Other rules
 at the same priority are left alone.
 
@@ -127,10 +173,10 @@ never threatens outage survival.
 Adding a node touches only that node's own Talos config (advertise its `/24`);
 nothing here and no other node's config:
 
-- **Another local node** - gets this DaemonSet automatically (nodeSelector
-  `location=local`), and every local node discovers it via the label selector
-  and pins it to the LAN on the next tick.
-- **Another remote node** - rides Tailscale natively; nothing to pin.
+- **Another local node** - every local node discovers it via the
+  `location=local` label selector and pins it to the LAN on the next tick.
+- **Another remote node** - rides Tailscale natively; it gets only the
+  pod-traffic rule.
 
 The ACL grants and auto-approves the whole pod space (`10.244.0.0/16`) for
 `tag:k8s-node`, so a new node's advertised `/24` is covered with no ACL edit.

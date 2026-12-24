@@ -28,6 +28,51 @@ owned_routes() {
   ' || { log "failed to parse main-table routes"; return 1; }
 }
 
+# The owned pod-traffic rule as "cidr target" lines (normally zero or one).
+owned_pod_rules() {
+  rules=$(ip -4 -j rule list) || { log "failed to list IPv4 rules"; return 1; }
+  printf '%s\n' "$rules" | jq -r --argjson priority "$POD_RULE_PRIORITY" --arg protocol "$RULE_PROTOCOL" '
+    .[] | select(.priority == $priority and .protocol == $protocol and .goto != null) |
+    "\(.src)/\(.srclen) \(.goto)"
+  ' || { log "failed to parse IPv4 rules"; return 1; }
+}
+
+# Pod-sourced traffic jumps past Tailscale's fwmark rules (5210-5250) to the
+# given target: the LAN pins on a local node, table 52 on a remote one. Cilium
+# carries the pod's identity in the upper mark bits, and an identity whose low
+# byte is 0x08 sets Tailscale's bypass mark (0x80000/0xff0000), which would
+# otherwise send that pod's traffic to main instead of table 52. A goto whose
+# target rule is missing is skipped by the kernel, which leaves routing as it
+# would be without this rule.
+#
+# Obsolete rules go first: the kernel rejects a second rule with the same
+# priority and source even when only the goto target differs.
+reconcile_pod_rule() {
+  current=$(owned_pod_rules) || return 1
+  if [ -n "$current" ]; then
+    while IFS=' ' read -r cidr target; do
+      if [ "$cidr $target" != "$1" ]; then
+        if ! ip -4 rule del from "$cidr" goto "$target" priority "$POD_RULE_PRIORITY" protocol "$RULE_PROTOCOL"; then
+          log "failed to delete obsolete pod-traffic rule from $cidr goto $target"
+          return 1
+        fi
+        log "deleted obsolete pod-traffic rule from $cidr goto $target"
+      fi
+    done <<EOF
+$current
+EOF
+  fi
+  if [ -n "$1" ] && ! contains "$current" "$1"; then
+    cidr=${1% *}
+    target=${1#* }
+    if ! ip -4 rule add from "$cidr" goto "$target" priority "$POD_RULE_PRIORITY" protocol "$RULE_PROTOCOL"; then
+      log "failed to add pod-traffic rule for $cidr"
+      return 1
+    fi
+    log "added pod-traffic rule from $cidr goto $target"
+  fi
+}
+
 contains() {
   printf '%s\n' "$1" | grep -Fxq -- "$2"
 }
@@ -119,6 +164,8 @@ EOF
 
 reconcile() {
   routes_desired=''
+  desired=''
+  pod_rule=''
   if [ "$ENABLED" = "true" ]; then
     # Finish discovery and validation before changing any host state. Missing
     # CIDRs are treated as incomplete discovery rather than removed peers.
@@ -126,22 +173,34 @@ reconcile() {
       log "node discovery failed: $nodes"
       return 1
     fi
-    if ! desired=$(printf '%s\n' "$nodes" | jq -er --arg node "$NODE_NAME" --arg lan "$LANCIDR" '
-      if all(.items[]; (.spec.podCIDR // "") != "") then
-        ([$lan] + [.items[] | select(.metadata.name != $node) | .spec.podCIDR]) | unique | .[]
-      else error("local node has no podCIDR") end
-    '); then
-      log "invalid or incomplete node discovery; preserving existing state"
+    # No -e: false (a remote node) is a valid answer.
+    if ! local_node=$(printf '%s\n' "$nodes" | jq -r --arg node "$NODE_NAME" '
+      any(.items[]; .metadata.name == $node)
+    ') || { [ "$local_node" != "true" ] && [ "$local_node" != "false" ]; }; then
+      log "failed to parse node discovery; preserving existing state"
       return 1
     fi
-    if [ "$PEER_ROUTES" = "true" ]; then
-      routes_desired=$(desired_routes "$nodes") || {
-        log "preserving existing state"
+    if [ "$local_node" = "true" ]; then
+      if ! desired=$(printf '%s\n' "$nodes" | jq -er --arg node "$NODE_NAME" --arg lan "$LANCIDR" '
+        if all(.items[]; (.spec.podCIDR // "") != "") then
+          ([$lan] + [.items[] | select(.metadata.name != $node) | .spec.podCIDR]) | unique | .[]
+        else error("local node has no podCIDR") end
+      '); then
+        log "invalid or incomplete node discovery; preserving existing state"
         return 1
-      }
+      fi
+      if [ "$PEER_ROUTES" = "true" ]; then
+        routes_desired=$(desired_routes "$nodes") || {
+          log "preserving existing state"
+          return 1
+        }
+      fi
+      pod_rule="$PODCIDR $PRIORITY"
+    else
+      # A remote node has no local peer to pin; its pod traffic jumps
+      # straight to Tailscale's table-52 rule.
+      pod_rule="$PODCIDR $TAILSCALE_TABLE_PRIORITY"
     fi
-  else
-    desired=''
   fi
 
   # Routes go in before the rules that steer to them, and come out after.
@@ -161,6 +220,10 @@ reconcile() {
 $desired
 EOF
   fi
+
+  # After the pins, so a local node's goto target exists when it is added;
+  # before their removal, so disabling drops the goto first.
+  reconcile_pod_rule "$pod_rule" || return 1
 
   # Refresh after additions. Delete by the full owned rule identity, never by
   # priority alone; unrelated rules at this priority must survive.
@@ -182,7 +245,7 @@ EOF
   prune_routes "$routes_desired"
 }
 
-log "enabled=$ENABLED peerRoutes=$PEER_ROUTES node=$NODE_NAME selector='$SELECTOR' priority=$PRIORITY interval=${INTERVAL}s protocol=$RULE_PROTOCOL"
+log "enabled=$ENABLED peerRoutes=$PEER_ROUTES node=$NODE_NAME selector='$SELECTOR' priority=$PRIORITY podRulePriority=$POD_RULE_PRIORITY tailscaleTablePriority=$TAILSCALE_TABLE_PRIORITY interval=${INTERVAL}s protocol=$RULE_PROTOCOL"
 while true; do
   if ! reconcile; then
     log "reconciliation failed; retrying in ${INTERVAL}s"
