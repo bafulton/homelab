@@ -2,7 +2,7 @@
 selector, so retiring a workload's exception is deleting its entry. */ -}}
 {{- range $ns, $e := .Values.temporaryExceptions }}
 {{- range $k, $_ := $e }}
-{{- if not (has $k (list "serviceAccounts" "selectors" "directions")) }}
+{{- if not (has $k (list "serviceAccounts" "selectors" "directions" "dnsVisibility")) }}
 {{- fail (printf "network-baseline: unsupported field %q in %s" $k $ns) }}
 {{- end }}
 {{- end }}
@@ -11,6 +11,9 @@ selector, so retiring a workload's exception is deleting its entry. */ -}}
 {{- if not (has . (list "ingress" "egress")) }}
 {{- fail (printf "network-baseline: %s directions must be ingress, egress or both" $ns) }}
 {{- end }}
+{{- end }}
+{{- if and $e.dnsVisibility (not (has "egress" $directions)) }}
+{{- fail (printf "network-baseline: %s dnsVisibility needs the egress direction" $ns) }}
 {{- end }}
 {{- $selectors := list }}
 {{- with $e.serviceAccounts }}
@@ -48,6 +51,24 @@ spec:
   egress:
     - toEntities:
         - all
+    {{- if $e.dnsVisibility }}
+    # Sends the pods' DNS through Cilium's DNS proxy, so Hubble records the
+    # names they resolve, and their flows carry those names. Every name is
+    # allowed, so resolution is unchanged.
+    - toEndpoints:
+        - matchLabels:
+            k8s:io.kubernetes.pod.namespace: kube-system
+            k8s-app: kube-dns
+      toPorts:
+        - ports:
+            - port: "53"
+              protocol: UDP
+            - port: "53"
+              protocol: TCP
+          rules:
+            dns:
+              - matchPattern: "*"
+    {{- end }}
   {{- end }}
 {{- end }}
 {{- end }}

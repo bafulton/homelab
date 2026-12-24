@@ -77,7 +77,11 @@ temporary exception while you do.
 ## Retiring an exception
 
 1. Declare the workload's access in its app with network-access, including
-   the other side of each path in the peers' apps.
+   the other side of each path in the peers' apps. To find the hostnames
+   behind its external connections, set `dnsVisibility: true` on its
+   exception first: its DNS then goes through Cilium's DNS proxy, and Hubble
+   shows the names it resolves (`hubble observe --type l7 --namespace <ns>`)
+   and the name behind each connection.
 2. Delete its entry, or the ServiceAccount from its list, in `values.yaml`.
    Argo CD prunes the policy.
 3. Watch Hubble for drops to and from the workload, and restore the entry if
