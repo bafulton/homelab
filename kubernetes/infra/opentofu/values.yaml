@@ -233,6 +233,15 @@ workspaceDefaults:
   branchPlanner:
     enablePathScope: true
   runnerPodTemplate:
+    metadata:
+      labels:
+        # Changing this label gives the runners a new Cilium identity. Cilium
+        # carries a pod's identity in the fwmark of its traffic to the host
+        # stack, and an identity whose low byte is 0x08 sets Tailscale's
+        # own-packet mark (0x80000/0xff0000), which routes the traffic to
+        # main instead of to the other nodes' pod routes in table 52. Bump it
+        # if `kubectl get ciliumendpoints -n opentofu` shows such an identity.
+        homelab.io/identity-epoch: "1"
     spec:
       resources:
         requests:
@@ -472,12 +481,16 @@ network-access:
       egress:
         - to: [kube-apiserver]
           ports: [6443]
-        # The providers' registry, release assets and APIs: Cloudflare,
-        # Tailscale, Pocket ID, Healthchecks and OCI (Ashburn). By internet
-        # rather than fqdns: an fqdns peer sends the runners' DNS through
-        # Cilium's proxy, and the runners' identity (18952, low byte 0x08)
-        # puts Tailscale's own-packet fwmark (0x80000/0xff0000) on the
-        # proxy's forwarded queries, which Tailscale's ip rules then route to
-        # unreachable instead of to the other node's CoreDNS.
-        - to: [internet]
+        - to:
+            - fqdns:
+                - registry.opentofu.org
+                - github.com
+                - release-assets.githubusercontent.com
+                - objects.githubusercontent.com
+                - api.cloudflare.com
+                - api.tailscale.com
+                - auth.fultonhuffman.com
+                - healthchecks.io
+                - iaas.us-ashburn-1.oraclecloud.com
+                - identity.us-ashburn-1.oci.oraclecloud.com
           ports: [443]
