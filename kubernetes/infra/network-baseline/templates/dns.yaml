@@ -2,7 +2,9 @@
 # no other policy allows port 53 (charts/network-access rejects it), apart
 # from the DNS proxy rules network-access writes for workloads with fqdns
 # peers and temporary exceptions write with dnsVisibility, which cover the
-# same pods and ports.
+# same pods and ports, and the direct policies of the two clients that query
+# public resolvers themselves: cluster-dns's upstream forwarding (coredns)
+# and cert-manager's DNS-01 self-check.
 apiVersion: cilium.io/v2
 kind: CiliumClusterwideNetworkPolicy
 metadata:
