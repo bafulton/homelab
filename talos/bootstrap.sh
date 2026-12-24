@@ -139,8 +139,8 @@ install_helm() {
 
 install_cilium() {
   # Talos deploys no CNI, so the nodes stay NotReady and ArgoCD cannot
-  # schedule until Cilium is installed. Once the Application exists, GitOps owns Cilium. See
-  # kubernetes/infra/cilium/README.md.
+  # schedule until Cilium is installed. Once the Application exists, GitOps
+  # owns Cilium. See kubernetes/infra/cilium/README.md.
   if kubectl -n argocd get application cilium >/dev/null 2>&1; then
     log "Cilium application already exists; leaving Cilium to GitOps"
     return
