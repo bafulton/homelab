@@ -1,0 +1,22 @@
+# The scraper reaches every pod annotated for scraping and the static
+# targets in values.yaml, on whichever port each exposes. Each target admits
+# the shared metrics peer (charts/network-access) on its own metrics port, so
+# the target decides what is reachable.
+apiVersion: cilium.io/v2
+kind: CiliumNetworkPolicy
+metadata:
+  name: {{ .Release.Name }}-scrape
+  namespace: {{ .Release.Namespace }}
+spec:
+  endpointSelector:
+    matchLabels:
+      app.kubernetes.io/name: k8s-infra
+      app.kubernetes.io/component: otel-deployment
+  enableDefaultDeny:
+    ingress: false
+    egress: false
+  egress:
+    - toEndpoints:
+        - matchExpressions:
+            - key: k8s:io.kubernetes.pod.namespace
+              operator: Exists

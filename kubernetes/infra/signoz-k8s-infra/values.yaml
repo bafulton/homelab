@@ -315,3 +315,44 @@ k8s-infra:
               - filter/longhorn_histograms
               - filter/argocd_grpc
               - batch
+
+# The agents read their own node's kubelet and send OTLP to the collector.
+# The scraper (otel-deployment) also reads the cluster's objects and scrapes
+# metrics: node-level exporters on the host network (node-exporter 9100, the
+# Cilium agent 9965 and operator 9963, Home Assistant 8123), and any pod.
+# Each scraped pod admits the shared metrics peer on its own port, so the
+# scraper's reach into pods is a direct policy (templates/scrape-policy.yaml).
+network-access:
+  workloads:
+    agent:
+      selector:
+        app.kubernetes.io/name: k8s-infra
+        app.kubernetes.io/component: otel-agent
+      egress:
+        - to: [kube-apiserver]
+          ports: [6443]
+        - to:
+            - pods:
+                selector:
+                  app.kubernetes.io/name: signoz
+                  app.kubernetes.io/component: otel-collector
+          ports: [4317, 4318]
+        - to:
+            - entities: [host, remote-node]
+          ports: [10250]
+    scraper:
+      selector:
+        app.kubernetes.io/name: k8s-infra
+        app.kubernetes.io/component: otel-deployment
+      egress:
+        - to: [kube-apiserver]
+          ports: [6443]
+        - to:
+            - pods:
+                selector:
+                  app.kubernetes.io/name: signoz
+                  app.kubernetes.io/component: otel-collector
+          ports: [4317, 4318]
+        - to:
+            - entities: [host, remote-node]
+          ports: [9100, 9963, 9965, 8123]
