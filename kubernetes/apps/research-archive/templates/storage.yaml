@@ -1,0 +1,69 @@
+{{- /*
+Two retained, node-pinned volumes per enabled site, after
+charts/local-storage/templates/pv.yaml:
+
+  research-archive-<site>-drive  the drive's top level (/var/mnt/archive):
+                                 identity marker, data/ and snapshots. For the
+                                 guard (read-only), the initializer and local
+                                 maintenance only.
+  research-archive-<site>-data   data/, the subvolume consumers use, always
+                                 through a subPath per folder.
+
+hostPath type Directory, never DirectoryOrCreate. data/ exists only on an
+initialized, mounted drive, so a consumer pod cannot start against an empty
+mount point; the drive volume's path can exist unmounted, which is why only
+the guard and the initializer mount it and both verify the mount first. Each
+volume is pre-bound to its claim, and deleting the claim or the app keeps it.
+*/ -}}
+{{- range $name := include "research-archive.enabledSites" . | fromJsonArray }}
+{{- $site := index $.Values.sites $name }}
+{{- range $kind, $path := dict "drive" (include "research-archive.mountPath" $) "data" (printf "%s/data" (include "research-archive.mountPath" $)) }}
+{{- $claim := printf "research-archive-%s-%s" $name $kind }}
+---
+apiVersion: v1
+kind: PersistentVolume
+metadata:
+  name: {{ $claim }}
+  labels:
+    archive.homelab.io/site: {{ $name }}
+spec:
+  capacity:
+    storage: 3600Gi
+  accessModes:
+    - ReadWriteOnce
+  persistentVolumeReclaimPolicy: Retain
+  storageClassName: ""
+  claimRef:
+    namespace: {{ $.Release.Namespace }}
+    name: {{ $claim }}
+  hostPath:
+    path: {{ $path }}
+    type: Directory
+  nodeAffinity:
+    required:
+      nodeSelectorTerms:
+        - matchExpressions:
+            - key: kubernetes.io/hostname
+              operator: In
+              values:
+                - {{ $site.node }}
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: {{ $claim }}
+  labels:
+    archive.homelab.io/site: {{ $name }}
+  annotations:
+    # Keep the claim (and so the binding) if the app is deleted.
+    helm.sh/resource-policy: keep
+spec:
+  accessModes:
+    - ReadWriteOnce
+  storageClassName: ""
+  volumeName: {{ $claim }}
+  resources:
+    requests:
+      storage: 3600Gi
+{{- end }}
+{{- end }}

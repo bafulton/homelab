@@ -1,0 +1,9 @@
+apiVersion: v2
+name: research-archive
+description: Emilie's two-site research archive - drive storage and the mount guard
+type: application
+version: 1.0.0
+dependencies:
+  - name: network-access
+    version: 1.0.0
+    repository: file://../../../charts/network-access

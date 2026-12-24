@@ -1,0 +1,91 @@
+# Emilie's research archive: one encrypted 4 TB Btrfs drive per site, each
+# mounted by Talos at /var/mnt/archive (talos/patches/nodes/{gmktec,research}.yaml).
+# This chart exposes each drive as retained, node-pinned volumes and ships the
+# guard every consumer runs. Syncthing, snapshots, Samba and monitoring build
+# on it. See README.md.
+
+# Activation gate. The ApplicationSet syncs this app as soon as this file
+# exists, so each site renders nothing until it is enabled, and an enabled
+# site's consumers start only after its drive passes the guard.
+sites:
+  home:
+    enabled: false
+    node: gmktec
+    # The Btrfs filesystem UUID, from `talosctl get discoveredvolumes` once
+    # Talos has formatted the drive. The guard refuses any other filesystem.
+    filesystemUUID: ""
+    # One-time initializer for a blank drive: set to a new token to run it
+    # once, then remove. It refuses any drive that is not empty.
+    initialize: ""
+    # A small guarded writer for validating the guard on this site.
+    guardTest: false
+  university:
+    enabled: true
+    node: research
+    filesystemUUID: 1c6a7c10-6fb9-4dbf-b76d-ddcf846b05f8
+    initialize: first
+    guardTest: true
+
+# Where Talos mounts each site's drive: UserVolumeConfig "archive" in
+# talos/patches/nodes/{gmktec,research}.yaml.
+mountPath: /var/mnt/archive
+
+# Owner of everything under data/ on both drives. Every consumer runs as this
+# user and group so files keep one owner across sites.
+owner:
+  uid: 3000
+  gid: 3000
+
+# The directory layout under data/. Every entry gets a folder marker; an
+# entry with a `policy` becomes its own Btrfs subvolume (its own snapshot
+# root), nested where its path says. `sync` and `writer` are read by the
+# Syncthing configuration; sync roots and snapshot overrides are independent.
+# Keep a source inactive until its owner confirms its directory and direction.
+directories:
+  - { path: archive, sync: bidirectional, policy: default }
+  - { path: archive/active-research, policy: active }
+  - { path: archive/completed-projects, policy: cold }
+  - { path: backups/clusters, writer: university, policy: default }
+  - { path: backups/google, writer: home, policy: exports }
+  - { path: backups/overleaf, writer: home, policy: default }
+  - { path: backups/zotero, writer: home, policy: default }
+  - { path: backups/github, writer: home, policy: default }
+  - { path: backups/bitwarden, writer: home, policy: default }
+
+# Snapshot schedules, by name. Read by the snapshot scheduler.
+policies:
+  default: { interval: 1h, keep: "72h 90d 52w 24m" }
+  active: { interval: 15m, keepAll: 24h, keep: "72h 90d 52w 24m" }
+  cold: { interval: 24h, keep: "14d 12w 24m" }
+  exports: { interval: 24h, keep: "7d 12m 5y" }
+
+guard:
+  # Seconds between checks while consumers run.
+  interval: 10
+  # Renovate reads a repository/tag pair only under a key ending in "image".
+  image:
+    repository: python
+    tag: 3.15-alpine
+
+# The guard (in every consumer pod) and the initializer record each site's
+# state in the guard ConfigMap through the API server.
+network-access:
+  workloads:
+    guard-test:
+      selector:
+        app.kubernetes.io/name: research-archive-guard-test
+      egress:
+        - to: [kube-apiserver]
+          ports: [6443]
+    initializer:
+      selector:
+        app.kubernetes.io/name: research-archive-initializer
+      egress:
+        - to: [kube-apiserver]
+          ports: [6443]
+
+# Image for the guard-test writer. Renovate reads a repository/tag pair only
+# under a key ending in "image".
+guardTestImage:
+  repository: busybox
+  tag: "1.38.0"
