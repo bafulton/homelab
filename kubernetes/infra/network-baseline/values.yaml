@@ -25,6 +25,10 @@ homeNodeTailnet:
   - 100.89.98.126/32   # beelink
   - 100.115.32.126/32  # rpi5
 
+# The kube-dns Service's ClusterIP, the source of every pod's DNS answers
+# (baseline-dns).
+kubeDnsServiceIP: 10.96.0.10
+
 temporaryExceptions:
   argocd:
     dnsVisibility: true
