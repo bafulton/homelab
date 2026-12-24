@@ -1,0 +1,84 @@
+{{- /*
+The operator and its proxies are tailnet nodes. tailscaled reaches the
+control plane, DERP relays and STUN servers by address from its DERP map
+rather than through cluster DNS, and WireGuard peers can sit at any address,
+LAN and nodes included, on any port. Their tailnet traffic is therefore
+allowed by entity rather than by name: UDP both ways for WireGuard, STUN,
+NAT-PMP and SSDP, and HTTPS (with HTTP for captive-portal checks) out.
+
+Each proxy forwards to the Service it fronts, whichever namespace and port
+that is. It may reach any pod, and the backend's own policy decides: every
+backend admits only its own proxy, by tailscale.com/parent-resource labels.
+*/ -}}
+{{- $nodes := list
+      (dict "name" "operator" "labels" (dict "app" "operator"))
+      (dict "name" "proxies" "labels" (dict "tailscale.com/managed" "true")) }}
+{{- range $nodes }}
+---
+apiVersion: cilium.io/v2
+kind: CiliumNetworkPolicy
+metadata:
+  name: tailscale-{{ .name }}-tailnet
+  namespace: {{ $.Release.Namespace }}
+spec:
+  endpointSelector:
+    matchLabels:
+      {{- toYaml .labels | nindent 6 }}
+  enableDefaultDeny:
+    ingress: false
+    egress: false
+  ingress:
+    - fromEntities:
+        - world
+        - host
+        - remote-node
+      toPorts:
+        - ports:
+            - port: "1"
+              endPort: 65535
+              protocol: UDP
+  egress:
+    - toEntities:
+        - world
+        - host
+        - remote-node
+      toPorts:
+        - ports:
+            - port: "1"
+              endPort: 65535
+              protocol: UDP
+    - toEntities:
+        - world
+      toPorts:
+        - ports:
+            - port: "443"
+              protocol: TCP
+            - port: "80"
+              protocol: TCP
+    # The operator manages proxies and Services; each proxy keeps its state
+    # in a Secret.
+    - toEntities:
+        - kube-apiserver
+      toPorts:
+        - ports:
+            - port: "6443"
+              protocol: TCP
+{{- end }}
+---
+apiVersion: cilium.io/v2
+kind: CiliumNetworkPolicy
+metadata:
+  name: tailscale-proxies-backends
+  namespace: {{ $.Release.Namespace }}
+spec:
+  endpointSelector:
+    matchLabels:
+      tailscale.com/managed: "true"
+  enableDefaultDeny:
+    ingress: false
+    egress: false
+  egress:
+    - toEndpoints:
+        - matchExpressions:
+            - key: k8s:io.kubernetes.pod.namespace
+              operator: Exists
