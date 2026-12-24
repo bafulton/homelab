@@ -20,3 +20,9 @@ spec:
         - matchExpressions:
             - key: k8s:io.kubernetes.pod.namespace
               operator: Exists
+    # A target whose pod has just gone keeps its address in the scraper's
+    # list until discovery catches up. With no pod behind it, Cilium sees
+    # that address as outside the cluster, and a CIDR rule matches only such
+    # addresses, never a running pod.
+    - toCIDR:
+        - 10.244.0.0/16
