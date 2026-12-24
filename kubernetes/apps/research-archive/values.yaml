@@ -24,7 +24,7 @@ sites:
     node: research
     filesystemUUID: 1c6a7c10-6fb9-4dbf-b76d-ddcf846b05f8
     initialize: ""
-    guardTest: true
+    guardTest: false
 
 # Where Talos mounts each site's drive: UserVolumeConfig "archive" in
 # talos/patches/nodes/{gmktec,research}.yaml.
