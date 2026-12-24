@@ -8,3 +8,6 @@ dependencies:
   - name: descheduler
     version: 0.37.0
     repository: https://kubernetes-sigs.github.io/descheduler/
+  - name: network-access
+    version: 1.0.0
+    repository: file://../../../charts/network-access
