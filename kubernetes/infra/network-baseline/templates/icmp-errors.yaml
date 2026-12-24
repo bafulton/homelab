@@ -1,0 +1,33 @@
+# ICMP errors in both directions for every pod: destination unreachable
+# (type 3, which includes fragmentation needed) and time exceeded (type 11).
+# A late UDP answer finds its socket closed and the kernel replies port
+# unreachable to whoever sent it, the kube-dns Service, a host-network client
+# or a game server's peer, and routers report unreachable paths the same way.
+# An error message carries no connection, so allowing it opens no path.
+apiVersion: cilium.io/v2
+kind: CiliumClusterwideNetworkPolicy
+metadata:
+  name: baseline-icmp-errors
+spec:
+  endpointSelector: {}
+  enableDefaultDeny:
+    ingress: false
+    egress: false
+  ingress:
+    - fromEntities:
+        - all
+      icmps:
+        - fields:
+            - type: 3
+              family: IPv4
+            - type: 11
+              family: IPv4
+  egress:
+    - toEntities:
+        - all
+      icmps:
+        - fields:
+            - type: 3
+              family: IPv4
+            - type: 11
+              family: IPv4
