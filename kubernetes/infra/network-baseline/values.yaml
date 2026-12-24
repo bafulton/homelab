@@ -30,11 +30,6 @@ homeNodeTailnet:
 kubeDnsServiceIP: 10.96.0.10
 
 temporaryExceptions:
-  longhorn:
-    dnsVisibility: true
-    serviceAccounts: [longhorn-csi-service-account, longhorn-service-account, longhorn-support-bundle, longhorn-ui-service-account]
-    selectors:
-      - batch.kubernetes.io/job-name: "tm-copy-direct"  # Job/tm-copy-direct
   opentofu:
     dnsVisibility: true
     serviceAccounts: [opentofu-flux-check, opentofu-tofu-controller, source-controller, tf-runner]
