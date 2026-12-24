@@ -14,6 +14,8 @@ identity check, and it stops them if the drive later fails:
   init   - lay out a blank, freshly formatted drive: identity marker, the
            `data` subvolume, configured directories and their folder markers,
            ownership. Refuses anything that is not empty.
+  extend - add newly configured directories to a healthy, enabled drive.
+           Refuses a populated path without its marker, or a wrong marker.
 
 A drive is healthy when all of these hold:
   - the drive root is a Btrfs mount of the filesystem's top level, read-write
@@ -384,6 +386,49 @@ def create_subvolume(parent, name):
         os.close(fd)
 
 
+def directory_entries(cfg):
+    """The configured directories as (path, entry), parents first, or problems."""
+    paths = []
+    for entry in cfg.directories:
+        path = entry["path"].strip("/")
+        if not path or ".." in path.split("/"):
+            return None, [f"invalid directory path {entry['path']!r}"]
+        paths.append((path, entry))
+    return sorted(paths, key=lambda p: p[0].count("/")), []
+
+
+def make_directory(data, path, entry, paths, owner, subvolume, chown, adopt=False):
+    """Create one configured directory (a subvolume for a policy root), its
+    missing parents, ownership and folder marker. With adopt, the directory
+    already exists and is empty; a policy root that is not yet a subvolume is
+    replaced by one."""
+    uid, gid = owner
+    parent = data
+    parts = path.split("/")
+    for part in parts[:-1]:
+        parent = os.path.join(parent, part)
+        if not os.path.isdir(parent):
+            os.mkdir(parent, 0o750)
+            chown(parent, uid, gid)
+    target = os.path.join(parent, parts[-1])
+    policy_root = bool(entry.get("policy")) and path_is_policy_root(path, paths)
+    if adopt:
+        if policy_root and os.stat(target).st_ino != 256:
+            os.rmdir(target)
+            subvolume(parent, parts[-1])
+    elif policy_root:
+        subvolume(parent, parts[-1])
+    else:
+        os.mkdir(target, 0o750)
+    chown(target, uid, gid)
+    os.chmod(target, 0o750)
+    marker = os.path.join(target, FOLDER_FILE)
+    with open(marker, "x") as f:
+        f.write(f"path={path}\n")
+    chown(marker, uid, gid)
+    os.chmod(marker, 0o440)
+
+
 def initialize(cfg, cluster=None, subvolume=create_subvolume, chown=os.chown):
     problems = check(cfg, require_markers=False)
     if problems:
@@ -395,38 +440,16 @@ def initialize(cfg, cluster=None, subvolume=create_subvolume, chown=os.chown):
     if entries:
         return [f"refusing: the drive is not empty ({len(entries)} top-level entries);"
                 " initialize only approved blank media"]
-    uid, gid = cfg.owner
-    paths = []
-    for entry in cfg.directories:
-        path = entry["path"].strip("/")
-        if not path or ".." in path.split("/"):
-            return [f"invalid directory path {entry['path']!r}"]
-        paths.append((path, entry))
+    paths, problems = directory_entries(cfg)
+    if problems:
+        return problems
 
     data = os.path.join(root, DATA_SUBVOLUME)
     subvolume(root, DATA_SUBVOLUME)
-    chown(data, uid, gid)
+    chown(data, *cfg.owner)
     os.chmod(data, 0o750)
-    for path, entry in sorted(paths, key=lambda p: p[0].count("/")):
-        parent = data
-        parts = path.split("/")
-        for part in parts[:-1]:
-            parent = os.path.join(parent, part)
-            if not os.path.isdir(parent):
-                os.mkdir(parent, 0o750)
-                chown(parent, uid, gid)
-        target = os.path.join(parent, parts[-1])
-        if entry.get("policy") and path_is_policy_root(path, paths):
-            subvolume(parent, parts[-1])
-        else:
-            os.mkdir(target, 0o750)
-        chown(target, uid, gid)
-        os.chmod(target, 0o750)
-        marker = os.path.join(target, FOLDER_FILE)
-        with open(marker, "w") as f:
-            f.write(f"path={path}\n")
-        chown(marker, uid, gid)
-        os.chmod(marker, 0o440)
+    for path, entry in paths:
+        make_directory(data, path, entry, paths, cfg.owner, subvolume, chown)
 
     # Last, so an interrupted run leaves a drive the guard refuses.
     with open(os.path.join(root, IDENTITY_FILE), "w") as f:
@@ -441,14 +464,75 @@ def initialize(cfg, cluster=None, subvolume=create_subvolume, chown=os.chown):
     return []
 
 
+def plan_extension(data, paths):
+    """The configured directories still to create, as (path, entry, adopt),
+    or problems. Reads only; refuses anything it cannot account for."""
+    todo, problems = [], []
+    for path, entry in paths:
+        current = data
+        for part in path.split("/"):
+            current = os.path.join(current, part)
+            if os.path.islink(current) or (os.path.lexists(current)
+                                           and not os.path.isdir(current)):
+                problems.append(f"{path}: {current} is not a directory")
+                break
+        else:
+            target = os.path.join(data, path)
+            marker = os.path.join(target, FOLDER_FILE)
+            if os.path.lexists(marker):
+                try:
+                    found = read_marker(marker).get("path")
+                except OSError as e:
+                    problems.append(f"{path}: cannot read {FOLDER_FILE}: {e}")
+                    continue
+                if found != path:
+                    problems.append(f"{path}: marker names {found!r}")
+            elif not os.path.lexists(target):
+                todo.append((path, entry, False))
+            elif os.listdir(target):
+                problems.append(f"{path} exists without a folder marker and is not empty;"
+                                " inspect it")
+            else:
+                todo.append((path, entry, True))
+    return todo, problems
+
+
+def extend(cfg, cluster=None, subvolume=create_subvolume, chown=os.chown):
+    """Add newly configured directories to an initialized, healthy, enabled
+    drive. Existing directories must carry their markers; an existing empty
+    directory without one is adopted; anything else is refused untouched."""
+    problems = check(cfg)
+    if problems:
+        return problems
+    if cfg.owner is None:
+        return ["ARCHIVE_OWNER is not set"]
+    if cluster is not None:
+        state = cluster.state()
+        if state != ENABLED:
+            return [f"site {cfg.site} is {state or 'not enabled'}; extend only an enabled site"]
+    paths, problems = directory_entries(cfg)
+    if problems:
+        return problems
+    data = os.path.join(cfg.drive_root, DATA_SUBVOLUME)
+    todo, problems = plan_extension(data, paths)
+    if problems:
+        return problems
+    for path, entry, adopt in todo:
+        make_directory(data, path, entry, paths, cfg.owner, subvolume, chown, adopt)
+    os.sync()
+    log("drive extended", site=cfg.site, created=[p for p, _, a in todo if not a],
+        adopted=[p for p, _, a in todo if a])
+    return []
+
+
 def path_is_policy_root(path, paths):
     """A directory with its own snapshot policy gets its own subvolume."""
     return any(p == path and e.get("policy") for p, e in paths)
 
 
 def main(argv):
-    if len(argv) != 2 or argv[1] not in ("check", "watch", "init"):
-        print("usage: archive_guard.py check|watch|init", file=sys.stderr)
+    if len(argv) != 2 or argv[1] not in ("check", "watch", "init", "extend"):
+        print("usage: archive_guard.py check|watch|init|extend", file=sys.stderr)
         return 2
     cfg = Config()
     if argv[1] == "check":
@@ -456,10 +540,11 @@ def main(argv):
         log("drive healthy" if not problems else "drive not usable",
             site=cfg.site, problems=problems)
         return 1 if problems else 0
-    if argv[1] == "init":
-        problems = initialize(cfg, Cluster(cfg))
+    if argv[1] in ("init", "extend"):
+        run = initialize if argv[1] == "init" else extend
+        problems = run(cfg, Cluster(cfg))
         if problems:
-            log("initialization refused", site=cfg.site, problems=problems)
+            log(f"{argv[1]} refused", site=cfg.site, problems=problems)
             return 1
         return 0
     Guard(cfg).run()

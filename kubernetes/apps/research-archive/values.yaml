@@ -17,6 +17,10 @@ sites:
     # One-time initializer for a blank drive: set to a new token to run it
     # once, then remove. It refuses any drive that is not empty.
     initialize: ""
+    # Add directories newly listed below to this initialized drive: set to a
+    # new token to run it once, then remove. It refuses a populated path
+    # without its folder marker.
+    extend: syncthing-state
     # A small guarded writer for validating the guard on this site.
     guardTest: false
   university:
@@ -24,6 +28,7 @@ sites:
     node: research
     filesystemUUID: 1c6a7c10-6fb9-4dbf-b76d-ddcf846b05f8
     initialize: ""
+    extend: syncthing-state
     guardTest: false
 
 # Where Talos mounts each site's drive: UserVolumeConfig "archive" in
@@ -38,9 +43,11 @@ owner:
 
 # The directory layout under data/. Every entry gets a folder marker; an
 # entry with a `policy` becomes its own Btrfs subvolume (its own snapshot
-# root), nested where its path says. `sync` and `writer` are read by the
-# Syncthing configuration; sync roots and snapshot overrides are independent.
+# root), nested where its path says. An entry with `sync: bidirectional` or a
+# `writer` site is a Syncthing folder (see `syncthing` below); sync roots and
+# snapshot overrides are independent, and sync roots never nest.
 # Keep a source inactive until its owner confirms its directory and direction.
+# A new entry on a running drive needs `sites.<site>.extend` on each site.
 directories:
   - { path: archive, sync: bidirectional, policy: default }
   - { path: archive/active-research, policy: active }
@@ -51,6 +58,8 @@ directories:
   - { path: backups/zotero, writer: home, policy: default }
   - { path: backups/github, writer: home, policy: default }
   - { path: backups/bitwarden, writer: home, policy: default }
+  # Application state: never synchronized, snapshotted or shared.
+  - { path: state/syncthing }
 
 # Snapshot schedules, by name. Read by the snapshot scheduler.
 policies:
@@ -67,10 +76,78 @@ guard:
     repository: python
     tag: 3.15-alpine
 
+# Archive pods are bound to their drive's node and cannot move when the
+# scheduler preempts them for a Slurm worker. See
+# kubernetes/infra/priority-classes/README.md.
+priorityClassName: node-bound
+
+# Syncthing: one device per site, paired only with each other. Folders come
+# from `directories`: `sync: bidirectional` is send-receive at every site; a
+# `writer` site sends only and the others receive only. The folder ID is the
+# path with "/" replaced by "-". See README.md ("Synchronization").
+syncthing:
+  sites:
+    home:
+      # Renders this site's Syncthing; its archive site must be enabled too.
+      enabled: false
+      # This site's device ID. Leave empty on first start: the pod creates the
+      # identity on the drive, logs the ID and stops; record it here. Once
+      # set, a pod whose identity differs refuses to start.
+      deviceID: ""
+      # The fixed ClusterIP the peer dials, from the static band of the
+      # Service range (10.96.0.0/24).
+      address: 10.96.0.220
+    university:
+      enabled: false
+      deviceID: ""
+      address: 10.96.0.221
+  # Peer connections are accepted only from pod addresses.
+  allowedNetworks: [10.244.0.0/16]
+  # Stop writing to a folder below this free space, in percent.
+  minDiskFree: 5
+  # Mac metadata arrives through Samba as user.* extended attributes.
+  xattrs:
+    maxSingleEntrySize: 16384
+    maxTotalSize: 65536
+  image:
+    repository: syncthing/syncthing
+    tag: "2.2.0"
+  reporter:
+    # Seconds between status polls of the local Syncthing.
+    interval: 60
+    # Seconds between scans of send-receive folders for conflict copies.
+    conflictScanInterval: 3600
+
 # The guard (in every consumer pod) and the initializer record each site's
 # state in the guard ConfigMap through the API server.
 network-access:
   workloads:
+    # Each site's Syncthing dials the other on 22000, the only path between
+    # sites.
+    syncthing-home:
+      selector:
+        app.kubernetes.io/name: research-archive-syncthing
+        archive.homelab.io/site: home
+      ingress:
+        - from: [syncthing-university]
+          ports: [22000]
+      egress:
+        - to: [kube-apiserver]
+          ports: [6443]
+        - to: [syncthing-university]
+          ports: [22000]
+    syncthing-university:
+      selector:
+        app.kubernetes.io/name: research-archive-syncthing
+        archive.homelab.io/site: university
+      ingress:
+        - from: [syncthing-home]
+          ports: [22000]
+      egress:
+        - to: [kube-apiserver]
+          ports: [6443]
+        - to: [syncthing-home]
+          ports: [22000]
     guard-test:
       selector:
         app.kubernetes.io/name: research-archive-guard-test
