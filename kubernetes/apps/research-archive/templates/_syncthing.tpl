@@ -95,6 +95,8 @@ config.xml: |
   {{- with $p.deviceID }}
       <device id="{{ . }}" name="{{ $peer }}" compression="metadata" introducer="false" skipIntroductionRemovals="false" introducedBy="">
           <address>tcp://{{ $p.address }}:22000</address>
+          <!-- allowedNetwork also gates the dial address, not only callers. -->
+          <allowedNetwork>{{ $p.address }}/32</allowedNetwork>
           {{- range $root.Values.syncthing.allowedNetworks }}
           <allowedNetwork>{{ . }}</allowedNetwork>
           {{- end }}
