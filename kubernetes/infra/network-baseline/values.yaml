@@ -40,22 +40,16 @@ temporaryExceptions:
       - app.kubernetes.io/instance: "coredns"  # Deployment/coredns
         app.kubernetes.io/name: "coredns"
         k8s-app: "coredns"
-  descheduler:
-    serviceAccounts: [descheduler]
   external-secrets:
     serviceAccounts: [bitwarden-sdk-server, external-secrets, external-secrets-cert-controller, external-secrets-webhook]
   garage:
     serviceAccounts: [garage]
     selectors:
       - batch.kubernetes.io/job-name: "garage-permissions-fix"  # Job/garage-permissions-fix
-  goldpinger:
-    serviceAccounts: [goldpinger]
   intel-device-plugins:
     serviceAccounts: [intel-device-plugins-node-feature-discovery, intel-device-plugins-node-feature-discovery-gc, intel-device-plugins-node-feature-discovery-worker, inteldeviceplugins-controller-manager, inteldeviceplugins-plugin]
   keda:
     serviceAccounts: [keda-metrics-server, keda-operator, keda-webhook]
-  kube-state-metrics:
-    serviceAccounts: [kube-state-metrics]
   kube-system:
     serviceAccounts: [cluster-maintenance, metrics-server]
     selectors:
@@ -74,8 +68,6 @@ temporaryExceptions:
     serviceAccounts: [nvidia-device-plugin-service-account]
   opentofu:
     serviceAccounts: [opentofu-tofu-controller, source-controller, tf-runner]
-  reloader:
-    serviceAccounts: [reloader-reloader]
   research-dns:
     selectors:
       - app.kubernetes.io/instance: "research-dns"  # Deployment/research-dns-coredns
@@ -93,8 +85,6 @@ temporaryExceptions:
   slinky:
     dnsVisibility: true
     serviceAccounts: [slurm-operator, slurm-operator-webhook]
-  smartctl-exporter:
-    serviceAccounts: [smartctl-exporter-prometheus-smartctl-exporter]
   tailscale:
     serviceAccounts: [operator]
     selectors:
