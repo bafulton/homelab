@@ -408,3 +408,68 @@ signoz-alerts:
       threshold: 10800
       for: 10m0s
       legend: "{{name}}"
+
+# The controller drives each workspace's runner over gRPC (30000) and fetches
+# sources from source-controller, which clones this repository. Runners keep
+# state in Secrets through the API server, download providers from the
+# OpenTofu registry and GitHub's release assets, and reach the providers'
+# APIs: Cloudflare, Tailscale, Pocket ID, Healthchecks and OCI (Ashburn). The
+# branch planner reads pull requests through GitHub's API as its GitHub App.
+# SigNoz scrapes source-controller.
+network-access:
+  workloads:
+    controller:
+      selector:
+        app.kubernetes.io/name: tofu-controller
+      egress:
+        - to: [kube-apiserver]
+          ports: [6443]
+        - to: [runner]
+          ports: [30000]
+        - to: [source-controller]
+          ports: [9090]
+    branch-planner:
+      selector:
+        app.kubernetes.io/name: tofu-controller-branch-planner
+      egress:
+        - to: [kube-apiserver]
+          ports: [6443]
+        - to:
+            - fqdns: [api.github.com]
+          ports: [443]
+    source-controller:
+      selector:
+        app: source-controller
+      ingress:
+        - from: [controller]
+          ports: [9090]
+        - from: [metrics]
+          ports: [8080]
+      egress:
+        - to: [kube-apiserver]
+          ports: [6443]
+        - to:
+            - fqdns: [github.com]
+          ports: [443]
+    runner:
+      selector:
+        app.kubernetes.io/name: tf-runner
+      ingress:
+        - from: [controller]
+          ports: [30000]
+      egress:
+        - to: [kube-apiserver]
+          ports: [6443]
+        - to:
+            - fqdns:
+                - registry.opentofu.org
+                - github.com
+                - release-assets.githubusercontent.com
+                - objects.githubusercontent.com
+                - api.cloudflare.com
+                - api.tailscale.com
+                - auth.fultonhuffman.com
+                - healthchecks.io
+                - iaas.us-ashburn-1.oraclecloud.com
+                - identity.us-ashburn-1.oci.oraclecloud.com
+          ports: [443]
