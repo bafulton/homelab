@@ -213,7 +213,7 @@ normally.
 Credential-free, with synthetic identities, in CI and locally:
 
 ```bash
-tofu init -backend=false && tofu test     # rendering and every guard
+tofu init -backend=false && tofu test     # access boundaries and the removal guard
 python3 -m unittest discover -s ../../kubernetes/infra/opentofu/files
 python3 ../../.github/scripts/check_game_ports.py
 ```

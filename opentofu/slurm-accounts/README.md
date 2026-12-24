@@ -95,6 +95,6 @@ and in the Tailscale policy, `group:role-researchers` no longer lists them.
 tofu init -backend=false && tofu test
 ```
 
-checks the rendered files and every guard against `tests/fixtures`.
+checks that revoking the last researcher removes every login and key.
 `python3 -m unittest discover -s kubernetes/infra/opentofu/files` tests
 `people_sync.py`.
