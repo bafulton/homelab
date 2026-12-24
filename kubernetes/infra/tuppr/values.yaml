@@ -64,3 +64,46 @@ tuppr:
       cpu: 10m
     limits:
       memory: 128Mi
+
+# The controller works through the API server and asks each node's Talos API
+# (50000) for its version and health. The API server calls its webhook, from
+# beelink's tailnet address when it runs on a remote node. Each upgrade Job
+# runs talosctl against the target node and a control-plane endpoint, and
+# talosctl upgrade-k8s also drives the API server. The Slurm hooks drain and
+# return the research node through the API server.
+network-access:
+  workloads:
+    controller:
+      selector:
+        app.kubernetes.io/name: tuppr
+      ingress:
+        - from: [kube-apiserver, home-node-tailnet]
+          ports: [9443]
+      egress:
+        - to: [kube-apiserver]
+          ports: [6443]
+        - to: &nodes
+            - entities: [host, remote-node]
+          ports: [50000]
+    talos-upgrade:
+      selector:
+        app.kubernetes.io/name: talos-upgrade
+      egress:
+        - to: [kube-apiserver]
+          ports: [6443]
+        - to: *nodes
+          ports: [50000]
+    kubernetes-upgrade:
+      selector:
+        app.kubernetes.io/name: kubernetes-upgrade
+      egress:
+        - to: [kube-apiserver]
+          ports: [6443]
+        - to: *nodes
+          ports: [50000]
+    hooks:
+      selector:
+        app.kubernetes.io/name: talos-upgrade-hook
+      egress:
+        - to: [kube-apiserver]
+          ports: [6443]
