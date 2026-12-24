@@ -163,6 +163,7 @@ EOF
 }
 
 reconcile() {
+  [ "$ENABLED" = "true" ] || printf 'false\n' >"$LOCAL_STATE"
   routes_desired=''
   desired=''
   pod_rule=''
@@ -180,6 +181,7 @@ reconcile() {
       log "failed to parse node discovery; preserving existing state"
       return 1
     fi
+    printf '%s\n' "$local_node" >"$LOCAL_STATE"
     if [ "$local_node" = "true" ]; then
       if ! desired=$(printf '%s\n' "$nodes" | jq -er --arg node "$NODE_NAME" --arg lan "$LANCIDR" '
         if all(.items[]; (.spec.podCIDR // "") != "") then
@@ -293,7 +295,68 @@ wait_for_change() {
   done
 }
 
+# This node's address inside the LAN, read from the host: the Tailscale route
+# loop must work while the API is down. Exactly one address, or nothing.
+own_lan_ip() {
+  dev=$(lan_device) || return 1
+  [ -n "$dev" ] || return 1
+  addrs=$(ip -4 -j addr show dev "$dev") || return 1
+  printf '%s\n' "$addrs" | jq -er --arg lan "$LANCIDR" '
+    def ip2int: split(".") | map(tonumber) | .[0] * 16777216 + .[1] * 65536 + .[2] * 256 + .[3];
+    ($lan | split("/")) as $l | ($l[0] | ip2int) as $base | (pow(2; 32 - ($l[1] | tonumber))) as $size |
+    [.[].addr_info[]? | select(.family == "inet") | .local |
+     select((ip2int / $size | floor) * $size == $base)] |
+    if length == 1 then .[0] else error("not exactly one LAN address") end
+  ' 2>/dev/null
+}
+
+# The routes to advertise: the current ones, minus any /32 inside the LAN,
+# plus this node's LAN address. Pod /24s and anything else pass through, so
+# TS_EXTRA_ARGS stays the owner of the pod route.
+desired_ts_routes() {
+  printf '%s\n' "$1" | jq -c --arg lan "$LANCIDR" --arg ip "$2" '
+    def ip2int: split(".") | map(tonumber) | .[0] * 16777216 + .[1] * 65536 + .[2] * 256 + .[3];
+    ($lan | split("/")) as $l | ($l[0] | ip2int) as $base | (pow(2; 32 - ($l[1] | tonumber))) as $size |
+    def lan_host: endswith("/32") and ((rtrimstr("/32") | ip2int) / $size | floor) * $size == $base;
+    [(.AdvertiseRoutes // [])[] | select(lan_host | not)] + [$ip + "/32"]
+  '
+}
+
+ts_api() {
+  curl -sSf --max-time 5 --unix-socket "$TS_SOCKET" "$@"
+}
+
+# Keep this node's current LAN address advertised over Tailscale, so remote
+# nodes reach it (and the apiserver behind the kubernetes Service) across a
+# new DHCP lease. Local nodes only; remote nodes' routes are left alone.
+reconcile_ts_route() {
+  [ "$(cat "$LOCAL_STATE" 2>/dev/null)" = "true" ] || return 0
+  lan_ip=$(own_lan_ip) || { log "tailscale route: no single LAN address yet"; return 1; }
+  prefs=$(ts_api http://local-tailscaled.sock/localapi/v0/prefs) || {
+    log "tailscale route: cannot read prefs"
+    return 1
+  }
+  desired=$(desired_ts_routes "$prefs" "$lan_ip") || return 1
+  current=$(printf '%s\n' "$prefs" | jq -c '.AdvertiseRoutes // []') || return 1
+  [ "$desired" = "$current" ] && return 0
+  if ! ts_api -o /dev/null -X PATCH -H 'Content-Type: application/json' \
+      -d "{\"AdvertiseRoutesSet\":true,\"AdvertiseRoutes\":$desired}" \
+      http://local-tailscaled.sock/localapi/v0/prefs; then
+    log "tailscale route: failed to advertise $desired"
+    return 1
+  fi
+  log "tailscale route: advertising $desired (was $current)"
+}
+
 log "enabled=$ENABLED peerRoutes=$PEER_ROUTES node=$NODE_NAME selector='$SELECTOR' priority=$PRIORITY podRulePriority=$POD_RULE_PRIORITY tailscaleTablePriority=$TAILSCALE_TABLE_PRIORITY interval=${INTERVAL}s retry=${RETRY}s protocol=$RULE_PROTOCOL"
+# A Tailscale restart re-runs `tailscale up`, which resets the routes to
+# TS_EXTRA_ARGS (the pod /24 only); this loop adds the /32 back within a tick.
+if [ "$TS_NODE_ROUTE" = "true" ]; then
+  while :; do
+    reconcile_ts_route
+    sleep "$TS_ROUTE_INTERVAL"
+  done &
+fi
 events=$(mktemp -u)
 mkfifo "$events"
 ip -o -4 monitor link address >"$events" &

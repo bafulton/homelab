@@ -58,4 +58,7 @@ name: tailscale
 environment:
   - TS_CLIENT_ID=${TS_CLIENT_ID}
   - TS_CLIENT_SECRET=${TS_CLIENT_SECRET}?ephemeral=false
-  - TS_EXTRA_ARGS=--accept-routes --ssh --advertise-tags=tag:k8s-node --advertise-routes=10.244.1.0/24,192.168.1.84/32 --snat-subnet-routes=false
+  # The node's LAN /32 is advertised by subnet-route-steering, which follows
+  # the current DHCP lease; keep --advertise-routes here so a Tailscale
+  # restart resets the list instead of failing on an unmentioned pref.
+  - TS_EXTRA_ARGS=--accept-routes --ssh --advertise-tags=tag:k8s-node --advertise-routes=10.244.1.0/24 --snat-subnet-routes=false
