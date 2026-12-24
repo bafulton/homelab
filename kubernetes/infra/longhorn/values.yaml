@@ -248,11 +248,19 @@ gateway-route:
       service:
         name: longhorn-frontend
         port: 80
+      # The admin gateway reaches the UI behind the Service's port 80.
+      backends:
+        - selector:
+            app: longhorn-ui
+          ports: [8000]
 
-# Longhorn's own policies (networkPolicies.restrictInternalTraffic, on by
-# default) admit only Longhorn components to the manager. SigNoz scrapes the
-# manager's metrics on 9500, the port of its whole REST API, as the
-# annotations above ask.
+# Longhorn's own ingress policies (networkPolicies.restrictInternalTraffic, on
+# by default) admit only Longhorn components to the manager and instance
+# managers, and anyone to the webhooks. SigNoz scrapes the manager's metrics
+# on 9500, the port of its whole REST API, as the annotations above ask.
+# Egress is declared here, component by component. Recurring-job and
+# support-bundle pods are matched by label expressions and ServiceAccount,
+# so their policy is direct (templates/job-network-policy.yaml).
 network-access:
   workloads:
     manager-metrics:
@@ -261,6 +269,92 @@ network-access:
       ingress:
         - from: [metrics]
           ports: [9500]
+    # The manager drives the instance managers' processes and proxy, calls
+    # its peers' APIs and webhooks, polls the Garage backup target, and checks
+    # for upgrades.
+    manager:
+      selector:
+        app: longhorn-manager
+      egress:
+        - to: [kube-apiserver]
+          ports: [6443]
+        - to: [instance-manager]
+          ports: ["8500-8504"]
+        - to: [manager]
+          ports: ["9500-9503"]
+        - to: &garage
+            - pods:
+                namespace: garage
+                selector:
+                  app.kubernetes.io/name: garage
+                  app.kubernetes.io/component: garage
+          ports: [3900]
+        - to:
+            - fqdns: [longhorn-upgrade-responder.rancher.io]
+          ports: [443]
+    # Engines replicate to replicas on other nodes over each process's own
+    # port, and replicas write backups to Garage.
+    instance-manager:
+      selector:
+        longhorn.io/component: instance-manager
+      egress:
+        - to: [instance-manager]
+          ports: ["10000-30000"]
+        - to: *garage
+          ports: [3900]
+    csi-plugin:
+      selector:
+        app: longhorn-csi-plugin
+      egress:
+        - to: [manager]
+          ports: [9500]
+        - to: [kube-apiserver]
+          ports: [6443]
+    # The attacher, provisioner, resizer and snapshotter sidecars.
+    csi-attacher:
+      selector:
+        app: csi-attacher
+      egress:
+        - to: [kube-apiserver]
+          ports: [6443]
+    csi-provisioner:
+      selector:
+        app: csi-provisioner
+      egress:
+        - to: [kube-apiserver]
+          ports: [6443]
+    csi-resizer:
+      selector:
+        app: csi-resizer
+      egress:
+        - to: [kube-apiserver]
+          ports: [6443]
+    csi-snapshotter:
+      selector:
+        app: csi-snapshotter
+      egress:
+        - to: [kube-apiserver]
+          ports: [6443]
+    ui:
+      selector:
+        app: longhorn-ui
+      egress:
+        - to: [manager]
+          ports: [9500]
+    driver-deployer:
+      selector:
+        app: longhorn-driver-deployer
+      egress:
+        - to: [kube-apiserver]
+          ports: [6443]
+        - to: [manager]
+          ports: [9500]
+    global-manager:
+      selector:
+        app: longhorn-global-manager
+      egress:
+        - to: [kube-apiserver]
+          ports: [6443]
 
 signoz-alerts:
   alerts:
