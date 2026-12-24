@@ -30,13 +30,17 @@
 
 {{/*
 Pin a pod to a site's node and keep it there through a partition from the
-control plane. The node's archive.homelab.io/drive=ready label gates every
+control plane, at a priority that keeps it from being preempted off the one
+node it can run on. The node's archive.homelab.io/drive=ready label gates every
 pod that mounts the drive: talos/scripts/recover-archive-drive.sh removes it
 while a replugged drive is reopened, so no pod can hold the dead mount.
 Input: dict with root (the chart context) and site (its name).
 */}}
 {{- define "research-archive.placement" -}}
 {{- $site := index .root.Values.sites .site -}}
+{{- with .root.Values.priorityClassName }}
+priorityClassName: {{ . }}
+{{- end }}
 nodeSelector:
   kubernetes.io/hostname: {{ $site.node }}
   archive.homelab.io/drive: ready

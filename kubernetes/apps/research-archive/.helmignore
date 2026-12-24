@@ -1,0 +1,2 @@
+# Local validation only; never part of the rendered chart.
+fixtures/

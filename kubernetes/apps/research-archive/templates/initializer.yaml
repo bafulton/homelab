@@ -1,20 +1,26 @@
 {{- /*
-One-time layout of a blank drive, run by setting sites.<site>.initialize to a
-new token. It refuses a drive that is not mounted, not the expected
-filesystem, or not empty, and runs at most once per token (no retries).
-On success it enables the site in the guard latch.
+One-time drive layout Jobs, each run by setting a new token and removed
+afterwards. Each runs at most once per token (no retries).
+
+  sites.<site>.initialize  lay out a blank drive. It refuses a drive that is
+                           not mounted, not the expected filesystem, or not
+                           empty. On success it enables the site in the latch.
+  sites.<site>.extend      add directories newly listed in `directories` to a
+                           healthy, enabled drive. It refuses a populated path
+                           without its marker, and never touches the latch.
 */ -}}
 {{- range $name := include "research-archive.enabledSites" . | fromJsonArray }}
 {{- $site := index $.Values.sites $name }}
-{{- with $site.initialize }}
+{{- range $mode, $command := dict "initialize" "init" "extend" "extend" }}
+{{- with index $site $mode }}
 {{- if not (regexMatch "^[a-z0-9]([-a-z0-9]{0,30}[a-z0-9])?$" (toString .)) }}
-{{- fail (printf "research-archive: sites.%s.initialize must be a short lowercase token" $name) }}
+{{- fail (printf "research-archive: sites.%s.%s must be a short lowercase token" $name $mode) }}
 {{- end }}
 ---
 apiVersion: batch/v1
 kind: Job
 metadata:
-  name: research-archive-init-{{ $name }}-{{ . }}
+  name: research-archive-{{ $command }}-{{ $name }}-{{ . }}
   labels:
     archive.homelab.io/site: {{ $name }}
 spec:
@@ -31,7 +37,7 @@ spec:
       containers:
         - name: initialize
           image: "{{ $.Values.guard.image.repository }}:{{ $.Values.guard.image.tag }}"
-          command: [python3, /guard/archive_guard.py, init]
+          command: [python3, /guard/archive_guard.py, {{ $command }}]
           env:
             - { name: ARCHIVE_SITE, value: {{ $name | quote }} }
             - { name: ARCHIVE_FILESYSTEM_UUID, value: {{ $site.filesystemUUID | quote }} }
@@ -59,5 +65,6 @@ spec:
         - name: archive-drive
           persistentVolumeClaim:
             claimName: {{ include "research-archive.driveClaim" $name }}
+{{- end }}
 {{- end }}
 {{- end }}
