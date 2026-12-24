@@ -8,9 +8,10 @@ exceptions exist only for recovery and are empty in normal operation. Cilium's e
 | Policy | Effect |
 | --- | --- |
 | `baseline-default-deny` | Every endpoint is denied in both directions unless another policy allows the traffic |
-| `baseline-dns` | Every pod may query kube-dns on UDP/TCP 53, and answer a late reply with ICMP port unreachable. This is the cluster's only DNS allowance; network-access adds a matching DNS proxy rule for workloads with `fqdns` peers |
-| `baseline-kube-dns` | kube-dns accepts queries from the whole cluster, forwards to Talos's host DNS (and may answer its late replies with ICMP port unreachable), and watches the API server |
+| `baseline-dns` | Every pod may query kube-dns on UDP/TCP 53. This is the cluster's only DNS allowance; network-access adds a matching DNS proxy rule for workloads with `fqdns` peers |
+| `baseline-kube-dns` | kube-dns accepts queries from the whole cluster, forwards to Talos's host DNS, and watches the API server |
 | `baseline-cilium-health` | Each node's cilium-health endpoint probes the other nodes |
+| `baseline-icmp-errors` | Every pod may send and receive ICMP destination unreachable and time exceeded, such as a closed socket's reply to a late UDP answer |
 | `temporary-<namespace>[-n]` | Allow-all for the workloads listed in `temporaryExceptions`, which is empty except during [recovery](#recovery) |
 
 Allow rules are additive and deny rules win, so a pod's access is the union of

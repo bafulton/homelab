@@ -11,10 +11,6 @@ homeNodeTailnet:
   - 100.115.32.126/32  # rpi5
   - 100.123.197.74/32  # gmktec
 
-# The kube-dns Service's ClusterIP, the source of every pod's DNS answers
-# (baseline-dns).
-kubeDnsServiceIP: 10.96.0.10
-
 # Allow-all exceptions, by namespace, for recovery: when a workload's
 # policies miss a path it needs, an entry here restores it while the path is
 # declared. Every workload declares its own access, so this is empty in
