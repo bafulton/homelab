@@ -94,7 +94,7 @@ cilium:
   # for endpoints whose policies carry DNS rules, so every other pod resolves
   # straight through kube-dns. HTTP rules are not used, so there is no Envoy
   # DaemonSet. See README.md ("DNS-based egress").
-  l7Proxy: true
+  l7Proxy: false
   envoy:
     enabled: false
 
