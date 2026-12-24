@@ -38,16 +38,16 @@ localNodeSelector: "homelab.io/location=local"
 # node /32 as a subnet route so the remote node can reach the apiserver (the
 # kubernetes ClusterIP DNATs to a control-plane node's LAN IP) and other
 # node-IP-backed services. That means each home node accepts the other's /32
-# into table 52, which would send home<->home node traffic - and flannel's VXLAN
-# underlay, which uses node IPs as endpoints - over Tailscale. Pinning the whole
-# LAN to main keeps all of it on flannel. Static (one subnet), so no discovery.
+# into table 52, which would send home<->home node traffic over Tailscale.
+# Pinning the whole LAN to main keeps it on the LAN. Static (one subnet), so no
+# discovery.
 localLanCIDR: "192.168.1.0/24"
 
 # Peer pod routes in the main table, for a CNI without its own LAN routes
 # (Cilium native routing). Each home node routes every other home node's pod
-# CIDR via that node's LAN InternalIP on the connected LAN interface. Leave
-# false while Flannel provides those routes; a foreign route for the same
-# destination is never replaced. false removes only this controller's routes.
+# CIDR via that node's LAN InternalIP on the connected LAN interface. A
+# foreign route for the same destination is never replaced. false removes only
+# this controller's routes.
 peerRoutes:
   enabled: true
 

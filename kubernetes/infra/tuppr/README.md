@@ -10,7 +10,7 @@ chart renders from `values.yaml`:
 | Resource | Name | Does |
 |----------|------|------|
 | `TalosUpgrade` | `talos` | Moves every node to `talosVersion`, one at a time, workers before the control plane: health checks, then `talosctl upgrade` (run from another node), which drains, reboots, waits for Ready and uncordons |
-| `KubernetesUpgrade` | `kubernetes` | Runs `talosctl upgrade-k8s` against the control plane: control-plane components, kube-proxy, then each kubelet. No drain, no reboot |
+| `KubernetesUpgrade` | `kubernetes` | Runs `talosctl upgrade-k8s` against the control plane: control-plane components, then each kubelet. No drain, no reboot |
 
 A version bump edits the resource in place and tuppr re-runs it. The two never
 run at the same time, and a `KubernetesUpgrade` waits while a `TalosUpgrade` is

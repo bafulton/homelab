@@ -11,7 +11,7 @@ set -euo pipefail
 # This script:
 #   1. Bootstraps the Talos cluster (talosctl bootstrap)
 #   2. Retrieves kubeconfig
-#   3. Installs Cilium via Helm when Talos no longer deploys Flannel
+#   3. Installs Cilium via Helm
 #   4. Prompts for required secrets (ArgoCD password and Bitwarden token)
 #   5. Creates pre-bootstrap Kubernetes secrets
 #   6. Installs core ArgoCD via Helm without HTTPRoutes or ExternalSecrets
@@ -138,15 +138,8 @@ install_helm() {
 }
 
 install_cilium() {
-  # Talos deploys Flannel while controlplane.yaml has a KubeFlannelCNIConfig
-  # document. Without it the nodes have no CNI until Cilium is installed, and
-  # ArgoCD cannot schedule.
-  if grep -q '^kind: KubeFlannelCNIConfig' "${SCRIPT_DIR}/patches/controlplane.yaml"; then
-    log "Talos deploys Flannel; skipping Cilium"
-    return
-  fi
-
-  # Once the Application exists, GitOps owns Cilium. See
+  # Talos deploys no CNI, so the nodes stay NotReady and ArgoCD cannot
+  # schedule until Cilium is installed. Once the Application exists, GitOps owns Cilium. See
   # kubernetes/infra/cilium/README.md.
   if kubectl -n argocd get application cilium >/dev/null 2>&1; then
     log "Cilium application already exists; leaving Cilium to GitOps"

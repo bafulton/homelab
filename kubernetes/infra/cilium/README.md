@@ -34,9 +34,9 @@ Nothing is generated at render time, so both paths produce identical objects.
 - **API access.** The agent and operator reach the API through KubePrism
   (`127.0.0.1:7445`), so they start without working Service forwarding.
 - **Devices and NodePorts.** `devices` lists each node's physical link plus
-  `tailscale0`. NodePorts listen only on the four node InternalIPs in
-  `nodePort.addresses`. Update that list when a node's IP changes, for example
-  after an OCI reprovision.
+  `tailscale0`. NodePorts listen only on the home LAN and tailnet ranges in
+  `nodePort.addresses`, which hold every node's InternalIP, so a new node or
+  DHCP lease needs no edit.
 - **MTU.** Pod interfaces and default routes are 1450. The `route-mtu` plugin,
   chained after `cilium-cni`, sets 1280 on the pod and Service ranges so
   cross-site traffic fits Tailscale. The `install-route-mtu` init container

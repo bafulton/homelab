@@ -71,8 +71,7 @@ to `main` at priority 5260, keeping all home↔home node/LAN traffic on the LAN.
 ### Peer routes for native-routing CNIs
 
 The rules send home peers' pod CIDRs to `main`, so `main` must hold a route
-for them. Flannel installs one (via `flannel.1`). Cilium with native routing
-does not, because its automatic direct routes cannot pick out only the home
+for them. Cilium with native routing does not install one, because its automatic direct routes cannot pick out only the home
 pair. With `peerRoutes.enabled: true`, each home node installs the route
 itself, through the peer's LAN InternalIP on the connected LAN interface:
 
@@ -82,12 +81,9 @@ itself, through the peer's LAN InternalIP on the connected LAN interface:
 Remote pod CIDRs still get no route in `main`; they stay in table 52. The
 node's own pod CIDR is never routed.
 
-Leave it `false` while Flannel runs. A route to the same destination from any
-other owner is never replaced: the controller logs it and keeps steering to
-`main`, where that route serves. Turn it on only once the Flannel routes are
-gone, and turn it off again before restoring Flannel. Off removes only routes
-tagged with protocol 242 and keeps the rules, so restored Flannel routes
-serve them again.
+A route to the same destination from any other owner is never replaced: the
+controller logs it and keeps steering to `main`, where that route serves. Off
+removes only routes tagged with protocol 242 and keeps the rules.
 
 ### Pod traffic and Tailscale's fwmark
 
@@ -151,7 +147,7 @@ while Service forwarding is down, such as during a CNI change.
    node a single connected route for `localLanCIDR`; otherwise nothing
    changes.
 2. Build the desired set from `localLanCIDR` and every other local node's pod
-   CIDR (our own pods are local on `cni0`).
+   CIDR (our own pods are local).
 3. Add missing or changed peer routes, then missing rules, so a rule never
    steers to `main` before its route exists. Then remove obsolete rules, then
    obsolete routes. Each managed rule uses priority 5260, table `main`, and

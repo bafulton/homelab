@@ -77,7 +77,7 @@ Assistant select `homelab.io/location=local`; Jellyfin and BottleShip are pinned
 to `beelink` for their local media/bundle volumes. The
 [subnet-route-steering DaemonSet](../subnet-route-steering) stays enabled on every
 home node. Its priority-5260 rules direct the home LAN and peer home pod CIDRs
-to `main`, ahead of Tailscale table 52, so Flannel can use the bare LAN between
+to `main`, ahead of Tailscale table 52, so pod traffic uses the bare LAN between
 home nodes. Verify actual traffic and mDNS resolution using the
 [household access checks](../../../docs/local-household-access.md#verification-after-deployment).
 

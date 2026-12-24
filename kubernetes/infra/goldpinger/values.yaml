@@ -2,7 +2,7 @@ namespace: goldpinger
 
 # Bloomberg's Goldpinger: a DaemonSet where every instance pings every other over
 # the pod network and serves a live node-to-node connectivity + latency graph. The
-# pod-network path rides flannel on the LAN (home) and Tailscale subnet routes
+# pod-network path rides the LAN (home) and Tailscale subnet routes
 # (cross-location), so a broken or blackholed path shows up immediately as a
 # red / high-RTT edge.
 goldpinger:
@@ -109,7 +109,7 @@ signoz-alerts:
     - name: Mesh Connection Unhealthy
       description: >-
         A goldpinger node-to-node connection is failing (cluster health < 1) -
-        local pods over flannel/LAN, or cross-node pods over the Tailscale
+        local pods over the LAN, or cross-node pods over the Tailscale
         subnet-route mesh. Check the graph at goldpinger.catfish-mountain.com.
       severity: warning
       type: threshold

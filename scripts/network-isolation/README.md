@@ -16,7 +16,7 @@ Use `--nodes beelink research` for a smaller run or `--image` to supply a multi-
 python3 scripts/network-isolation/check.py --context homelab --enforce
 ```
 
-This first requires a passing baseline. It then removes the fixture's TCP allowance separately for server ingress and client egress, restoring and checking connectivity after each change. TCP should time out while UDP and DNS keep working. A successful TCP connect, connection refusal or probe error fails the check. Expect failures on Flannel without an enforcing policy engine. Confirm actual drops with Hubble. The explicit fixture allowances let the baseline work under default deny. Check undeclared pods and real app boundaries separately.
+This first requires a passing baseline. It then removes the fixture's TCP allowance separately for server ingress and client egress, restoring and checking connectivity after each change. TCP should time out while UDP and DNS keep working. A successful TCP connect, connection refusal or probe error fails the check. Confirm actual drops with Hubble. The explicit fixture allowances let the baseline work under default deny. Check undeclared pods and real app boundaries separately.
 
 The script checks reachability. Confirm the home LAN path with node routing or packet observation, and check external QUIC and a real game session separately.
 

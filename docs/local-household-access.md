@@ -124,7 +124,7 @@ entrances.
 Test clients with Tailscale both enabled and disabled. Correlate
 requests with gateway/backend logs. Explicitly test a gateway and backend on
 different home nodes: inspect subnet-route-steering's rules plus narrowly scoped
-captures to show Flannel's bare-LAN transport, not just home pod placement. DNS
+captures to show the bare-LAN transport, not just home pod placement. DNS
 lookups through mDNS and all application connections must remain on the LAN;
 public authentication and unrelated integrations are accepted dependencies.
 
