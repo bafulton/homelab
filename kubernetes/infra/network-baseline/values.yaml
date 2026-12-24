@@ -138,10 +138,6 @@ temporaryExceptions:
     serviceAccounts: [operator]
     selectors:
       - tailscale.com/managed: "true"
-  time-machine:
-    dnsVisibility: true
-    selectors:
-      - app.kubernetes.io/name: "time-machine"  # StatefulSet/time-machine
   traefik-admin:
     serviceAccounts: [traefik-admin]
     # Ingress is declared in the traefik-admin app (network-access).
