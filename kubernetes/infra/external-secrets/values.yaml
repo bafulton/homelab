@@ -42,3 +42,43 @@ external-secrets:
         cpu: 15m
       limits:
         memory: 192Mi
+
+# The controller syncs through the API server and asks the Bitwarden SDK
+# server for secrets; the SDK server alone reaches Bitwarden, at the URLs in
+# templates/bitwarden-cluster-secret-store.yaml. The API server calls the
+# webhook, from beelink's tailnet address when it runs on a remote node.
+network-access:
+  workloads:
+    controller:
+      selector:
+        app.kubernetes.io/name: external-secrets
+      egress:
+        - to: [kube-apiserver]
+          ports: [6443]
+        - to: [bitwarden-sdk]
+          ports: [9998]
+    bitwarden-sdk:
+      selector:
+        app.kubernetes.io/name: bitwarden-sdk-server
+      ingress:
+        - from: [controller]
+          ports: [9998]
+      egress:
+        - to:
+            - fqdns: [vault.bitwarden.com]
+          ports: [443]
+    webhook:
+      selector:
+        app.kubernetes.io/name: external-secrets-webhook
+      ingress:
+        - from: [kube-apiserver, home-node-tailnet]
+          ports: [10250]
+      egress:
+        - to: [kube-apiserver]
+          ports: [6443]
+    cert-controller:
+      selector:
+        app.kubernetes.io/name: external-secrets-cert-controller
+      egress:
+        - to: [kube-apiserver]
+          ports: [6443]
