@@ -30,11 +30,6 @@ homeNodeTailnet:
 kubeDnsServiceIP: 10.96.0.10
 
 temporaryExceptions:
-  argocd:
-    dnsVisibility: true
-    serviceAccounts: [argocd-application-controller, argocd-applicationset-controller, argocd-notifications-controller, argocd-redis-secret-init, argocd-repo-server, argocd-server]
-    selectors:
-      - app.kubernetes.io/name: "argocd-redis"  # Deployment/argocd-redis
   longhorn:
     dnsVisibility: true
     serviceAccounts: [longhorn-csi-service-account, longhorn-service-account, longhorn-support-bundle, longhorn-ui-service-account]
