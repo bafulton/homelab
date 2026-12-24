@@ -21,6 +21,9 @@ its archive site enabled, a fixed address and, when set, a valid device ID.
 {{- $sites = append $sites $name -}}
 {{- end -}}
 {{- end -}}
+{{- if and $sites (not (has .Values.syncthing.dialer $sites)) -}}
+{{- fail "research-archive: syncthing.dialer must name a site that runs Syncthing" -}}
+{{- end -}}
 {{- toJson $sites -}}
 {{- end -}}
 
@@ -94,7 +97,12 @@ config.xml: |
   {{- $p := index $root.Values.syncthing.sites $peer }}
   {{- with $p.deviceID }}
       <device id="{{ . }}" name="{{ $peer }}" compression="metadata" introducer="false" skipIntroductionRemovals="false" introducedBy="">
+          {{- if eq $name $root.Values.syncthing.dialer }}
           <address>tcp://{{ $p.address }}:22000</address>
+          {{- else }}
+          <!-- Only the dialer site dials; this site waits for it. -->
+          <address>dynamic</address>
+          {{- end }}
           <!-- allowedNetwork also gates the dial address, not only callers. -->
           <allowedNetwork>{{ $p.address }}/32</allowedNetwork>
           {{- range $root.Values.syncthing.allowedNetworks }}
