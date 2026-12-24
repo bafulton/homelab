@@ -98,27 +98,6 @@ temporaryExceptions:
   slinky:
     dnsVisibility: true
     serviceAccounts: [slurm-operator, slurm-operator-webhook]
-  slurm:
-    dnsVisibility: true
-    selectors:
-      - app.kubernetes.io/instance: "slurm-login-main"  # Deployment/slurm-login-main
-        app.kubernetes.io/name: "login"
-      - app.kubernetes.io/instance: "slurm-mariadb"  # Deployment/slurm-mariadb
-        app.kubernetes.io/name: "mariadb"
-      - app.kubernetes.io/instance: "slurm"  # Deployment/slurm-restapi
-        app.kubernetes.io/name: "slurmrestd"
-      - app.kubernetes.io/instance: "slurm"  # StatefulSet/slurm-accounting
-        app.kubernetes.io/name: "slurmdbd"
-      - app.kubernetes.io/instance: "slurm"  # StatefulSet/slurm-controller
-        app.kubernetes.io/name: "slurmctld"
-      - app.kubernetes.io/name: "slurm-mariadb-dump"  # CronJob/slurm-mariadb-dump
-      - batch.kubernetes.io/job-name: "slurm-controller-state-permissions"  # Job/slurm-controller-state-permissions
-      - batch.kubernetes.io/job-name: "slurm-login-state-permissions"  # Job/slurm-login-state-permissions
-      - batch.kubernetes.io/job-name: "slurm-mariadb-dump-permissions"  # Job/slurm-mariadb-dump-permissions
-      - batch.kubernetes.io/job-name: "slurm-mariadb-permissions"  # Job/slurm-mariadb-permissions
-      - batch.kubernetes.io/job-name: "slurm-scratch-permissions"  # Job/slurm-scratch-permissions
-      - app.kubernetes.io/instance: "slurm-worker-gpu"  # NodeSet/slurm-worker-gpu-0
-        app.kubernetes.io/component: "worker"
   smartctl-exporter:
     serviceAccounts: [smartctl-exporter-prometheus-smartctl-exporter]
   tailscale:
