@@ -143,12 +143,14 @@ on its node.
 ## Ports
 
 Each entry is a TCP port number or `"port/PROTOCOL"`, where the protocol is
-TCP, UDP or SCTP. When given, `ports` must be a nonempty list. Ingress rules
+TCP, UDP or SCTP. A range is `"first-last"` or `"first-last/PROTOCOL"`, which
+Cilium writes as one port with an `endPort`. Use one for a span of more than
+a few ports: Cilium accepts at most 40 entries in a rule. When given, `ports` must be a nonempty list. Ingress rules
 may omit it to allow every port. Egress rules must list theirs, and cannot
 include 53: see [DNS](#dns).
 
 ```yaml
-ports: [8080, "3478/UDP"]
+ports: [8080, "3478/UDP", "60001-60100"]
 ```
 
 ## DNS

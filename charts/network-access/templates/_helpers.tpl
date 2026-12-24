@@ -105,7 +105,8 @@ Output: JSON object {"kind": "Endpoints"|"Entities"|"CIDRSet"|"FQDNs", "value": 
 {{- end -}}
 
 {{/* Translate a rule's ports.
-Input: nonempty list of ports, each an integer or "port/PROTOCOL".
+Input: nonempty list of ports, each an integer, "port/PROTOCOL", or a
+range "first-last" or "first-last/PROTOCOL".
 Output: JSON list with one Cilium toPorts entry.
 */}}
 {{- define "network-access.ports" -}}
@@ -119,12 +120,25 @@ Output: JSON list with one Cilium toPorts entry.
 {{- $port = index $parts 0 -}}
 {{- $protocol = index $parts 1 -}}
 {{- end -}}
+{{- $end := "" -}}
+{{- if regexMatch "^[0-9]+-[0-9]+$" $port -}}
+{{- $bounds := splitList "-" $port -}}
+{{- $port = index $bounds 0 -}}
+{{- $end = index $bounds 1 -}}
+{{- end -}}
 {{- if not (regexMatch "^[0-9]+$" $port) -}}{{- fail (printf "network-access: invalid port %q" (toString .)) -}}{{- end -}}
-{{- if or (lt (atoi $port) 1) (gt (atoi $port) 65535) -}}{{- fail (printf "network-access: port %s out of range" $port) -}}{{- end -}}
+{{- range (compact (list $port $end)) -}}
+{{- if or (lt (atoi .) 1) (gt (atoi .) 65535) -}}{{- fail (printf "network-access: port %s out of range" .) -}}{{- end -}}
+{{- end -}}
+{{- if and $end (le (atoi $end) (atoi $port)) -}}
+{{- fail (printf "network-access: port range %s-%s must end above its start" $port $end) -}}
+{{- end -}}
 {{- if not (has $protocol (list "TCP" "UDP" "SCTP")) -}}
 {{- fail (printf "network-access: protocol %q must be TCP, UDP or SCTP" $protocol) -}}
 {{- end -}}
-{{- $ports = append $ports (dict "port" $port "protocol" $protocol) -}}
+{{- $entry := dict "port" $port "protocol" $protocol -}}
+{{- if $end -}}{{- $_ := set $entry "endPort" (atoi $end) -}}{{- end -}}
+{{- $ports = append $ports $entry -}}
 {{- end -}}
 {{- if $ports -}}
 {{- list (dict "ports" $ports) | toJson -}}
@@ -163,7 +177,7 @@ Output: JSON list of Cilium rules, one per peer.
 {{- $ports = include "network-access.ports" .ports | fromJsonArray -}}
 {{- if eq $.direction "egress" -}}
 {{- range (index $ports 0).ports -}}
-{{- if eq .port "53" -}}
+{{- if and (le (atoi .port) 53) (ge (int (.endPort | default (atoi .port))) 53) -}}
 {{- fail "network-access: DNS comes only from the cluster-wide baseline; do not allow egress on port 53" -}}
 {{- end -}}
 {{- end -}}
