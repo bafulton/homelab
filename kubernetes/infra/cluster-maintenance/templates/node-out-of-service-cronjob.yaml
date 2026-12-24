@@ -23,6 +23,10 @@ spec:
       ttlSecondsAfterFinished: 300
       template:
         metadata:
+          # A stable label for the maintenance jobs' network policy; CronJob
+          # pods otherwise carry only a per-run job name.
+          labels:
+            app.kubernetes.io/name: cluster-maintenance
           annotations:
             checksum/script: {{ .Files.Get "files/node-out-of-service.sh" | sha256sum }}
         spec:
