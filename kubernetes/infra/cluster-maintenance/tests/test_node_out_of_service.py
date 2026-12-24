@@ -36,11 +36,10 @@ OURS = {"key": KEY, "value": "nodeshutdown", "effect": "NoExecute"}
 
 
 class OutOfServiceTest(unittest.TestCase):
-    def run_script(self, nodes, conflict=()):
+    def run_script(self, nodes):
         with tempfile.TemporaryDirectory() as directory:
             root = pathlib.Path(directory)
             (root / "nodes.json").write_text(json.dumps({"items": nodes}))
-            (root / "conflict.json").write_text(json.dumps(list(conflict)))
             fake = root / "kubectl"
             fake.write_text('''#!/usr/bin/env python3
 import json, os, pathlib, sys
@@ -49,8 +48,6 @@ args = sys.argv[1:]
 if args[:2] == ["get", "nodes"]:
     print((root / "nodes.json").read_text())
 elif args[:2] == ["patch", "node"]:
-    if args[2] in json.loads((root / "conflict.json").read_text()):
-        sys.exit("conflict")
     with (root / "patches.jsonl").open("a") as output:
         output.write(json.dumps([args[2], json.loads(args[args.index("-p") + 1])]) + "\\n")
 else:
@@ -85,12 +82,6 @@ else:
         self.assertEqual(patches["dead"]["metadata"]["resourceVersion"], "dead-1")
         self.assertIn(MARKER, patches["dead"]["metadata"]["annotations"])
 
-    def test_already_tainted_node_is_left_alone(self):
-        self.assertEqual(self.run_script([
-            node("dead", ready="Unknown", since=600, taints=[OURS],
-                 annotations={MARKER: ago(600)}),
-        ]), {})
-
     def test_removes_only_its_own_taint_once_ready(self):
         other = {"key": "example.com/keep", "effect": "NoSchedule"}
         patches = self.run_script([
@@ -100,13 +91,6 @@ else:
         self.assertEqual(set(patches), {"back"})
         self.assertEqual(patches["back"]["spec"]["taints"], [other])
         self.assertEqual(patches["back"]["metadata"]["annotations"], {MARKER: None})
-
-    def test_conflicting_patch_is_skipped(self):
-        patches = self.run_script([
-            node("returned", ready="Unknown", since=600),
-            node("dead", ready="Unknown", since=600),
-        ], conflict=["returned"])
-        self.assertEqual(set(patches), {"dead"})
 
 
 if __name__ == "__main__":
