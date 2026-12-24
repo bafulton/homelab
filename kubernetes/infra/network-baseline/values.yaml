@@ -72,9 +72,6 @@ temporaryExceptions:
       - batch.kubernetes.io/job-name: "tm-copy-direct"  # Job/tm-copy-direct
   metallb:
     serviceAccounts: [metallb-controller, metallb-frr-k8s-controller, metallb-speaker]
-  minecraft-gateway:
-    dnsVisibility: true
-    serviceAccounts: [minecraft-gateway]
   node-health:
     selectors:
       - app.kubernetes.io/name: "node-health"  # DaemonSet/node-health

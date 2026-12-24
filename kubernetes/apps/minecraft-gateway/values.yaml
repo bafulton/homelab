@@ -61,3 +61,53 @@ bitwarden-secret:
       decodingStrategy: Base64
       data:
         key.pem: "c86f4a8d-6e40-41d2-af7f-b5010158c59e"
+
+# The pod's traffic (charts/network-access). Players arrive from the edge
+# through the game-minecraft Tailscale Service's proxy. mc-router finds
+# servers through the API server and sends players to a server's game pod,
+# or its wake sentinel while it sleeps, on 25565. Geyser's own connections
+# are all HTTPS to the names below.
+network-access:
+  workloads:
+    gateway:
+      selector:
+        app.kubernetes.io/name: minecraft-gateway
+      ingress:
+        - from:
+            - pods:
+                namespace: tailscale
+                selector:
+                  tailscale.com/parent-resource: minecraft-gateway
+                  tailscale.com/parent-resource-ns: minecraft-gateway
+                  tailscale.com/parent-resource-type: svc
+          ports: [25565, 19132, "19132/UDP", "19133/UDP"]
+      egress:
+        - to: [kube-apiserver]
+          ports: [6443]
+        - to:
+            - pods:
+                namespace: gameplane-games
+                selector:
+                  app.kubernetes.io/name: gameplane-game
+            - pods:
+                namespace: gameplane-games
+                selector:
+                  app.kubernetes.io/name: gameplane-waker
+          ports: [25565]
+        - to:
+            - fqdns:
+                # The Minecraft client JAR Geyser reads at startup
+                - launchermeta.mojang.com
+                - piston-meta.mojang.com
+                - piston-data.mojang.com
+                # Java players' skins, shown to Bedrock players
+                - sessionserver.mojang.com
+                - textures.minecraft.net
+                # Bedrock's service discovery and sign-in, for NetherNet
+                - client.discovery.minecraft-services.net
+                - authorization.franchise.minecraft-services.net
+                # GeyserMC's global API (Bedrock skins, version checks) and
+                # Geyser's bStats usage metrics
+                - api.geysermc.org
+                - bstats.org
+          ports: [443]
