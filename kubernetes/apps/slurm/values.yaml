@@ -203,6 +203,7 @@ local-storage:
       node: research
       backup:
         schedule: "45 6 * * *"  # Daily at 06:45 UTC, after the database dump
+        manual: netpol-check-20261224
         repository: volsync-slurm-state-restic
         cache:
           path: /var/mnt/scratch/volsync/slurm-state
