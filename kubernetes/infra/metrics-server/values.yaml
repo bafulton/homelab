@@ -17,3 +17,21 @@ metrics-server:
       cpu: 10m
     limits:
       memory: 128Mi
+
+# metrics-server serves the resource metrics API to the API server, which
+# calls it from beelink's tailnet address when it runs on a remote node, and
+# scrapes every node's kubelet.
+network-access:
+  workloads:
+    server:
+      selector:
+        app.kubernetes.io/name: metrics-server
+      ingress:
+        - from: [kube-apiserver, home-node-tailnet]
+          ports: [10250]
+      egress:
+        - to: [kube-apiserver]
+          ports: [6443]
+        - to:
+            - entities: [host, remote-node]
+          ports: [10250]
