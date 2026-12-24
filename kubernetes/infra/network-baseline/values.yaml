@@ -35,11 +35,6 @@ temporaryExceptions:
   cloudflared:
     selectors:
       - app: "cloudflared"  # Deployment/cloudflared
-  coredns:
-    selectors:
-      - app.kubernetes.io/instance: "coredns"  # Deployment/coredns
-        app.kubernetes.io/name: "coredns"
-        k8s-app: "coredns"
   external-secrets:
     serviceAccounts: [bitwarden-sdk-server, external-secrets, external-secrets-cert-controller, external-secrets-webhook]
   garage:
@@ -68,10 +63,6 @@ temporaryExceptions:
     serviceAccounts: [nvidia-device-plugin-service-account]
   opentofu:
     serviceAccounts: [opentofu-tofu-controller, source-controller, tf-runner]
-  research-dns:
-    selectors:
-      - app.kubernetes.io/instance: "research-dns"  # Deployment/research-dns-coredns
-        app.kubernetes.io/name: "coredns"
   signoz:
     serviceAccounts: [signoz, signoz-clickhouse, signoz-clickhouse-operator, signoz-dashboard-sync, signoz-db-backup-label, signoz-k8s-infra-otel-agent, signoz-k8s-infra-otel-deployment, signoz-otel-collector]
     selectors:
