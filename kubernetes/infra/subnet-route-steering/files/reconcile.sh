@@ -342,6 +342,45 @@ record_pod_cidr() {
   [ "$(cat "$POD_CIDR_STATE" 2>/dev/null)" = "$cidr" ] || printf '%s\n' "$cidr" >"$POD_CIDR_STATE"
 }
 
+# On a local node, publish its current tailnet address as a CiliumCIDRGroup
+# labelled for the home-node-tailnet peer. A home node's own traffic to a pod
+# on a remote node arrives from this address, which is not its InternalIP, so
+# policies admit it by this group. The Node owns the group, so it goes when
+# the node does.
+publish_tailnet_group() {
+  [ "$TS_NODE_ROUTE" = "true" ] || return 0
+  [ "$(cat "$LOCAL_STATE" 2>/dev/null)" = "true" ] || return 0
+  status=$(ts_api http://local-tailscaled.sock/localapi/v0/status) || {
+    log "tailnet group: cannot read tailscale status"
+    return 1
+  }
+  tailnet_ip=$(printf '%s\n' "$status" | jq -er '
+    [.Self.TailscaleIPs[]? | select(test("^100[.]"))] |
+    if length == 1 then .[0] else error("not exactly one tailnet IPv4") end
+  ' 2>/dev/null) || { log "tailnet group: no single tailnet IPv4"; return 1; }
+  uid=$(kubectl get node "$NODE_NAME" -o jsonpath='{.metadata.uid}' 2>/dev/null) &&
+    [ -n "$uid" ] || { log "tailnet group: cannot read the Node"; return 1; }
+  cat <<EOF | kubectl apply --server-side --field-manager=subnet-route-steering -f - >/dev/null || {
+apiVersion: cilium.io/v2
+kind: CiliumCIDRGroup
+metadata:
+  name: home-node-tailnet-$NODE_NAME
+  labels:
+    homelab.io/cidr-group: home-node-tailnet
+  ownerReferences:
+    - apiVersion: v1
+      kind: Node
+      name: $NODE_NAME
+      uid: $uid
+spec:
+  externalCIDRs:
+    - $tailnet_ip/32
+EOF
+    log "tailnet group: failed to publish $tailnet_ip"
+    return 1
+  }
+}
+
 ts_api() {
   curl -sSf --max-time 5 --unix-socket "$TS_SOCKET" "$@"
 }
@@ -408,6 +447,7 @@ while true; do
     log "reconciliation failed; retrying in ${RETRY}s"
   fi
   record_pod_cidr
+  publish_tailnet_group
   known=$(node_lines "$nodes")
   # Keep the last known device while the link is down, to recognize its return.
   current=$(lan_device) && [ -n "$current" ] && device=$current
