@@ -44,11 +44,6 @@ temporaryExceptions:
     serviceAccounts: [descheduler]
   external-secrets:
     serviceAccounts: [bitwarden-sdk-server, external-secrets, external-secrets-cert-controller, external-secrets-webhook]
-  gameplane-system:
-    dnsVisibility: true
-    serviceAccounts: [gameplane-api, gameplane-ca-reader, gameplane-operator]
-    selectors:
-      - app.kubernetes.io/name: "gameplane-web"  # Deployment/gameplane-web
   garage:
     serviceAccounts: [garage]
     selectors:
