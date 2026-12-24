@@ -47,12 +47,12 @@ its tailnet address, which Cilium does not know as a node, so it arrives as
 runs on beelink, so its calls to webhooks and aggregated APIs on a remote
 node arrive this way too. The `home-node-tailnet` CIDR group lists those
 addresses (`homeNodeTailnet` in `values.yaml`). The health and kube-dns rules
-admit it. A permanent policy that admits nodes or the API server, such as a
-webhook's, names it beside the entities:
+admit it. A policy that admits nodes or the API server, such as a webhook's,
+names network-access's `home-node-tailnet` peer beside them:
 
 ```yaml
-- fromCIDRSet:
-    - cidrGroupRef: home-node-tailnet
+- from: [kube-apiserver, home-node-tailnet]
+  ports: [9443]
 ```
 
 ## Policy drops

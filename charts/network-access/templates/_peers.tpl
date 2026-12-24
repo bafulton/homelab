@@ -5,11 +5,18 @@ exactly one of:
   endpoints: Cilium endpoint selector labels, namespace included
   entities:  Cilium entities
   cidrs:     CIDR blocks, with optional except
+  cidrGroups: names of CiliumCIDRGroups
 */}}
 {{- define "network-access.peers" -}}
 # The API server, wherever its endpoints live.
 kube-apiserver:
   entities: [kube-apiserver]
+# The home nodes' tailnet addresses (the network-baseline CIDR group). A home
+# node's traffic to a pod on a remote node arrives from one, so the API
+# server's calls to a webhook or aggregated API there name this beside
+# kube-apiserver.
+home-node-tailnet:
+  cidrGroups: [home-node-tailnet]
 # Traefik on the administrative gateway (kubernetes/infra/traefik-admin).
 admin-gateway:
   endpoints:
