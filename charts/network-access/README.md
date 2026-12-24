@@ -75,6 +75,7 @@ selectors and an app cannot redefine one:
 | Peer | Means |
 | --- | --- |
 | `kube-apiserver` | The Kubernetes API server, port 6443 after Service translation |
+| `home-node-tailnet` | The home nodes' tailnet addresses, where the API server's calls to a pod on a remote node come from |
 | `admin-gateway` | Traefik on the administrative gateway |
 | `apps-gateway` | Traefik on the household and public gateway |
 | `metrics` | The SigNoz collector that scrapes workloads (`otel-deployment`) |
@@ -82,6 +83,18 @@ selectors and an app cannot redefine one:
 
 Prefer [names](#names) to `internet` when a workload reaches a few known
 external hosts.
+
+A webhook or aggregated API admits the API server with both node peers, so
+it keeps working wherever it is scheduled:
+
+```yaml
+ingress:
+  - from: [kube-apiserver, home-node-tailnet]
+    ports: [9443]
+```
+
+See the [network baseline](../../kubernetes/infra/network-baseline/README.md#home-nodes-over-tailscale)
+for why calls to a remote node arrive from a tailnet address.
 
 **Pods:**
 

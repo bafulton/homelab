@@ -45,7 +45,7 @@ Output: JSON object {"kind": "Endpoints"|"Entities"|"CIDRSet"|"FQDNs", "value": 
 {{- if not (kindIs "map" $peer) -}}
 {{- fail "network-access: a peer is a peer name or a map with pods, entities, cidrs or fqdns" -}}
 {{- end -}}
-{{- $allowed := ternary (list "endpoints" "entities" "cidrs") (list "pods" "entities" "cidrs" "fqdns") $named -}}
+{{- $allowed := ternary (list "endpoints" "entities" "cidrs" "cidrGroups") (list "pods" "entities" "cidrs" "fqdns") $named -}}
 {{- if ne (len (keys $peer)) 1 -}}
 {{- fail "network-access: a peer has exactly one of pods, entities, cidrs or fqdns" -}}
 {{- end -}}
@@ -77,6 +77,10 @@ Output: JSON object {"kind": "Endpoints"|"Entities"|"CIDRSet"|"FQDNs", "value": 
 {{- end -}}
 {{- end -}}
 {{- dict "kind" "Entities" "value" $value | toJson -}}
+{{- else if eq $key "cidrGroups" -}}
+{{- $refs := list -}}
+{{- range $value -}}{{- $refs = append $refs (dict "cidrGroupRef" .) -}}{{- end -}}
+{{- dict "kind" "CIDRSet" "value" $refs | toJson -}}
 {{- else if eq $key "fqdns" -}}
 {{- if or (not (kindIs "slice" $value)) (not $value) -}}{{- fail "network-access: fqdns must be a nonempty list" -}}{{- end -}}
 {{- $names := list -}}

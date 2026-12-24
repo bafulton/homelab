@@ -1,5 +1,5 @@
-# Shared peers (kube-apiserver, admin-gateway, apps-gateway, metrics,
-# internet) are defined in templates/_peers.tpl. See README.md.
+# Shared peers (kube-apiserver, home-node-tailnet, admin-gateway,
+# apps-gateway, metrics, internet) are defined in templates/_peers.tpl. See README.md.
 workloads: {}
 # server:                          # policy <release>-server
 #   selector:                      # pod labels; required and nonempty
