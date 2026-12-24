@@ -16,9 +16,9 @@ sites:
     filesystemUUID: 75b2348d-dd01-4bd4-97a7-759a1aa73213
     # One-time initializer for a blank drive: set to a new token to run it
     # once, then remove. It refuses any drive that is not empty.
-    initialize: first
+    initialize: ""
     # A small guarded writer for validating the guard on this site.
-    guardTest: true
+    guardTest: false
   university:
     enabled: true
     node: research
