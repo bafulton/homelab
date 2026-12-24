@@ -1,0 +1,66 @@
+{{- /* Who may reach each workload and what each may reach
+(charts/network-access). Written here rather than in values.yaml because
+the ports come from the pools, like the gateway's entrypoints. */ -}}
+{{- $public := list }}
+{{- range $port := include "game-ports.ports" . | trim | splitList "\n" }}
+{{- $public = append $public (printf "%s/UDP" $port) }}
+{{- end }}
+{{- $pools := list }}
+{{- range .Values.pools }}
+{{- $from := int .from }}
+{{- range $i := until (int (add1 (sub (int .to) $from))) }}
+{{- $pools = append $pools (printf "%d/UDP" (add $from $i)) }}
+{{- end }}
+{{- end }}
+{{- $canary := printf "%d/UDP" (int .Values.canary.port) }}
+{{- $metrics := int .Values.controller.metricsPort }}
+{{- $workloads := dict
+      "gateway" (dict "app.kubernetes.io/name" "game-ports-gateway")
+      "controller" (dict "app.kubernetes.io/name" "game-ports-controller")
+      "canary" (dict "app.kubernetes.io/name" "game-ports-canary") }}
+{{- /* Players arrive from the edge through the game-ports Tailscale
+Service's proxy. Each pool Service maps its port to the game's own port,
+which is always one of its pool's ports, and a sleeping server's waker
+listens on the same ports. */ -}}
+{{- include "network-access.policy" (dict
+      "name" (printf "%s-gateway" .Release.Name)
+      "namespace" .Release.Namespace
+      "owner" .Release.Name
+      "workloads" $workloads
+      "selector" $workloads.gateway
+      "ingress" (list
+        (dict "from" (list (dict "pods" (dict "namespace" "tailscale" "selector" (dict
+            "tailscale.com/parent-resource" "game-ports"
+            "tailscale.com/parent-resource-ns" .Release.Namespace
+            "tailscale.com/parent-resource-type" "svc")))) "ports" $public))
+      "egress" (list
+        (dict "to" (list "controller") "ports" (list $metrics))
+        (dict "to" (list "canary") "ports" (list $canary))
+        (dict "to" (list
+            (dict "pods" (dict "namespace" .Values.gamesNamespace "selector" (dict "app.kubernetes.io/name" "gameplane-game")))
+            (dict "pods" (dict "namespace" .Values.gamesNamespace "selector" (dict "app.kubernetes.io/name" "gameplane-waker"))))
+          "ports" $pools))) }}
+---
+{{- /* The controller serves the gateway's routes and SigNoz's scrape on
+one port, watches pool Services, and checks the whole path by sending the
+canary a packet at its public name, out through the edge. */}}
+{{- include "network-access.policy" (dict
+      "name" (printf "%s-controller" .Release.Name)
+      "namespace" .Release.Namespace
+      "owner" .Release.Name
+      "workloads" $workloads
+      "selector" $workloads.controller
+      "ingress" (list
+        (dict "from" (list "gateway" "metrics") "ports" (list $metrics)))
+      "egress" (list
+        (dict "to" (list "kube-apiserver") "ports" (list 6443))
+        (dict "to" (list (dict "fqdns" (list .Values.canary.hostname))) "ports" (list $canary)))) }}
+---
+{{- include "network-access.policy" (dict
+      "name" (printf "%s-canary" .Release.Name)
+      "namespace" .Release.Namespace
+      "owner" .Release.Name
+      "workloads" $workloads
+      "selector" $workloads.canary
+      "ingress" (list
+        (dict "from" (list "gateway") "ports" (list $canary)))) }}
