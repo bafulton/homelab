@@ -452,13 +452,17 @@ network-access:
             - fqdns: [github.com]
           ports: [443]
     # flux2's pre-install hook (flux check --pre), which Argo CD runs before
-    # every sync. It carries only the chart's shared labels.
+    # every sync, compares the cluster with Flux's latest release on GitHub.
+    # It carries only the chart's shared labels.
     flux-check:
       selector:
         io.cilium.k8s.policy.serviceaccount: opentofu-flux-check
       egress:
         - to: [kube-apiserver]
           ports: [6443]
+        - to:
+            - fqdns: [api.github.com]
+          ports: [443]
     runner:
       selector:
         app.kubernetes.io/name: tf-runner
