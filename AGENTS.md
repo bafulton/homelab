@@ -183,7 +183,13 @@ network-access:
           ports: [8080]
 ```
 
-Peers are this release's workloads by name, shared peers, `pods` with a `selector` (optionally in another `namespace`), `entities` (`host`, `remote-node`, `kube-apiserver`), `cidrs`, or `fqdns`. For external egress, list exact hostnames with `fqdns`; fall back to the `internet` peer only when the hosts cannot be listed, and say why in a comment. An `fqdns` peer opts the workload into Cilium's DNS proxy, which the chart wires up, so still never declare DNS. Find the real ports with `kubectl get svc,pod` and the upstream chart before writing a rule. Infrastructure that needs other Cilium features ships a direct `CiliumNetworkPolicy` in `templates/`. See `charts/network-access/README.md`.
+Peers are this release's workloads by name, shared peers (`kube-apiserver`, `home-node-tailnet`, `admin-gateway`, `apps-gateway`, `metrics`, `internet`), `pods` with a `selector` (optionally in another `namespace`), `entities` (`host`, `remote-node`, `kube-apiserver`), `cidrs`, or `fqdns`. For external egress, list exact hostnames with `fqdns`; fall back to the `internet` peer only when the hosts cannot be listed, and say why in a comment. An `fqdns` peer opts the workload into Cilium's DNS proxy, which the chart wires up, so still never declare DNS. Find the real ports with `kubectl get svc,pod` and the upstream chart before writing a rule. Infrastructure that needs other Cilium features ships a direct `CiliumNetworkPolicy` in `templates/`. See `charts/network-access/README.md`.
+
+- **Webhooks and aggregated APIs** admit the API server with `from: [kube-apiserver, home-node-tailnet]`. On ocifree or research, its calls arrive from beelink's tailnet address.
+- **Every route that serves pods lists `backends`.** Each backend also renders the gateway's egress to those pods, so a route without backends can't reach them. Host-network backends (Home Assistant) are named in the gateway's own policy instead.
+- **Job and CronJob pods** need a stable label to select them by. If the chart gives them only per-run job names, add `app.kubernetes.io/name` to the pod template.
+- **Pre-sync hooks run before their own policy.** Argo CD runs Helm `pre-install`/`pre-upgrade` and `PreSync` hooks before applying the rest of the sync, so a new app whose pre-sync hook needs the network gets a temporary exception for that hook's ServiceAccount for its first sync. See `kubernetes/infra/network-baseline/README.md` ("Recovery").
+- **No workload runs under a temporary exception.** `temporaryExceptions` in network-baseline is for recovery only. Add an entry when a missed path takes a workload down, and remove it in a later sync than the one that adds the policy.
 
 ### PodSecurity
 
