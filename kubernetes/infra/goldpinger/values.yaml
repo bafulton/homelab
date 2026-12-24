@@ -74,6 +74,29 @@ gateway-route:
       service:
         name: goldpinger
         port: 8081
+      # The admin gateway reaches the pods behind the Service's port 8081.
+      backends:
+        - selector:
+            app.kubernetes.io/name: goldpinger
+          ports: [8080]
+
+# Every instance probes every other over HTTP and UDP, and lists peer pods
+# through the API server. SigNoz scrapes the HTTP port.
+network-access:
+  workloads:
+    pinger:
+      selector:
+        app.kubernetes.io/name: goldpinger
+      ingress:
+        - from: [pinger]
+          ports: [8080, "6969/UDP"]
+        - from: [metrics]
+          ports: [8080]
+      egress:
+        - to: [pinger]
+          ports: [8080, "6969/UDP"]
+        - to: [kube-apiserver]
+          ports: [6443]
 
 # Alert when any node-to-node mesh connection is unhealthy. goldpinger_cluster_health_total
 # is "1 if all of this instance's peer checks pass, 0 otherwise" - a single 0/1 gauge per
