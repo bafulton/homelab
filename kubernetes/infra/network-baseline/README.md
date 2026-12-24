@@ -12,6 +12,7 @@ exceptions exist only for recovery and are empty in normal operation. Cilium's e
 | `baseline-kube-dns` | kube-dns accepts queries from the whole cluster, forwards to Talos's host DNS, and watches the API server |
 | `baseline-cilium-health` | Each node's cilium-health endpoint probes the other nodes |
 | `baseline-icmp-errors` | Every pod may send and receive ICMP destination unreachable and time exceeded, such as a closed socket's reply to a late UDP answer |
+| `baseline-departed-pods` | Every pod may send to pod-network addresses with no pod behind them, such as a replaced pod's address that a client has not yet forgotten. A CIDR rule never matches a running pod, so this reaches nothing |
 | `temporary-<namespace>[-n]` | Allow-all for the workloads listed in `temporaryExceptions`, which is empty except during [recovery](#recovery) |
 
 Allow rules are additive and deny rules win, so a pod's access is the union of

@@ -1,0 +1,19 @@
+# Every pod may send to the pod network's addresses by CIDR. Cilium matches a
+# CIDR rule only for an address with no endpoint behind it, never a running
+# pod, so this reaches nothing: it covers a client that still holds a
+# replaced pod's address, such as a scraper, a mesh prober or a controller
+# before its discovery catches up. Those packets go nowhere either way; this
+# keeps them out of Network Policy Drops, which is for paths a workload
+# needs and has not declared.
+apiVersion: cilium.io/v2
+kind: CiliumClusterwideNetworkPolicy
+metadata:
+  name: baseline-departed-pods
+spec:
+  endpointSelector: {}
+  enableDefaultDeny:
+    ingress: false
+    egress: false
+  egress:
+    - toCIDR:
+        - {{ .Values.podCIDR }}

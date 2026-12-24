@@ -95,14 +95,6 @@ network-access:
       egress:
         - to: [pinger]
           ports: [8080, "6969/UDP"]
-        # A peer that has just been replaced keeps its address in each
-        # instance's pod list until the list refreshes. With no pod behind
-        # it, Cilium sees that address as outside the cluster, and a CIDR
-        # rule matches only such addresses, never a running pod.
-        - to:
-            - cidrs:
-                - cidr: 10.244.0.0/16
-          ports: [8080, "6969/UDP"]
         - to: [kube-apiserver]
           ports: [6443]
 
