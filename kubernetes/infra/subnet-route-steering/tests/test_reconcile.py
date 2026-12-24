@@ -424,7 +424,9 @@ class TailscaleRouteTest(ReconcileTest):
         self.patch_log.touch()
         self.state = Path(self.env["LOCAL_STATE"])
         self.state.write_text("true\n")
+        (root / "pod-cidr").write_text("10.244.2.0/24\n")
         self.env.update({"PREFS_FILE": str(self.prefs_file), "PATCH_LOG": str(self.patch_log),
+                         "POD_CIDR_STATE": str(root / "pod-cidr"),
                          "TS_SOCKET": str(root / "ts.sock"),
                          "ADDRS": addrs("192.168.1.155")})
         self.set_prefs(["10.244.2.0/24", "192.168.1.154/32"])
@@ -445,16 +447,19 @@ class TailscaleRouteTest(ReconcileTest):
         self.assertEqual(self.advertised(), ["10.244.2.0/24", "192.168.1.155/32"])
         self.assertIn("advertising", result.stderr)
 
-    def test_tailscale_restart_adds_the_node_route_back(self):
-        self.set_prefs(["10.244.2.0/24"])
-        self.assertEqual(self.run_ts().returncode, 0)
-        self.assertEqual(self.advertised(), ["10.244.2.0/24", "192.168.1.155/32"])
+    def test_restart_or_new_pod_cidr_gets_the_routes_back(self):
+        # TS_EXTRA_ARGS advertises nothing, so a restart leaves no routes; a
+        # node registered again can get a new pod CIDR.
+        for stale in ([], ["10.244.9.0/24"]):
+            self.set_prefs(stale)
+            self.assertEqual(self.run_ts().returncode, 0)
+            self.assertEqual(self.advertised(), ["10.244.2.0/24", "192.168.1.155/32"])
 
     def test_routes_outside_the_lan_pass_through(self):
         self.set_prefs(["10.244.2.0/24", "192.168.1.0/25", "10.0.0.5/32", "192.168.1.154/32"])
         self.run_ts()
         self.assertEqual(self.advertised(),
-                         ["10.244.2.0/24", "192.168.1.0/25", "10.0.0.5/32", "192.168.1.155/32"])
+                         ["10.244.2.0/24", "192.168.1.155/32", "192.168.1.0/25", "10.0.0.5/32"])
 
     def test_only_a_known_local_node_advertises(self):
         # A remote node, or one whose locality is not yet recorded, must never

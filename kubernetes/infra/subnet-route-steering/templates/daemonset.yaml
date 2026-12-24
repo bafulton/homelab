@@ -65,6 +65,8 @@ spec:
               value: {{ .Values.linkSettleSeconds | quote }}
             - name: LOCAL_STATE
               value: /tmp/local-node
+            - name: POD_CIDR_STATE
+              value: /tmp/pod-cidr
             - name: TS_NODE_ROUTE
               value: {{ .Values.tailscaleNodeRoute.enabled | quote }}
             - name: TS_ROUTE_INTERVAL

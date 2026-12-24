@@ -90,10 +90,10 @@ keeps traffic between home nodes on the LAN.
 
 Pod-to-pod traffic *between locations* (home ↔ the cloud node) rides Tailscale
 **subnet routes**, not a separate overlay. Every node runs `--accept-routes
---snat-subnet-routes=false` and advertises its own pod `/24` via
-`--advertise-routes` (set in each node's patch, `patches/nodes/<node>.yaml`; auto-approved for
-`tag:k8s-node` by `opentofu/tailscale/policy.hujson.tftpl`). Home nodes also advertise their
-current LAN address as a `/32`, which the route-steering DaemonSet sets as DHCP leases change. Each node then installs the
+--snat-subnet-routes=false` and advertises its own pod `/24` (auto-approved for
+`tag:k8s-node` by `opentofu/tailscale/policy.hujson.tftpl`). The route-steering DaemonSet sets
+the advertised routes from the Node's pod CIDR, plus each home node's current LAN address as a
+`/32`; `TS_EXTRA_ARGS` keeps an empty `--advertise-routes=`. Each node then installs the
 others' pod `/24`s into Tailscale's routing table 52 and cross-node pod traffic
 flows natively — `--snat-subnet-routes=false` preserves the real pod source IP.
 
@@ -149,7 +149,7 @@ import — live in a per-provider OpenTofu module such as `opentofu/oci-node/`.
 | `homelab.io/location` label | `local` | `remote` |
 | Tailscale registration | **non-ephemeral** (`?ephemeral=false`) | **ephemeral** for a cloud node (default — drop the suffix); **non-ephemeral** for a fixed machine such as the research worker |
 | kubelet `nodeIP.validSubnets` | LAN `192.168.1.0/24` + Tailscale `100.64.0.0/10` | Tailscale `100.64.0.0/10` only |
-| Cross-node pod overlay | advertises its pod `/24` as a Tailscale subnet route (`--advertise-routes`, `--snat-subnet-routes=false`, `--accept-routes`), plus the `subnet-route-steering` DaemonSet to keep local↔local on the LAN (see [Cross-node pod networking](#cross-node-pod-networking)) | same TS args; the steering DaemonSet adds only its pod-traffic rule (no local peer to protect) |
+| Cross-node pod overlay | advertises its pod `/24` as a Tailscale subnet route (set by `subnet-route-steering`; `--advertise-routes=` empty, `--snat-subnet-routes=false`, `--accept-routes`), plus the `subnet-route-steering` DaemonSet to keep local↔local on the LAN (see [Cross-node pod networking](#cross-node-pod-networking)) | same TS args; the steering DaemonSet adds only its pod-traffic rule (no local peer to protect) |
 | `iscsi-tools` extension | yes (Longhorn storage node) | only if the node must mount Longhorn PVCs (open-iscsi is needed on any node that attaches a volume) |
 | Longhorn node `allowScheduling` | `true` (holds replicas) | `false` — no replicas on an ephemeral node, set in `infra/longhorn` `nodeConfig`; `longhorn-manager` + `iscsi-tools` still run so pods here can mount PVCs whose replicas live at home |
 | Provider DNS search domain | keep (home router's domain NXDOMAINs cleanly) | **strip it** at the provider — a cloud VCN search domain can SERVFAIL and break libc resolution (see below) |

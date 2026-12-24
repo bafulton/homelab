@@ -311,16 +311,35 @@ own_lan_ips() {
   ' 2>/dev/null
 }
 
-# The routes to advertise: the current ones, minus any /32 inside the LAN,
-# plus a /32 for each of this node's LAN addresses. Pod /24s and anything else
-# pass through, so TS_EXTRA_ARGS stays the owner of the pod route.
+# The routes to advertise: this node's pod CIDR ($2), then a /32 for each of
+# its LAN addresses ($3, a JSON array, or null on a remote node, whose LAN
+# routes are left alone), then every other current route. Any other route
+# inside the pod network is a stale pod CIDR and goes.
 desired_ts_routes() {
-  printf '%s\n' "$1" | jq -c --arg lan "$LANCIDR" --argjson ips "$2" '
+  printf '%s\n' "$1" | jq -c --arg lan "$LANCIDR" --arg pods "$PODCIDR" \
+      --arg pod "$2" --argjson ips "$3" '
     def ip2int: split(".") | map(tonumber) | .[0] * 16777216 + .[1] * 65536 + .[2] * 256 + .[3];
-    ($lan | split("/")) as $l | ($l[0] | ip2int) as $base | (pow(2; 32 - ($l[1] | tonumber))) as $size |
-    def lan_host: endswith("/32") and ((rtrimstr("/32") | ip2int) / $size | floor) * $size == $base;
-    [(.AdvertiseRoutes // [])[] | select(lan_host | not)] + [$ips[] + "/32"]
+    def net: split("/") | {base: (.[0] | ip2int), size: pow(2; 32 - (.[1] | tonumber))};
+    def within($outer): ($outer | net) as $o | (net.base / $o.size | floor) * $o.size == $o.base;
+    def lan_host: endswith("/32") and within($lan);
+    [(.AdvertiseRoutes // [])[] |
+     select((within($pods) | not) and (($ips == null) or (lan_host | not)))] as $keep |
+    [$pod] + [($ips // [])[] + "/32"] + $keep
   '
+}
+
+# Record this node's pod CIDR for the Tailscale route loop, once it is a
+# valid range inside the pod network. A failed lookup keeps the last one.
+record_pod_cidr() {
+  [ "$TS_NODE_ROUTE" = "true" ] || return 0
+  cidr=$(kubectl get node "$NODE_NAME" -o jsonpath='{.spec.podCIDR}' 2>/dev/null) || return 1
+  printf '%s\n' "$cidr" | jq -Rre --arg pods "$PODCIDR" '
+    def ip2int: split(".") | map(tonumber) | .[0] * 16777216 + .[1] * 65536 + .[2] * 256 + .[3];
+    def net: split("/") | {base: (.[0] | ip2int), size: pow(2; 32 - (.[1] | tonumber))};
+    select(test("^[0-9]+[.][0-9]+[.][0-9]+[.][0-9]+/[0-9]+$")) |
+    select(($pods | net) as $o | (net.base / $o.size | floor) * $o.size == $o.base)
+  ' >/dev/null 2>&1 || { log "tailscale route: invalid pod CIDR '$cidr'"; return 1; }
+  [ "$(cat "$POD_CIDR_STATE" 2>/dev/null)" = "$cidr" ] || printf '%s\n' "$cidr" >"$POD_CIDR_STATE"
 }
 
 ts_api() {
@@ -330,14 +349,24 @@ ts_api() {
 # Keep this node's current LAN address advertised over Tailscale, so remote
 # nodes reach it (and the apiserver behind the kubernetes Service) across a
 # new DHCP lease. Local nodes only; remote nodes' routes are left alone.
+# Keep this node's pod CIDR, and on a local node its LAN addresses, advertised
+# over Tailscale. TS_EXTRA_ARGS advertises nothing, so a Tailscale restart
+# clears the routes and this puts them back within one interval. Nothing is
+# touched until the main loop has recorded the node's locality and pod CIDR.
 reconcile_ts_route() {
-  [ "$(cat "$LOCAL_STATE" 2>/dev/null)" = "true" ] || return 0
-  lan_ips=$(own_lan_ips) || { log "tailscale route: no LAN address yet"; return 1; }
+  pod_cidr=$(cat "$POD_CIDR_STATE" 2>/dev/null) && [ -n "$pod_cidr" ] || return 0
+  case $(cat "$LOCAL_STATE" 2>/dev/null) in
+    true)
+      lan_ips=$(own_lan_ips) || { log "tailscale route: no LAN address yet"; return 1; }
+      ;;
+    false) lan_ips=null ;;
+    *) return 0 ;;
+  esac
   prefs=$(ts_api http://local-tailscaled.sock/localapi/v0/prefs) || {
     log "tailscale route: cannot read prefs"
     return 1
   }
-  desired=$(desired_ts_routes "$prefs" "$lan_ips") || return 1
+  desired=$(desired_ts_routes "$prefs" "$pod_cidr" "$lan_ips") || return 1
   current=$(printf '%s\n' "$prefs" | jq -c '.AdvertiseRoutes // []') || return 1
   [ "$desired" = "$current" ] && return 0
   if ! ts_api -o /dev/null -X PATCH -H 'Content-Type: application/json' \
@@ -378,6 +407,7 @@ while true; do
     wait=$RETRY
     log "reconciliation failed; retrying in ${RETRY}s"
   fi
+  record_pod_cidr
   known=$(node_lines "$nodes")
   # Keep the last known device while the link is down, to recognize its return.
   current=$(lan_device) && [ -n "$current" ] && device=$current
