@@ -158,7 +158,7 @@ cilium:
   # pod and Service ranges; tests/check.sh enforces it.
   extraInitContainers:
     - name: install-route-mtu
-      image: ghcr.io/bafulton/route-mtu:1.1.1@sha256:5dd6f83eaa6bb1060adeec781636abbc2d96bf9b0c9fe95eb5a8fd4d1ce444d2
+      image: ghcr.io/bafulton/route-mtu:2.0.0@sha256:69d591921311d6b98ac02cdac8edfaa199702375aab8771d3ed6f686000b7930
       command:
         - /route-mtu
         - install
