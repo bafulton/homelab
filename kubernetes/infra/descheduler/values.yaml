@@ -79,3 +79,13 @@ descheduler:
           balance:
             enabled:
               - LowNodeUtilization
+
+# Each run reads nodes and pods and evicts through the API server.
+network-access:
+  workloads:
+    job:
+      selector:
+        app.kubernetes.io/name: descheduler
+      egress:
+        - to: [kube-apiserver]
+          ports: [6443]
