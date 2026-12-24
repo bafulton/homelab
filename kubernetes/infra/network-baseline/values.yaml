@@ -27,12 +27,15 @@ homeNodeTailnet:
 
 temporaryExceptions:
   argocd:
+    dnsVisibility: true
     serviceAccounts: [argocd-application-controller, argocd-applicationset-controller, argocd-notifications-controller, argocd-redis-secret-init, argocd-repo-server, argocd-server]
     selectors:
       - app.kubernetes.io/name: "argocd-redis"  # Deployment/argocd-redis
   cert-manager:
+    dnsVisibility: true
     serviceAccounts: [cert-manager, cert-manager-cainjector, cert-manager-webhook]
   cloudflared:
+    dnsVisibility: true
     selectors:
       - app: "cloudflared"  # Deployment/cloudflared
   coredns:
@@ -41,8 +44,10 @@ temporaryExceptions:
         app.kubernetes.io/name: "coredns"
         k8s-app: "coredns"
   external-secrets:
+    dnsVisibility: true
     serviceAccounts: [bitwarden-sdk-server, external-secrets, external-secrets-cert-controller, external-secrets-webhook]
   garage:
+    dnsVisibility: true
     serviceAccounts: [garage]
     selectors:
       - batch.kubernetes.io/job-name: "garage-permissions-fix"  # Job/garage-permissions-fix
@@ -51,11 +56,13 @@ temporaryExceptions:
   keda:
     serviceAccounts: [keda-metrics-server, keda-operator, keda-webhook]
   kube-system:
+    dnsVisibility: true
     serviceAccounts: [cluster-maintenance, metrics-server]
     selectors:
       - app.kubernetes.io/name: "etcd-backup"  # CronJob/etcd-backup
       - app.kubernetes.io/name: "fstrim"  # CronJob/fstrim-beelink
   longhorn:
+    dnsVisibility: true
     serviceAccounts: [longhorn-csi-service-account, longhorn-service-account, longhorn-support-bundle, longhorn-ui-service-account]
     selectors:
       - batch.kubernetes.io/job-name: "tm-copy-direct"  # Job/tm-copy-direct
@@ -67,12 +74,14 @@ temporaryExceptions:
   nvidia-device-plugin:
     serviceAccounts: [nvidia-device-plugin-service-account]
   opentofu:
+    dnsVisibility: true
     serviceAccounts: [opentofu-tofu-controller, source-controller, tf-runner]
   research-dns:
     selectors:
       - app.kubernetes.io/instance: "research-dns"  # Deployment/research-dns-coredns
         app.kubernetes.io/name: "coredns"
   signoz:
+    dnsVisibility: true
     serviceAccounts: [signoz, signoz-clickhouse, signoz-clickhouse-operator, signoz-dashboard-sync, signoz-db-backup-label, signoz-k8s-infra-otel-agent, signoz-k8s-infra-otel-deployment, signoz-otel-collector]
     selectors:
       - clickhouse-keeper.altinity.com/app: "chop"  # StatefulSet/chk-signoz-keeper-cluster-0-0
@@ -86,16 +95,20 @@ temporaryExceptions:
     dnsVisibility: true
     serviceAccounts: [slurm-operator, slurm-operator-webhook]
   tailscale:
+    dnsVisibility: true
     serviceAccounts: [operator]
     selectors:
       - tailscale.com/managed: "true"
   traefik-admin:
+    dnsVisibility: true
     serviceAccounts: [traefik-admin]
     # Ingress is declared in the traefik-admin app (network-access).
     directions: [egress]
   traefik-apps:
+    dnsVisibility: true
     serviceAccounts: [traefik-apps]
   tuppr:
+    dnsVisibility: true
     serviceAccounts: [slurm-node-hook, tuppr]
   volsync-system:
     serviceAccounts: [volsync]
