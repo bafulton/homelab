@@ -568,10 +568,12 @@ talosctl logs ext-tailscale  # Tailscale extension service
 ### Apply a config change
 
 Apply over the node's LAN IP rather than its Tailscale hostname, so the
-Tailscale extension restarting mid-apply can't cut the connection:
+Tailscale extension restarting mid-apply can't cut the connection. Home
+nodes take their addresses from DHCP; `kubectl get nodes -o wide` shows the
+current ones:
 
 ```bash
-talosctl -n <node-lan-ip> -e 192.168.1.86 apply-config -f clusterconfig/homelab-<node>.yaml
+talosctl -n <node-lan-ip> -e <beelink-lan-ip> apply-config -f clusterconfig/homelab-<node>.yaml
 ```
 
 ### Upgrade Talos
@@ -585,7 +587,7 @@ Longhorn volumes to detach) - and upgrade it over its LAN IP, so the Tailscale e
 mid-upgrade can't cut the connection:
 
 ```bash
-talosctl -n <node-lan-ip> -e 192.168.1.86 upgrade --drain=false \
+talosctl -n <node-lan-ip> -e <beelink-lan-ip> upgrade --drain=false \
   --image factory.talos.dev/installer/<schematic-id>:vX.Y.Z
 kubectl wait --for=condition=Ready node/<node> --timeout=900s
 kubectl uncordon <node>
@@ -605,6 +607,8 @@ days). To rebuild the control plane from one, e.g. after losing beelink's
 `/var`:
 
 ```bash
+# Addresses as of writing; they come from DHCP. See
+# docs/local-break-glass-access.md for finding them with the API down.
 # 1. Fetch the newest snapshot straight from rpi5 (works with the API down)
 talosctl -n 192.168.1.84 -e 192.168.1.84 ls /var/mnt/usb/etcd-backups
 talosctl -n 192.168.1.84 -e 192.168.1.84 cp /var/mnt/usb/etcd-backups/<file> .

@@ -20,14 +20,12 @@ configLayout: v1.13
 nodes:
   - name: beelink
     role: controlplane
-    lanIP: 192.168.1.86
     installDisk: /dev/mmcblk0  # eMMC, not the NVMe SSD
     # intel-ucode, iscsi-tools, tailscale, util-linux-tools, i915
     schematic: 445a99db4002e6127e7f6e2a96377ac2c06d0de52f7a186b5536c0ac2f2a2ece
 
   - name: rpi5
     role: worker
-    lanIP: 192.168.1.84
     installDisk: /dev/mmcblk0  # SD card
     # Official Talos via the sbc-raspberrypi rpi_5 overlay: the rpi_5 overlay +
     # configTxtAppend "dtparam=eee=off" (disables the BCM54213PE AutogrEEEn
@@ -37,7 +35,6 @@ nodes:
 
   - name: gmktec
     role: worker
-    lanIP: 192.168.1.154
     # GMKtec M6 Ultra (Ryzen 5 7640HS). Its one NVMe is the install disk and
     # holds EPHEMERAL plus the Longhorn user volume (patches/nodes/gmktec.yaml).
     installDisk: /dev/nvme0n1

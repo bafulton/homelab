@@ -18,6 +18,9 @@ outage or recovery from a failed control plane.
   context selected. An OIDC-only kubeconfig is not sufficient for this path.
 - LAN connectivity to beelink, `192.168.1.86`, on TCP 50000 (Talos) and 6443
   (Kubernetes). The Pi's Talos API is also at `192.168.1.84:50000`.
+  The nodes take these addresses from DHCP, so they can move. With the
+  tailnet and the API down, find the current ones in the router's DHCP client
+  list, or scan for the Talos port: `nmap -p 50000 --open 192.168.1.0/24`.
 
 Keep credential files private and securely backed up outside Git. Client
 certificates expire: check Talos validity with `talosctl config info`, and

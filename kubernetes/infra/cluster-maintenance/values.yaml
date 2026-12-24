@@ -68,13 +68,12 @@ fstrim:
 #
 # Two copies, both on rpi5's USB SSD:
 #   - a plain file under localCopy.path, the recovery copy: with beelink
-#     dead, fetch it with `talosctl -n 192.168.1.84 cp <file> .` and restore
+#     dead, fetch it with `talosctl -n <rpi5-lan-ip> cp <file> .` and restore
 #     with `talosctl bootstrap --recover-from`.
 #   - an object in Garage's etcd-backups bucket, kept for retention days.
 etcdBackup:
   enabled: true
   schedule: "15 4 * * *"   # 04:15 UTC, a quiet hour
-  node: 192.168.1.86       # beelink, the only etcd member
   endpoint: http://garage.garage.svc.cluster.local:3900
   bucket: etcd-backups
   retention: 30d

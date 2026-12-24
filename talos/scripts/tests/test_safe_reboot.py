@@ -23,7 +23,7 @@ if name == "sleep":
     sys.exit(0)
 if name == "yq":
     out({"endpoint":"https://beelink.catfish-mountain.ts.net:6443",
-         "nodes":[{"name":"beelink","lanIP":"192.168.1.86"}]})
+         "nodes":[{"name":"beelink"}]})
     sys.exit(0)
 if name == "talosctl":
     if args[:2] != ["--context", "homelab"]: fail()
@@ -42,7 +42,10 @@ elif a[:2] == ["get", "node"]:
         if case == "boot_timeout": fail()
         out("new-boot")
     else:
-        out({"metadata":{"name":"beelink"},"status":{"nodeInfo":{"bootID":"old-boot"}}})
+        out({"metadata":{"name":"beelink","labels":{"homelab.io/location":"local"}},
+             "status":{"nodeInfo":{"bootID":"old-boot"},
+                       "addresses":[{"type":"InternalIP","address":"192.168.1.86"},
+                                    {"type":"Hostname","address":"beelink"}]}})
 elif a[0] in ("cordon", "drain", "uncordon"):
     if a[0] == "drain" and case == "drain_error": fail()
 elif a[:2] == ["get", "volumes.longhorn.io"]:

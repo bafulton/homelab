@@ -33,14 +33,12 @@ TARGET=$(jq -ec --arg node "$NODE_NAME" '
   | . as $cluster
   | [.nodes[] | select(.name == $node)] as $matches
   | if ($matches | length) != 1 then error("node missing or duplicated") else
-      {endpoint: $cluster.endpoint, name: $matches[0].name, lanIP: ($matches[0].lanIP // "")}
+      {endpoint: $cluster.endpoint, name: $matches[0].name}
     end
-  | if (.endpoint | test("^https://[^/]+:6443$")) and
-       (.name | type == "string") and (.lanIP | type == "string")
+  | if (.endpoint | test("^https://[^/]+:6443$")) and (.name | type == "string")
     then . else error("invalid target") end
 ' <<<"$CLUSTER_JSON") || fail "Node '$NODE_NAME' is not a valid cluster.yaml target"
 KUBE_SERVER=$(jq -r '.endpoint' <<<"$TARGET")
-LAN_IP=$(jq -r '.lanIP' <<<"$TARGET")
 TALOS_ENDPOINT="${KUBE_SERVER#https://}"
 TALOS_ENDPOINT="${TALOS_ENDPOINT%:6443}"
 
@@ -61,6 +59,14 @@ talos() { talosctl --context "$TALOS_CONTEXT" "$@"; }
 NODE_JSON=$(kube get node "$NODE_NAME" -o json) || fail "Cannot query node '$NODE_NAME'"
 jq -e --arg node "$NODE_NAME" '.metadata.name == $node and (.status.nodeInfo.bootID | type == "string" and length > 0)' <<<"$NODE_JSON" >/dev/null || fail "Node identity or boot ID is missing"
 BOOT_ID=$(jq -r '.status.nodeInfo.bootID' <<<"$NODE_JSON")
+# A home node is rebooted over its LAN address, read from the Node so a new
+# DHCP lease needs no edit. Remote nodes go over the tailnet.
+LAN_IP=$(jq -r '
+  if .metadata.labels["homelab.io/location"] == "local" then
+    [.status.addresses[]? | select(.type == "InternalIP") | .address |
+     select(test("^192\\.168\\.1\\.[0-9]+$"))] | first // ""
+  else "" end
+' <<<"$NODE_JSON")
 
 echo "=== Safe Reboot Procedure for $NODE_NAME ==="
 echo "Step 1/7: Cordoning node..."
