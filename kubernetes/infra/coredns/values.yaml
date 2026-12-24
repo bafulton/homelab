@@ -82,3 +82,22 @@ coredns:
         hubble          60 IN A 100.70.191.70
         traefik-apps    60 IN A 100.70.191.70
         traefik-admin   60 IN A 100.70.191.70
+
+# Tailnet clients reach the resolver only through its Tailscale proxy. The
+# upstream forwarding on port 53 is a direct policy in templates/, since
+# network-access leaves DNS to the cluster-wide baseline.
+network-access:
+  workloads:
+    resolver:
+      selector:
+        app.kubernetes.io/name: coredns
+        app.kubernetes.io/instance: coredns
+      ingress:
+        - from:
+            - pods:
+                namespace: tailscale
+                selector:
+                  tailscale.com/parent-resource: coredns-tailscale
+                  tailscale.com/parent-resource-ns: coredns
+                  tailscale.com/parent-resource-type: svc
+          ports: ["53/UDP", 53]
