@@ -60,18 +60,11 @@ nodeConfig:
       allowScheduling: true
       disks:
         # User volume on the NVMe's last partition (the system disk; /var is
-        # a fixed 150 GiB ahead of it). durable only: the strict-local
-        # nvme classes stay on beelink, where their workloads are pinned.
+        # a fixed 150 GiB ahead of it).
         nvme-disk:
           path: /var/mnt/nvme
           storageReserved: 0
-          tags: ["durable"]
-        # Longhorn's auto-created disk on /var, kept off so no replica lands
-        # on the EPHEMERAL volume. Longhorn removes only a disabled disk.
-        default-disk-1030400000000:
-          allowScheduling: false
-          path: /var/lib/longhorn
-          storageReserved: 0
+          tags: ["durable", "nvme"]
 
     - name: ocifree
       # Ephemeral cloud node: keep every Longhorn replica off it. It can be
@@ -118,10 +111,12 @@ storageClasses:
 #   A volume with a second replica may run anywhere. A single-replica volume
 #   runs only on the node holding its replica.
 #
-# So a class either keeps two replicas on different nodes (`durable`), or is
-# single-replica with dataLocality: strict-local, which makes Longhorn refuse
-# to attach the volume anywhere but its replica's node. Workloads on strict-local
-# volumes carry a nodeSelector for that node, explaining why.
+# So every class keeps two replicas on different nodes, and workloads run on
+# any node. dataLocality: best-effort keeps one replica on the pod's node when
+# that node has a matching disk: after a pod moves, Longhorn builds a local
+# replica and drops the extra one. On a node without one (the remote nodes),
+# the volume works over the network. A single-replica class would instead
+# need dataLocality: strict-local and a nodeSelector on its workloads.
 #
 # Moving EXISTING replicas is a separate operation - see "Migrating replicas
 # between disks" in README.md.
@@ -141,12 +136,12 @@ storageClasses:
 
   # Small, precious application config. Snapshotted and backed up via
   # RecurringJobs (see the per-app backupGroup in each app's values.yaml).
-  # Two replicas, one per node, so these apps keep running while either node
-  # is down.
+  # Two replicas on different nodes, so these apps keep running while either
+  # node is down.
   - name: config
     diskSelector: durable
     replicas: 2
-    dataLocality: disabled
+    dataLocality: best-effort
     reclaimPolicy: Retain
 
   # Game worlds, created and deleted by Gameplane as friends make and remove
@@ -157,27 +152,26 @@ storageClasses:
   - name: game-data
     diskSelector: durable
     replicas: 2
-    dataLocality: disabled
+    dataLocality: best-effort
     reclaimPolicy: Delete
 
   # Operational state that is either rebuildable or too large to back up
-  # (observability stores). Single replica on beelink's NVMe, pinned there by
-  # strict-local; these apps stop while beelink is down. SigNoz's ClickHouse
-  # is ~98% of all Longhorn writes - too much to mirror through rpi5's USB
-  # bridge.
+  # (observability stores). Two replicas on the NVMe disks (beelink and
+  # gmktec), never on rpi5's USB share: SigNoz's ClickHouse is ~98% of all
+  # Longhorn writes.
   - name: state
     diskSelector: nvme
-    replicas: 1
-    dataLocality: strict-local
+    replicas: 2
+    dataLocality: best-effort
     reclaimPolicy: Retain
 
   # Disposable scratch space. Losing it costs a slower next run, nothing more.
-  # strict-local: its only user, VolSync's media-cache mover, runs on beelink
-  # beside the media it backs up.
+  # Not backed up. Two replicas on the NVMe disks, like `state`, so its users
+  # can run on any node.
   - name: scratch
     diskSelector: nvme
-    replicas: 1
-    dataLocality: strict-local
+    replicas: 2
+    dataLocality: best-effort
     reclaimPolicy: Retain
 
   # Two classes exist live that are deliberately NOT declared here:
