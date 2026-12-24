@@ -8,3 +8,6 @@ dependencies:
   - name: tuppr
     version: 0.5.16
     repository: oci://ghcr.io/home-operations/charts
+  - name: network-access
+    version: 1.0.0
+    repository: file://../../../charts/network-access
