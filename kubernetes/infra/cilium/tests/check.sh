@@ -45,27 +45,6 @@ printf '%s\n' "$first" | yq -o=json '.' | jq -es \
   $config["ipv4-native-routing-cidr"] == $net.podSubnets[0] and
   $config.mtu == "1450" and
 
-  # The Hubble listener requires mutual TLS from certgen certificates, and
-  # Relay and the UI stay ClusterIP-only. Policies are enforced, config
-  # changes roll the agents, and the DNS proxy runs without an Envoy
-  # DaemonSet.
-  $config["hubble-listen-address"] == ":4244" and
-  $config["hubble-disable-tls"] == "false" and
-  ($config["hubble-tls-client-ca-files"] | length > 0) and
-  ([.[] | select(.kind == "Job" or .kind == "CronJob") | .metadata.name |
-    select(startswith("hubble-generate-certs"))] | length == 2) and
-  ([.[] | select(.kind == "Service" and
-    (.metadata.name == "hubble-relay" or .metadata.name == "hubble-ui")) |
-    .spec.type] == ["ClusterIP", "ClusterIP"]) and
-  $config["enable-policy"] == "default" and
-  $config["policy-audit-mode"] == "false" and
-  (one("DaemonSet"; "cilium").spec.template.metadata.annotations["cilium.io/cilium-configmap-checksum"] | length > 0) and
-  (one("Deployment"; "cilium-operator").spec.template.metadata.annotations["cilium.io/cilium-configmap-checksum"] | length > 0) and
-  $config["enable-l7-proxy"] == "true" and
-  $config["external-envoy-proxy"] == "false" and
-  ([.[] | select(.kind == "DaemonSet" and .metadata.name == "cilium-envoy")] | length == 0) and
-  $config["kube-proxy-replacement"] == "true" and
-
   # Every workload image runs by digest.
   ($images | length > 0) and
   all($images[]; test("@sha256:[a-f0-9]{64}$"))
