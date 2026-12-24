@@ -16,6 +16,10 @@ gateway-route:
       service:
         name: argocd-server
         port: 80
+      backends: &server
+        - selector:
+            app.kubernetes.io/name: argocd-server
+          ports: [8080]
     - name: webhook
       access: apps
       hostnames:
@@ -35,6 +39,92 @@ gateway-route:
               name: argocd-server
               port: 80
               weight: 1  # the API server's default; omitting it shows as drift
+      backends: *server
+
+# Who reaches whom inside Argo CD, beside the upstream chart's ingress-only
+# NetworkPolicies. The controllers and server work through the API server and
+# ask the repo-server for manifests; the controller, repo-server and server
+# share Redis. Only the repo-server reaches Git and Helm repositories, and
+# only the server reaches Pocket ID, for sign-in. SigNoz scrapes the
+# controller, repo-server and server. DNS comes from the cluster-wide
+# baseline.
+network-access:
+  workloads:
+    controller:
+      selector:
+        app.kubernetes.io/name: argocd-application-controller
+      ingress:
+        - from: [metrics]
+          ports: [8082]
+      egress:
+        - to: [kube-apiserver]
+          ports: [6443]
+        - to: [repo-server]
+          ports: [8081]
+        - to: [redis]
+          ports: [6379]
+    applicationset-controller:
+      selector:
+        app.kubernetes.io/name: argocd-applicationset-controller
+      egress:
+        - to: [kube-apiserver]
+          ports: [6443]
+        - to: [repo-server]
+          ports: [8081]
+    notifications-controller:
+      selector:
+        app.kubernetes.io/name: argocd-notifications-controller
+      egress:
+        - to: [kube-apiserver]
+          ports: [6443]
+        - to: [repo-server]
+          ports: [8081]
+    repo-server:
+      selector:
+        app.kubernetes.io/name: argocd-repo-server
+      ingress:
+        - from: [controller, applicationset-controller, notifications-controller, server]
+          ports: [8081]
+        - from: [metrics]
+          ports: [8084]
+      egress:
+        - to: [redis]
+          ports: [6379]
+        # Git and every chart repository in the apps' Chart.yaml files, and
+        # wherever their indexes point: GitHub Pages, release assets and
+        # container registries behind CDNs whose hostnames change with each
+        # chart added. One repository is still plain HTTP.
+        - to: [internet]
+          ports: [443, 80]
+    server:
+      selector:
+        app.kubernetes.io/name: argocd-server
+      ingress:
+        - from: [metrics]
+          ports: [8083]
+      egress:
+        - to: [kube-apiserver]
+          ports: [6443]
+        - to: [repo-server]
+          ports: [8081]
+        - to: [redis]
+          ports: [6379]
+        - to:
+            - fqdns: [auth.fultonhuffman.com]
+          ports: [443]
+    redis:
+      selector:
+        app.kubernetes.io/name: argocd-redis
+      ingress:
+        - from: [controller, repo-server, server]
+          ports: [6379]
+    # The Helm hook that writes Redis's password Secret on each self-upgrade.
+    redis-secret-init:
+      selector:
+        app.kubernetes.io/name: argocd-redis-secret-init
+      egress:
+        - to: [kube-apiserver]
+          ports: [6443]
 
 # Bitwarden secrets pulled via ExternalSecret
 bitwarden-secret:
