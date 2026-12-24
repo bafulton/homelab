@@ -72,3 +72,26 @@ gpuDevicePlugin:
   sharedDevNum: 10
   # Allocation policy: "none", "balanced", or "packed"
   preferredAllocationPolicy: none
+
+# Node Feature Discovery's master, workers and garbage collector, and the
+# Intel operator, all work through the API server. The API server calls the
+# operator's webhook, from beelink's tailnet address when the operator runs
+# on a remote node. The GPU plugin talks only to the local kubelet's socket,
+# so it needs no rules.
+network-access:
+  workloads:
+    nfd:
+      selector:
+        app.kubernetes.io/name: node-feature-discovery
+      egress:
+        - to: [kube-apiserver]
+          ports: [6443]
+    operator:
+      selector:
+        control-plane: controller-manager
+      ingress:
+        - from: [kube-apiserver, home-node-tailnet]
+          ports: [9443]
+      egress:
+        - to: [kube-apiserver]
+          ports: [6443]
