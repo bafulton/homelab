@@ -1,0 +1,63 @@
+{{- /*
+One-time layout of a blank drive, run by setting sites.<site>.initialize to a
+new token. It refuses a drive that is not mounted, not the expected
+filesystem, or not empty, and runs at most once per token (no retries).
+On success it enables the site in the guard latch.
+*/ -}}
+{{- range $name := include "research-archive.enabledSites" . | fromJsonArray }}
+{{- $site := index $.Values.sites $name }}
+{{- with $site.initialize }}
+{{- if not (regexMatch "^[a-z0-9]([-a-z0-9]{0,30}[a-z0-9])?$" (toString .)) }}
+{{- fail (printf "research-archive: sites.%s.initialize must be a short lowercase token" $name) }}
+{{- end }}
+---
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: research-archive-init-{{ $name }}-{{ . }}
+  labels:
+    archive.homelab.io/site: {{ $name }}
+spec:
+  backoffLimit: 0
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: research-archive-initializer
+        archive.homelab.io/site: {{ $name }}
+    spec:
+      restartPolicy: Never
+      serviceAccountName: research-archive-initializer
+      {{- include "research-archive.placement" (dict "root" $ "site" $name) | nindent 6 }}
+      containers:
+        - name: initialize
+          image: "{{ $.Values.guard.image.repository }}:{{ $.Values.guard.image.tag }}"
+          command: [python3, /guard/archive_guard.py, init]
+          env:
+            - { name: ARCHIVE_SITE, value: {{ $name | quote }} }
+            - { name: ARCHIVE_FILESYSTEM_UUID, value: {{ $site.filesystemUUID | quote }} }
+            - { name: ARCHIVE_DRIVE_ROOT, value: /archive/drive }
+            - { name: ARCHIVE_OWNER, value: "{{ $.Values.owner.uid }}:{{ $.Values.owner.gid }}" }
+            - { name: ARCHIVE_DIRECTORIES, value: {{ toJson $.Values.directories | quote }} }
+            - { name: ARCHIVE_GUARD_CONFIGMAP, value: {{ include "research-archive.latchConfigMap" $ }} }
+            - name: ARCHIVE_NAMESPACE
+              valueFrom: { fieldRef: { fieldPath: metadata.namespace } }
+            - { name: PYTHONDONTWRITEBYTECODE, value: "1" }
+          securityContext:
+            # Root to create subvolumes and set ownership; no added
+            # capabilities.
+            runAsUser: 0
+            runAsNonRoot: false
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+          volumeMounts:
+            - { name: archive-guard-script, mountPath: /guard, readOnly: true }
+            - { name: archive-drive, mountPath: /archive/drive }
+      volumes:
+        - name: archive-guard-script
+          configMap:
+            name: research-archive-guard-script
+        - name: archive-drive
+          persistentVolumeClaim:
+            claimName: {{ include "research-archive.driveClaim" $name }}
+{{- end }}
+{{- end }}

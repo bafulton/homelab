@@ -1,0 +1,71 @@
+{{- if include "research-archive.enabledSites" . | fromJsonArray }}
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: research-archive-guard-script
+data:
+  archive_guard.py: |
+{{ .Files.Get "files/archive_guard.py" | indent 4 }}
+---
+# Guard sidecars read their site's latch and record a trip. The latch
+# ConfigMap is runtime state: the initializer creates it and only an operator
+# re-enables a tripped site, so it is deliberately not part of this chart.
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: research-archive-guard
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: research-archive-guard
+rules:
+  - apiGroups: [""]
+    resources: [configmaps]
+    resourceNames: [{{ include "research-archive.latchConfigMap" . }}]
+    verbs: [get, patch]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: research-archive-guard
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: Role
+  name: research-archive-guard
+subjects:
+  - kind: ServiceAccount
+    name: research-archive-guard
+---
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: research-archive-initializer
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: research-archive-initializer
+rules:
+  - apiGroups: [""]
+    resources: [configmaps]
+    resourceNames: [{{ include "research-archive.latchConfigMap" . }}]
+    verbs: [get, patch]
+  # create cannot be limited by name.
+  - apiGroups: [""]
+    resources: [configmaps]
+    verbs: [create]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: research-archive-initializer
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: Role
+  name: research-archive-initializer
+subjects:
+  - kind: ServiceAccount
+    name: research-archive-initializer
+{{- end }}

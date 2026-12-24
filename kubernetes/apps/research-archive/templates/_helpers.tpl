@@ -1,0 +1,130 @@
+{{/* Names of the enabled sites, as a JSON list. */}}
+{{- define "research-archive.enabledSites" -}}
+{{- $sites := list -}}
+{{- range $name, $site := .Values.sites -}}
+{{- if $site.enabled -}}
+{{- if not (regexMatch "^[a-z][a-z0-9-]*$" $name) -}}
+{{- fail (printf "research-archive: site name %q must be a DNS label" $name) -}}
+{{- end -}}
+{{- if not $site.node -}}
+{{- fail (printf "research-archive: sites.%s.node is required" $name) -}}
+{{- end -}}
+{{- if not (regexMatch "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$" (toString $site.filesystemUUID)) -}}
+{{- fail (printf "research-archive: sites.%s.filesystemUUID must be the drive's lowercase Btrfs UUID before the site is enabled" $name) -}}
+{{- end -}}
+{{- $sites = append $sites $name -}}
+{{- end -}}
+{{- end -}}
+{{- toJson $sites -}}
+{{- end -}}
+
+{{/* Where Talos mounts each archive drive. */}}
+{{- define "research-archive.mountPath" -}}{{ required "research-archive: mountPath is required" .Values.mountPath }}{{- end -}}
+
+{{/* Claim names for a site. Input: the site name. */}}
+{{- define "research-archive.driveClaim" -}}research-archive-{{ . }}-drive{{- end -}}
+{{- define "research-archive.dataClaim" -}}research-archive-{{ . }}-data{{- end -}}
+
+{{/* The guard's ConfigMap: each site's latch ("enabled" or "tripped ..."). */}}
+{{- define "research-archive.latchConfigMap" -}}research-archive-guard{{- end -}}
+
+{{/*
+Pin a pod to a site's node and keep it there through a partition from the
+control plane.
+Input: dict with root (the chart context) and site (its name).
+*/}}
+{{- define "research-archive.placement" -}}
+{{- $site := index .root.Values.sites .site -}}
+nodeSelector:
+  kubernetes.io/hostname: {{ $site.node }}
+tolerations:
+  - key: node.kubernetes.io/unreachable
+    operator: Exists
+    effect: NoExecute
+  - key: node.kubernetes.io/not-ready
+    operator: Exists
+    effect: NoExecute
+{{- end -}}
+
+{{/*
+The guard sidecar, for a consumer pod's initContainers. The pod must also set
+shareProcessNamespace: true, use the guard ServiceAccount, and include the
+volumes from research-archive.guardVolumes. Consumers mount the data claim
+with a subPath for each folder they use, and list those folders here.
+Input: dict with root (the chart context), site (its name) and folders (the
+directory paths, as in .Values.directories, that the pod mounts).
+*/}}
+{{- define "research-archive.guard" -}}
+{{- $root := .root -}}
+{{- $site := index $root.Values.sites .site -}}
+{{- $known := list -}}
+{{- range $root.Values.directories }}{{ $known = append $known .path }}{{ end -}}
+{{- range .folders }}
+{{- if not (has . $known) }}
+{{- fail (printf "research-archive: guarded folder %q is not in .Values.directories" .) }}
+{{- end }}
+{{- end }}
+- name: archive-guard
+  image: "{{ $root.Values.guard.image.repository }}:{{ $root.Values.guard.image.tag }}"
+  # A native sidecar: the pod's containers start only after its startup
+  # probe passes, and it keeps running beside them.
+  restartPolicy: Always
+  command: [python3, /guard/archive_guard.py, watch]
+  env:
+    - { name: ARCHIVE_SITE, value: {{ .site | quote }} }
+    - { name: ARCHIVE_FILESYSTEM_UUID, value: {{ $site.filesystemUUID | quote }} }
+    - { name: ARCHIVE_FOLDERS, value: {{ join "," .folders | quote }} }
+    - { name: ARCHIVE_DRIVE_ROOT, value: /archive/drive }
+    - { name: ARCHIVE_STATE_DIR, value: /run/archive-guard }
+    - { name: ARCHIVE_GUARD_CONFIGMAP, value: {{ include "research-archive.latchConfigMap" $root }} }
+    - name: ARCHIVE_NAMESPACE
+      valueFrom: { fieldRef: { fieldPath: metadata.namespace } }
+    - { name: ARCHIVE_INTERVAL, value: {{ $root.Values.guard.interval | quote }} }
+    - { name: PYTHONDONTWRITEBYTECODE, value: "1" }
+  startupProbe:
+    exec:
+      command: [test, -f, /run/archive-guard/ready]
+    periodSeconds: 5
+    failureThreshold: 720
+  readinessProbe:
+    exec:
+      command: [sh, -c, "test -f /run/archive-guard/ready && test ! -f /run/archive-guard/tripped"]
+    periodSeconds: 10
+  resources:
+    requests:
+      cpu: 5m
+      memory: 32Mi
+    limits:
+      memory: 64Mi
+  securityContext:
+    # Root with only CAP_KILL: enough to freeze consumers running as any user,
+    # nothing else. It reads data/ through the archive group's permissions,
+    # and the drive is mounted read-only.
+    runAsUser: 0
+    runAsGroup: {{ $root.Values.owner.gid }}
+    runAsNonRoot: false
+    allowPrivilegeEscalation: false
+    readOnlyRootFilesystem: true
+    capabilities:
+      drop: [ALL]
+      add: [KILL]
+  volumeMounts:
+    - { name: archive-guard-script, mountPath: /guard, readOnly: true }
+    - { name: archive-guard-state, mountPath: /run/archive-guard }
+    - { name: archive-drive, mountPath: /archive/drive, readOnly: true }
+{{- end -}}
+
+{{/* The guard's volumes. Input: the site name; consumers add the data claim. */}}
+{{- define "research-archive.guardVolumes" -}}
+- name: archive-guard-script
+  configMap:
+    name: research-archive-guard-script
+- name: archive-guard-state
+  emptyDir:
+    medium: Memory
+    sizeLimit: 1Mi
+- name: archive-drive
+  persistentVolumeClaim:
+    claimName: {{ include "research-archive.driveClaim" . }}
+    readOnly: true
+{{- end -}}
