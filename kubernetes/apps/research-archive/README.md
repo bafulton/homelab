@@ -137,13 +137,3 @@ privileged maintenance pod). The guard refuses a drive with recorded errors.
 Set `sites.<site>.guardTest: true`. The writer appends to
 `data/archive/.guard-test/<site>` every 5 seconds. A trip stops it and holds
 the pod not-ready. Turn it off afterwards.
-
-## Tests
-
-```bash
-python3 -m unittest discover -s kubernetes/apps/research-archive/tests -v
-```
-
-The fixtures cover an absent, empty (unmounted), wrong-type, swapped (UUID
-and site marker), blank, read-only, erroring and valid drive, runtime trips,
-latch persistence, and the initializer's refusals.
