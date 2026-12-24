@@ -88,3 +88,17 @@ kube-state-metrics:
       - apiGroups: [source.toolkit.fluxcd.io]
         resources: [gitrepositories]
         verbs: [list, watch]
+
+# SigNoz scrapes the object metrics on 8080; the self-monitoring port (8081)
+# is not scraped. kube-state-metrics lists and watches through the API server.
+network-access:
+  workloads:
+    exporter:
+      selector:
+        app.kubernetes.io/name: kube-state-metrics
+      ingress:
+        - from: [metrics]
+          ports: [8080]
+      egress:
+        - to: [kube-apiserver]
+          ports: [6443]
