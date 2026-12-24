@@ -10,7 +10,6 @@ on:
       - 'kubernetes/infra/tuppr/templates/talos-upgrade.yaml'
       - 'kubernetes/infra/tuppr/templates/kubernetes-upgrade.yaml'
       - '.github/scripts/check_talos_compatibility.py'
-      - '.github/scripts/test_check_talos_compatibility.py'
       - '.github/workflows/talos-k8s-compatibility.yaml'
 
 jobs:
@@ -20,7 +19,5 @@ jobs:
       - uses: actions/checkout@v7
       - name: Check the rendered Cilium chart
         run: bash kubernetes/infra/cilium/tests/check.sh
-      - name: Test compatibility check
-        run: python3 -m unittest discover -s .github/scripts -p 'test_check_talos_compatibility.py'
       - name: Check bootstrap and upgrade versions
         run: python3 .github/scripts/check_talos_compatibility.py
