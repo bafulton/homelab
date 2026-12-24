@@ -50,10 +50,15 @@ Classes are named for what the data **is**, not which drive it sits on.
 
 | StorageClass | Meaning | Replicas | Workload runs on | Backed up |
 |--------------|---------|----------|------------------|-----------|
-| `config` | Small, precious application config | 2 (beelink NVMe + rpi5 USB) | Any node | Yes, via per-app RecurringJobs |
+| `config` | Small, precious application config | 2 on `durable` disks (beelink NVMe, gmktec NVMe, rpi5 USB) | Any node | Yes, via per-app RecurringJobs |
 | `game-data` | Game worlds Gameplane creates and deletes | 2, like `config` | Any node | Yes, restic to Garage (gameplane app) |
-| `state` | Operational state - rebuildable, or too large to back up | 1, `strict-local` | beelink only | No |
-| `scratch` | Disposable; losing it costs a slower next run | 1, `strict-local` | beelink only | No |
+| `state` | Operational state - rebuildable, or too large to back up | 2 on `nvme` disks (beelink, gmktec) | Any node | No |
+| `scratch` | Disposable; losing it costs a slower next run | 2, like `state` | Any node | No |
+
+Every class uses `dataLocality: best-effort`: Longhorn keeps one replica on the
+node running the pod when that node has a matching disk. After a pod moves,
+Longhorn builds a local replica and drops the extra one. On a node with no
+matching disk, such as the remote nodes, the volume works over the network.
 
 Naming by drive couples a PVC to a hardware detail. Because `storageClassName`
 is immutable, such a name becomes a lie the moment the data moves, and cannot
@@ -78,6 +83,9 @@ and recreating the class.
 > A volume with a second replica may run anywhere. A single-replica volume runs
 > only on the node holding its replica.
 
+Every class is replicated, so workloads run on any node. Pin a workload only
+for hardware that a single node has, such as beelink's iGPU or a USB drive.
+
 Every class follows this, because of how a node drain works with Longhorn. A
 drain must evict the node's `instance-manager` pod, and Longhorn holds a PDB on
 it while any replica there is the last healthy copy of a volume that is in use.
@@ -88,23 +96,19 @@ it every tuppr Talos upgrade (`kubernetes/infra/tuppr`) and every
 releases the PDB once the node's replicas are *stopped*; it cannot help while
 one is in use elsewhere.)
 
-The rule is enforced three ways:
+The rule is enforced two ways:
 
-- **`config` and `game-data`** keep two replicas on different nodes (`durable` disks, hard
-  replica anti-affinity), so draining either node leaves a live copy and the
-  app keeps running.
-- **`state` and `scratch`** are `dataLocality: strict-local`, so Longhorn
-  refuses to attach the volume on any node but its replica's. Workloads using
-  them also carry `nodeSelector: kubernetes.io/hostname: beelink`, with a
-  comment saying why (ClickHouse, ZooKeeper, the SigNoz app).
+- **Every class** keeps two replicas on different nodes (hard replica
+  anti-affinity), so draining any node leaves a live copy and the app keeps
+  running.
 - **tuppr's health checks** refuse to start an upgrade while any Longhorn
   volume is neither replicated nor strict-local, so a violation shows up as a
   waiting upgrade with a `HealthChecksFailed` event rather than a hung drain.
 
 Choosing a class for a new volume: `game-data` only for Gameplane worlds;
-`config` if the app must survive a beelink
-reboot and its data is small and lightly written; `state` if it is large,
-write-heavy or rebuildable - and then pin its workload to beelink.
+`config` if its data is small, precious and backed up; `state` if it is large,
+write-heavy or rebuildable; `scratch` if losing it costs only a slower next
+run.
 
 ### Classes Longhorn creates for itself
 
@@ -145,8 +149,8 @@ Volume              spec.diskSelector: ["durable"]   ← copied at provision, th
 where intent meets hardware: moving a purpose to a different drive is an edit
 here plus a replica migration, never PVC surgery. No class selects every disk:
 an added disk collects volumes only once it carries a tag a class asks for.
-`durable` is beelink's NVMe plus a 50 GiB share of rpi5's USB SSD, which it
-shares with Garage (`storageReserved` sets the share - lower it to grow
+`durable` is beelink's and gmktec's NVMe plus a 50 GiB share of rpi5's USB
+SSD, which it shares with Garage (`storageReserved` sets the share - lower it to grow
 Longhorn's).
 
 Note the last step: a volume copies `diskSelector`, `numberOfReplicas` and

@@ -134,10 +134,9 @@ ArgoCD leaves those alone, because the chart renders no `stop` field and the
 three-way diff ignores fields absent from both desired and last-applied state.
 Remove each with a JSON-patch `remove` of `/spec/stop` to start back up.
 
-With the server, ClickHouse and Keeper stopped, all three strict-local volumes
-detach. Longhorn upgrades a strict-local volume's engine only while it is
-detached, so this is also how they reach a new default engine after a
-Longhorn upgrade.
+With the server, ClickHouse and Keeper stopped, their three volumes detach.
+Changes Longhorn makes only to a detached volume, such as converting to or
+from `strict-local`, happen then.
 
 ArgoCD waits for both Jobs in this app on every sync, and a Job that cannot
 finish blocks every later sync - including the push that would fix it:

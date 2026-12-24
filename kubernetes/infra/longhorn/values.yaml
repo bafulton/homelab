@@ -228,11 +228,11 @@ longhorn:
     # Old engine images are then unreferenced and can be removed.
     concurrentAutomaticEngineUpgradePerNodeLimit: 1
     backupExecutionTimeout: 20
-    # The state and scratch classes have one strict-local replica on beelink.
-    # With the default block-if-contains-last-replica policy, its
-    # instance-manager PDB can hold a drain. Release it after the pods using
-    # those volumes are evicted and their replicas stop. Config volumes keep
-    # two replicas on the durable disks (beelink, rpi5, gmktec).
+    # Every class keeps two replicas, so a drain always leaves a live copy.
+    # A volume whose second replica is missing or rebuilding is the last
+    # healthy copy, and the default block-if-contains-last-replica policy
+    # would hold the drain on it. This releases the PDB once the pods using
+    # such a volume are evicted and its replica stops.
     nodeDrainPolicy: allow-if-replica-is-stopped
 
   defaultBackupStore:
@@ -377,17 +377,15 @@ network-access:
 signoz-alerts:
   alerts:
     # After a Longhorn upgrade, volumes move to the new default engine on
-    # their own: attached ones live, detached ones offline. Strict-local
-    # volumes are never upgraded live, so they wait until they next detach
-    # (for SigNoz, see "Quiescing SigNoz" in its README). A volume left behind
-    # keeps an old engine image deployed, and a later Longhorn release can
-    # drop support for it.
+    # their own: attached ones live, detached ones offline. A volume left
+    # behind keeps an old engine image deployed, and a later Longhorn release
+    # can drop support for it.
     - name: Longhorn Engine Versions Mixed
       description: >-
         Longhorn volumes have run more than one engine version for a day.
         List the stragglers with `kubectl -n longhorn get volumes.longhorn.io
         -o custom-columns=NAME:.metadata.name,STATE:.status.state,IMAGE:.status.currentImage`;
-        strict-local volumes upgrade when detached. Then delete the unused
+        detached volumes upgrade when they next attach. Then delete the unused
         engine images in the Longhorn UI.
       severity: warning
       type: promql

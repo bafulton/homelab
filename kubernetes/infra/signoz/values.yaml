@@ -199,7 +199,7 @@ signoz:
   # just when it changes, and the sync waits for it to finish - so the migrator
   # needs ClickHouse up (see "Quiescing SigNoz" in the README).
   telemetryStoreMigrator:
-    enabled: false
+    enabled: true
     annotations:
       argocd.argoproj.io/sync-options: Force=true,Replace=true
 
@@ -209,13 +209,6 @@ signoz:
     storageClass: state
 
   clickhouse:
-    # Placement: beelink only. Its volume is a single strict-local replica on beelink's
-    # NVMe (the `state` class), so Longhorn will attach it nowhere else - and
-    # if it could run elsewhere, its replica would stay in use through a beelink
-    # drain and Longhorn's instance-manager PDB would hang every Talos upgrade
-    # and safe-reboot-node.sh run behind it.
-    nodeSelector:
-      kubernetes.io/hostname: beelink
     persistence:
       enabled: true
       size: 50Gi
@@ -257,13 +250,6 @@ signoz:
   # metadata from its local parts, so no data moved.
   keeper:
     enabled: true
-    # Placement: beelink only. Its volume is a single strict-local replica on beelink's
-    # NVMe (the `state` class), so Longhorn will attach it nowhere else - and
-    # if it could run elsewhere, its replica would stay in use through a beelink
-    # drain and Longhorn's instance-manager PDB would hang every Talos upgrade
-    # and safe-reboot-node.sh run behind it.
-    nodeSelector:
-      kubernetes.io/hostname: beelink
     persistence:
       size: 2Gi
     pod:
@@ -286,7 +272,7 @@ signoz:
       prometheus.io/port: "8888"
 
   otelCollector:
-    replicaCount: 0
+    replicaCount: 1
     # Placement: local only — writes to the local ClickHouse; keep it beside the
     # store rather than shipping all telemetry cloud->home.
     nodeSelector:
@@ -359,14 +345,7 @@ signoz:
               - batch
 
   signoz:
-    replicaCount: 0
-    # Placement: beelink only. Its volume is a single strict-local replica on beelink's
-    # NVMe (the `state` class), so Longhorn will attach it nowhere else - and
-    # if it could run elsewhere, its replica would stay in use through a beelink
-    # drain and Longhorn's instance-manager PDB would hang every Talos upgrade
-    # and safe-reboot-node.sh run behind it.
-    nodeSelector:
-      kubernetes.io/hostname: beelink
+    replicaCount: 1
     persistence:
       enabled: true
       size: 1Gi

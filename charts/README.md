@@ -129,5 +129,4 @@ Longhorn *storage* is kept off remote nodes not with a chart `nodeSelector`
 (changing Longhorn's `systemManagedComponentsNodeSelector` on a running cluster
 forces a volume detach), but by marking the remote Longhorn node
 `allowScheduling: false` with no disk at join time. Longhorn's components still
-run there, so pods on a remote node can use `config` PVCs. The strict-local
-classes (`state`, `scratch`) are already pinned to beelink by hostname.
+run there, so pods on a remote node can use Longhorn PVCs of any class.
