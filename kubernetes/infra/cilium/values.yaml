@@ -153,12 +153,12 @@ cilium:
 
   # Installs the route-mtu plugin binary before the agent publishes the
   # conflist. templates/cni-config.yaml reads its routes from the config
-  # argument below. The installer also writes a standalone config file, which
-  # lands in a throwaway emptyDir. Keep the routes covering KubeNetworkConfig's
-  # pod and Service ranges; tests/check.sh enforces it.
+  # argument below, which the installer validates before copying the binary.
+  # Keep the routes covering KubeNetworkConfig's pod and Service ranges;
+  # tests/check.sh enforces it.
   extraInitContainers:
     - name: install-route-mtu
-      image: ghcr.io/bafulton/route-mtu:1.1.1@sha256:5dd6f83eaa6bb1060adeec781636abbc2d96bf9b0c9fe95eb5a8fd4d1ce444d2
+      image: ghcr.io/bafulton/route-mtu:2.0.0@sha256:69d591921311d6b98ac02cdac8edfaa199702375aab8771d3ed6f686000b7930
       command:
         - /route-mtu
         - install
@@ -171,11 +171,6 @@ cilium:
       volumeMounts:
         - name: cni-path
           mountPath: /host/bin
-        - name: route-mtu-scratch
-          mountPath: /host/net.d
-  extraVolumes:
-    - name: route-mtu-scratch
-      emptyDir: {}
 
   # MetalLB owns LoadBalancer IPs and Traefik owns Gateway API.
   defaultLBServiceIPAM: none
