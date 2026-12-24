@@ -73,13 +73,14 @@ retryInterval: "10"
 # Pause after a LAN link event before reconciling.
 linkSettleSeconds: "2"
 
-# On local nodes, keep the node's current LAN addresses advertised as
-# Tailscale subnet routes (/32s), so remote nodes reach them across a new DHCP
-# lease, and reach the API virtual IP on whichever node holds it. TS_EXTRA_ARGS advertises only the pod /24; this loop adds the /32
-# through tailscaled's LocalAPI, and re-adds it within one interval after a
-# Tailscale restart resets the routes. The tailnet policy auto-approves any
-# /32 inside localLanCIDR. Every node runs the Talos tailscale extension, so
-# the socket directory always exists.
+# Keep each node's pod CIDR (from its Node) and, on local nodes, its current
+# LAN addresses (/32s) advertised as Tailscale subnet routes, so remote nodes
+# reach them across a new DHCP lease or pod CIDR, and reach the API virtual IP
+# on whichever node holds it. TS_EXTRA_ARGS advertises nothing; this loop sets
+# the routes through tailscaled's LocalAPI and puts them back within one
+# interval after a Tailscale restart clears them. The tailnet policy
+# auto-approves pod CIDRs and /32s inside localLanCIDR. Every node runs the
+# Talos tailscale extension, so the socket directory always exists.
 tailscaleNodeRoute:
   enabled: true
   interval: "15"

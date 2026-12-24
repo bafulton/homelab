@@ -50,4 +50,8 @@ name: tailscale
 environment:
   - TS_CLIENT_ID=${TS_CLIENT_ID}
   - TS_CLIENT_SECRET=${TS_CLIENT_SECRET}
-  - TS_EXTRA_ARGS=--accept-routes --ssh --advertise-tags=tag:k8s-node --advertise-routes=10.244.4.0/24 --snat-subnet-routes=false
+  # subnet-route-steering advertises the node's pod CIDR (and on a home node
+  # its LAN addresses), following the Node and the DHCP lease. The empty
+  # --advertise-routes= stays so a Tailscale restart clears the list instead
+  # of failing on a previously set, unmentioned pref.
+  - TS_EXTRA_ARGS=--accept-routes --ssh --advertise-tags=tag:k8s-node --advertise-routes= --snat-subnet-routes=false

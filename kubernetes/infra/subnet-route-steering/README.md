@@ -63,19 +63,20 @@ ClusterIP (`10.96.0.1`) DNATs to a control-plane node's LAN IP — and any other
 node-IP-backed service. Without it, every pod on the remote node fails to reach
 the API.
 
-The node's LAN address comes from DHCP, so this DaemonSet advertises the
-`/32` itself (`tailscaleNodeRoute`). Every 15s, on local nodes only, it reads
-the node's addresses inside `localLanCIDR` from the host and the current
-routes from tailscaled's LocalAPI (the extension's socket, mounted from
-`/run/tailscale`). It replaces any `/32` inside the LAN with the current
-addresses and leaves every other route alone. The control-plane node holding
-the API virtual IP (`192.168.1.50`, see `talos/patches/controlplane.yaml`) has
-it on its LAN link too, so the virtual IP's `/32` is advertised by whichever
-node holds it. `TS_EXTRA_ARGS` advertises only the
-pod `/24`, so a Tailscale restart resets the list to that and the loop adds the
-`/32` back within one interval. The flag stays in `TS_EXTRA_ARGS` on purpose:
-`tailscale up` fails on a pref that was set before and is no longer mentioned.
-The tailnet policy auto-approves any `/32` inside the LAN.
+The node's LAN address comes from DHCP, and its pod CIDR from the Node object
+(a node registered again can get a new one), so this DaemonSet advertises
+both itself (`tailscaleNodeRoute`). Every 15s it reads the current routes from
+tailscaled's LocalAPI (the extension's socket, mounted from `/run/tailscale`)
+and advertises the Node's `.spec.podCIDR`, recorded each tick by the main
+loop, then, on local nodes only, a `/32` for each of the node's addresses
+inside `localLanCIDR`, read from the host. Any other route inside the pod
+network is dropped as stale; everything else passes through. The control-plane
+node holding the API virtual IP (`192.168.1.50`) has it on its LAN link too, so
+the virtual IP's `/32` is advertised by whichever node holds it.
+`TS_EXTRA_ARGS` keeps an empty `--advertise-routes=`, so a Tailscale restart
+clears the list and the loop puts it back within one interval. The flag stays
+on purpose: `tailscale up` fails on a pref that was set before and is no
+longer mentioned. The tailnet policy auto-approves any `/32` inside the LAN.
 
 That means each home node accepts the other's node `/32` into table 52, which
 would send home↔home node traffic over Tailscale.
