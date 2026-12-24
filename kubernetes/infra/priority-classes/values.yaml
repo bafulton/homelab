@@ -15,6 +15,12 @@ priorityClasses:
   - name: node-agent
     value: 1000000
     description: Per-node monitoring and health agents.
+  # Workloads bound to one node's attached hardware, such as the archive
+  # drives. Preempting one leaves it Pending until the node frees up, so it
+  # sits above research-compute and inside the research node's worker budget.
+  - name: node-bound
+    value: 500000
+    description: Workloads that can run only on the node holding their hardware.
   # The Slurm cluster on the research node. A Slurm worker that scales up
   # preempts whatever ordinary workloads are using the node.
   - name: research-compute
