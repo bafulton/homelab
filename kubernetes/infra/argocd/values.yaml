@@ -41,10 +41,9 @@ gateway-route:
               weight: 1  # the API server's default; omitting it shows as drift
       backends: *server
 
-# Who reaches whom inside Argo CD, beside the upstream chart's ingress-only
-# NetworkPolicies. The controllers and server work through the API server and
-# ask the repo-server for manifests; the controller, repo-server and server
-# share Redis. Only the repo-server reaches Git and Helm repositories, and
+# Who reaches whom inside Argo CD. The controllers and server work through
+# the API server and ask the repo-server for manifests; the controller,
+# repo-server and server share Redis. Only the repo-server reaches Git and Helm repositories, and
 # only the server reaches Pocket ID, for sign-in. SigNoz scrapes the
 # controller, repo-server and server. DNS comes from the cluster-wide
 # baseline.
@@ -156,6 +155,11 @@ argo-cd:
   global:
     # Argo CD's external URL, which the Pocket ID callback is built from.
     domain: argocd.catfish-mountain.com
+    # Access is declared with network-access below. The chart's own
+    # ingress-only NetworkPolicies would only widen it: argocd-server's admits
+    # every pod.
+    networkPolicy:
+      create: false
 
   configs:
     secret:
