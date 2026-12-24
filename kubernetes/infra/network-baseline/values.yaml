@@ -85,11 +85,6 @@ temporaryExceptions:
   minecraft-gateway:
     dnsVisibility: true
     serviceAccounts: [minecraft-gateway]
-  mosquitto:
-    dnsVisibility: true
-    selectors:
-      - app.kubernetes.io/instance: "mosquitto"  # Deployment/mosquitto
-        app.kubernetes.io/name: "mosquitto"
   node-health:
     selectors:
       - app.kubernetes.io/name: "node-health"  # DaemonSet/node-health

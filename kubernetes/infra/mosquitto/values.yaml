@@ -46,6 +46,23 @@ mosquitto:
     enabled: true
     existingClaim: mosquitto-data
 
+# MQTT clients reach the broker on 1883 through its LAN address. MetalLB
+# hands that traffic to the broker's node, which keeps a LAN client's own
+# address when the broker runs there and otherwise sends it from a node.
+# Home Assistant runs on the host network, so it arrives as a node too. The
+# broker makes no outbound connections.
+network-access:
+  workloads:
+    broker:
+      selector:
+        app.kubernetes.io/name: mosquitto
+      ingress:
+        - from:
+            - entities: [host, remote-node]
+            - cidrs:
+                - cidr: 192.168.1.0/24   # the home LAN
+          ports: [1883]
+
 # PVC + backup schedule. mosquitto-data was previously created by the upstream
 # chart with no backup at all; moving it here puts it on the
 # `config` class and gives it the same snapshot/backup treatment as the other
