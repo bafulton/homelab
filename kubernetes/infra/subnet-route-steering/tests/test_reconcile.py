@@ -23,6 +23,9 @@ with open(os.environ["IP_LOG"], "a") as log:
 if args == ["-4", "-j", "rule", "list"]:
     print(json.dumps(rules))
     sys.exit(0)
+if args[:4] == ["-4", "-j", "addr", "show"]:
+    print(os.environ.get("ADDRS", "[]"))
+    sys.exit(0)
 if args == ["-4", "-j", "route", "show", "table", "main"]:
     print(json.dumps(routes))
     sys.exit(0)
@@ -129,6 +132,7 @@ class ReconcileTest(unittest.TestCase):
                     "ENABLED": "true", "PEER_ROUTES": "false", "DISCOVERY_FAIL": "false",
                     "NODE_NAME": "beelink", "SELECTOR": "homelab.io/location=local",
                     "LANCIDR": "192.168.1.0/24", "PODCIDR": "10.244.0.0/16",
+                    "LOCAL_STATE": str(root / "local-node"),
                     "PRIORITY": "5260", "POD_RULE_PRIORITY": "5200",
                     "TAILSCALE_TABLE_PRIORITY": "5270"}
         self.set_rules([])
@@ -468,6 +472,113 @@ class LanDeviceTest(ReconcileTest):
     def test_no_connected_route_names_nothing(self):
         self.set_routes([DEFAULT_ROUTE])
         self.assertEqual(self.lan_device(), "")
+
+
+CURL_MOCK = r'''#!/usr/bin/env python3
+import json, os, sys
+from pathlib import Path
+prefs = Path(os.environ["PREFS_FILE"])
+args = sys.argv[1:]
+if os.environ.get("TS_DOWN") == "true":
+    sys.exit(7)
+if "PATCH" in args:
+    body = json.loads(args[args.index("-d") + 1])
+    with open(os.environ["PATCH_LOG"], "a") as log:
+        log.write(json.dumps(body) + "\n")
+    current = json.loads(prefs.read_text())
+    current["AdvertiseRoutes"] = body["AdvertiseRoutes"]
+    prefs.write_text(json.dumps(current))
+    sys.exit(0)
+print(prefs.read_text())
+'''
+
+
+def addrs(*ips, dev="enp1s0"):
+    return json.dumps([{"ifname": dev, "addr_info": [
+        {"family": "inet", "local": ip, "prefixlen": 24} for ip in ips]}])
+
+
+class TailscaleRouteTest(ReconcileTest):
+    def setUp(self):
+        super().setUp()
+        root = Path(self.temp.name)
+        curl = root / "curl"
+        curl.write_text(CURL_MOCK)
+        curl.chmod(0o755)
+        self.prefs_file = root / "prefs.json"
+        self.patch_log = root / "patch.log"
+        self.patch_log.touch()
+        self.state = Path(self.env["LOCAL_STATE"])
+        self.state.write_text("true\n")
+        self.env.update({"PREFS_FILE": str(self.prefs_file), "PATCH_LOG": str(self.patch_log),
+                         "TS_SOCKET": str(root / "ts.sock"),
+                         "ADDRS": addrs("192.168.1.155")})
+        self.set_prefs(["10.244.2.0/24", "192.168.1.154/32"])
+
+    def set_prefs(self, routes):
+        self.prefs_file.write_text(json.dumps({"AdvertiseRoutes": routes, "WantRunning": True}))
+
+    def advertised(self):
+        return json.loads(self.prefs_file.read_text())["AdvertiseRoutes"]
+
+    def run_ts(self):
+        return subprocess.run(["sh", "-c", FUNCTIONS + "\nreconcile_ts_route"],
+                              env=self.env, text=True, capture_output=True)
+
+    def test_new_lease_replaces_the_stale_node_route(self):
+        result = self.run_ts()
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(self.advertised(), ["10.244.2.0/24", "192.168.1.155/32"])
+        self.assertIn("advertising", result.stderr)
+
+    def test_tailscale_restart_adds_the_node_route_back(self):
+        self.set_prefs(["10.244.2.0/24"])
+        self.assertEqual(self.run_ts().returncode, 0)
+        self.assertEqual(self.advertised(), ["10.244.2.0/24", "192.168.1.155/32"])
+
+    def test_current_routes_are_left_alone(self):
+        self.set_prefs(["10.244.2.0/24", "192.168.1.155/32"])
+        self.assertEqual(self.run_ts().returncode, 0)
+        self.assertEqual(self.patch_log.read_text(), "")
+
+    def test_routes_outside_the_lan_pass_through(self):
+        self.set_prefs(["10.244.2.0/24", "192.168.1.0/25", "10.0.0.5/32", "192.168.1.154/32"])
+        self.run_ts()
+        self.assertEqual(self.advertised(),
+                         ["10.244.2.0/24", "192.168.1.0/25", "10.0.0.5/32", "192.168.1.155/32"])
+
+    def test_remote_node_is_left_alone(self):
+        self.state.write_text("false\n")
+        self.assertEqual(self.run_ts().returncode, 0)
+        self.assertEqual(self.patch_log.read_text(), "")
+
+    def test_unknown_locality_is_left_alone(self):
+        self.state.unlink()
+        self.assertEqual(self.run_ts().returncode, 0)
+        self.assertEqual(self.patch_log.read_text(), "")
+
+    def test_no_lan_address_changes_nothing(self):
+        for value in (addrs(), addrs("192.168.1.155", "192.168.1.156"), addrs("10.0.0.5")):
+            self.env["ADDRS"] = value
+            self.assertNotEqual(self.run_ts().returncode, 0)
+        self.set_routes([DEFAULT_ROUTE])
+        self.env["ADDRS"] = addrs("192.168.1.155")
+        self.assertNotEqual(self.run_ts().returncode, 0)
+        self.assertEqual(self.patch_log.read_text(), "")
+
+    def test_tailscale_down_changes_nothing(self):
+        self.env["TS_DOWN"] = "true"
+        result = self.run_ts()
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("cannot read prefs", result.stderr)
+
+    def test_reconcile_records_locality(self):
+        result, _ = self.run_reconcile()
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(self.state.read_text().strip(), "true")
+        self.env["ENABLED"] = "false"
+        self.run_reconcile()
+        self.assertEqual(self.state.read_text().strip(), "false")
 
 
 if __name__ == "__main__":

@@ -63,14 +63,35 @@ spec:
               value: {{ .Values.retryInterval | quote }}
             - name: SETTLE
               value: {{ .Values.linkSettleSeconds | quote }}
+            - name: LOCAL_STATE
+              value: /tmp/local-node
+            - name: TS_NODE_ROUTE
+              value: {{ .Values.tailscaleNodeRoute.enabled | quote }}
+            - name: TS_ROUTE_INTERVAL
+              value: {{ .Values.tailscaleNodeRoute.interval | quote }}
+            - name: TS_SOCKET
+              value: /run/tailscale/tailscaled.sock
           securityContext:
             capabilities:
               add:
                 - NET_ADMIN
+          {{- if .Values.tailscaleNodeRoute.enabled }}
+          volumeMounts:
+            # tailscaled's LocalAPI socket, from the Talos tailscale extension.
+            - name: tailscale-socket
+              mountPath: /run/tailscale
+          {{- end }}
           {{- with .Values.resources }}
           resources:
             {{- toYaml . | nindent 12 }}
           {{- end }}
+      {{- if .Values.tailscaleNodeRoute.enabled }}
+      volumes:
+        - name: tailscale-socket
+          hostPath:
+            path: /run/tailscale
+            type: Directory
+      {{- end }}
       tolerations:
         - effect: NoSchedule
           operator: Exists
