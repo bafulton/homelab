@@ -24,6 +24,12 @@ gateway-route:
       service:
         name: jellyfin
         port: 8096
+      # Both entrances reach Jellyfin through the apps gateway. Nothing in the
+      # cluster connects to it directly.
+      backends:
+        - selector:
+            app.kubernetes.io/name: jellyfin
+          ports: [8096]
       mdns:
         name: Jellyfin
 
@@ -39,6 +45,22 @@ gateway-route:
                 scheme: http
                 port: 80
                 statusCode: 302
+
+# Jellyfin's outbound traffic. DNS comes from the cluster-wide baseline, and
+# the VolSync movers have a policy of their own (kubernetes/infra/volsync).
+network-access:
+  workloads:
+    server:
+      selector:
+        app.kubernetes.io/name: jellyfin
+      egress:
+        # Pocket ID sign-in (auth.fultonhuffman.com), plugin catalogs, and
+        # metadata and artwork from TMDB, OMDb, MusicBrainz and the providers
+        # they link to. Image URLs point at CDNs and mirrors whose hostnames
+        # vary, so these cannot be listed as fqdns. The internet peer still
+        # keeps LAN, cluster and tailnet addresses out of reach.
+        - to: [internet]
+          ports: [443]
 
 # Local storage - media PVC directly on USB drive (hostPath, not Longhorn)
 # VolSync backs up to Garage weekly via restic

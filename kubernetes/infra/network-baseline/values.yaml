@@ -61,8 +61,6 @@ temporaryExceptions:
     serviceAccounts: [goldpinger]
   intel-device-plugins:
     serviceAccounts: [intel-device-plugins-node-feature-discovery, intel-device-plugins-node-feature-discovery-gc, intel-device-plugins-node-feature-discovery-worker, inteldeviceplugins-controller-manager, inteldeviceplugins-plugin]
-  jellyfin:
-    serviceAccounts: [jellyfin]
   keda:
     serviceAccounts: [keda-metrics-server, keda-operator, keda-webhook]
   kube-state-metrics:
