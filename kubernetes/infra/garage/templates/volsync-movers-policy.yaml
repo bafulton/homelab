@@ -1,0 +1,28 @@
+# VolSync's restic movers run in each backed-up app's namespace and upload to
+# the S3 API. The volsync app's volsync-movers policy lets them out; this one
+# lets them in. network-access peers name a single namespace, so this matches
+# the movers' label in every namespace.
+apiVersion: cilium.io/v2
+kind: CiliumNetworkPolicy
+metadata:
+  name: {{ .Release.Name }}-volsync-movers
+  namespace: {{ .Release.Namespace }}
+spec:
+  endpointSelector:
+    matchLabels:
+      app.kubernetes.io/name: garage
+      app.kubernetes.io/component: garage
+  enableDefaultDeny:
+    ingress: false
+    egress: false
+  ingress:
+    - fromEndpoints:
+        - matchLabels:
+            app.kubernetes.io/created-by: volsync
+          matchExpressions:
+            - key: k8s:io.kubernetes.pod.namespace
+              operator: Exists
+      toPorts:
+        - ports:
+            - port: "3900"
+              protocol: TCP
