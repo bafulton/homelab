@@ -38,11 +38,6 @@ temporaryExceptions:
   external-secrets:
     dnsVisibility: true
     serviceAccounts: [bitwarden-sdk-server, external-secrets, external-secrets-cert-controller, external-secrets-webhook]
-  garage:
-    dnsVisibility: true
-    serviceAccounts: [garage]
-    selectors:
-      - batch.kubernetes.io/job-name: "garage-permissions-fix"  # Job/garage-permissions-fix
   longhorn:
     dnsVisibility: true
     serviceAccounts: [longhorn-csi-service-account, longhorn-service-account, longhorn-support-bundle, longhorn-ui-service-account]
