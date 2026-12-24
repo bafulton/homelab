@@ -130,3 +130,8 @@ network-access:
         ports: [443]
       - from: [metrics]
         ports: [9100]
+      # Gateway API, Services and endpoints. Each route's backends render the
+      # gateway's egress to them.
+      egress:
+      - to: [kube-apiserver]
+        ports: [6443]
