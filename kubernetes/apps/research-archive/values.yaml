@@ -93,13 +93,13 @@ syncthing:
       # This site's device ID. Leave empty on first start: the pod creates the
       # identity on the drive, logs the ID and stops; record it here. Once
       # set, a pod whose identity differs refuses to start.
-      deviceID: ""
+      deviceID: DSY2ENU-WFLRL5N-HUIETOP-U5GYAPJ-CCZYJZ6-AKIANPT-BN35FVW-GWOB2AV
       # The fixed ClusterIP the peer dials, from the static band of the
       # Service range (10.96.0.0/24).
       address: 10.96.0.220
     university:
       enabled: true
-      deviceID: ""
+      deviceID: CAQ2DFZ-MC56I6S-JFEHHSO-QGYEBF6-GPXEA63-XALQGVP-DEODLI7-KNDMIQU
       address: 10.96.0.221
   # Peer connections are accepted only from pod addresses.
   allowedNetworks: [10.244.0.0/16]

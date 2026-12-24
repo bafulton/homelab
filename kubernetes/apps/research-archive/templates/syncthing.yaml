@@ -92,7 +92,7 @@ spec:
             - { name: SITE, value: {{ $name | quote }} }
             - { name: EXPECTED_DEVICE_ID, value: {{ $st.deviceID | default "" | quote }} }
             - { name: FOLDERS, value: {{ join " " (without $guarded $state) | quote }} }
-            - { name: HOME, value: /state }
+            - { name: HOME, value: /state/home }
           resources:
             requests:
               cpu: 10m
@@ -114,12 +114,12 @@ spec:
             - sh
             - -c
             - |
-              export STGUIAPIKEY="$(cat /state/apikey)"
-              exec syncthing serve --home=/state --no-browser --no-restart --no-upgrade
+              export STGUIAPIKEY="$(cat /state/home/apikey)"
+              exec syncthing serve --home=/state/home --no-browser --no-restart --no-upgrade
           env:
             # The image defaults to all interfaces; the API stays in the pod.
             - { name: STGUIADDRESS, value: "127.0.0.1:8384" }
-            - { name: HOME, value: /state }
+            - { name: HOME, value: /state/home }
           ports:
             - { name: sync, containerPort: 22000, protocol: TCP }
           # No liveness probe: a guard-frozen process must never be replaced.

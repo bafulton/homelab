@@ -26,7 +26,7 @@ import urllib.error
 import urllib.request
 
 API = "http://127.0.0.1:8384"
-STATE = "/state"
+STATE = "/state/home"
 DATA = "/data"
 CONFLICT_MARK = ".sync-conflict-"
 
