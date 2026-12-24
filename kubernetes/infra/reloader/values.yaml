@@ -12,3 +12,15 @@ reloader:
           cpu: 10m
         limits:
           memory: 64Mi
+
+# Reloader watches workloads, ConfigMaps and Secrets cluster-wide and patches
+# workloads to roll them. Its probes come from the kubelet on the same node,
+# which Cilium always admits. DNS comes from the cluster-wide baseline.
+network-access:
+  workloads:
+    controller:
+      selector:
+        app.kubernetes.io/name: reloader
+      egress:
+        - to: [kube-apiserver]
+          ports: [6443]

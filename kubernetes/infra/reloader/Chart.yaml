@@ -8,3 +8,6 @@ dependencies:
   - name: reloader
     version: 2.2.21
     repository: https://stakater.github.io/stakater-charts
+  - name: network-access
+    version: 1.0.0
+    repository: file://../../../charts/network-access
