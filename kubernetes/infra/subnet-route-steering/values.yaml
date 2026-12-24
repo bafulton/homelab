@@ -36,7 +36,7 @@ localNodeSelector: "homelab.io/location=local"
 
 # The home LAN - node IPs live here. The home nodes also advertise their own
 # node /32 as a subnet route so the remote node can reach the apiserver (the
-# kubernetes ClusterIP DNATs to a control-plane node's LAN IP) and other
+# kubernetes ClusterIP DNATs to the API virtual IP on the LAN) and other
 # node-IP-backed services. That means each home node accepts the other's /32
 # into table 52, which would send home<->home node traffic over Tailscale.
 # Pinning the whole LAN to main keeps it on the LAN. Static (one subnet), so no
@@ -73,9 +73,9 @@ retryInterval: "10"
 # Pause after a LAN link event before reconciling.
 linkSettleSeconds: "2"
 
-# On local nodes, keep the node's current LAN address advertised as a
-# Tailscale subnet route (/32), so remote nodes reach it across a new DHCP
-# lease. TS_EXTRA_ARGS advertises only the pod /24; this loop adds the /32
+# On local nodes, keep the node's current LAN addresses advertised as
+# Tailscale subnet routes (/32s), so remote nodes reach them across a new DHCP
+# lease, and reach the API virtual IP on whichever node holds it. TS_EXTRA_ARGS advertises only the pod /24; this loop adds the /32
 # through tailscaled's LocalAPI, and re-adds it within one interval after a
 # Tailscale restart resets the routes. The tailnet policy auto-approves any
 # /32 inside localLanCIDR. Every node runs the Talos tailscale extension, so
