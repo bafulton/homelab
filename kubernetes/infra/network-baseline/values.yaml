@@ -33,17 +33,6 @@ temporaryExceptions:
   opentofu:
     dnsVisibility: true
     serviceAccounts: [opentofu-flux-check, opentofu-tofu-controller, source-controller, tf-runner]
-  signoz:
-    dnsVisibility: true
-    serviceAccounts: [signoz, signoz-clickhouse, signoz-clickhouse-operator, signoz-clickhouse-operator-crd-install, signoz-clickhouse-operator-upgrade, signoz-dashboard-sync, signoz-db-backup-label, signoz-k8s-infra-otel-agent, signoz-k8s-infra-otel-deployment, signoz-otel-collector]
-    selectors:
-      - clickhouse-keeper.altinity.com/app: "chop"  # StatefulSet/chk-signoz-keeper-cluster-0-0
-        clickhouse-keeper.altinity.com/chk: "signoz-keeper"
-        clickhouse-keeper.altinity.com/cluster: "cluster"
-        clickhouse-keeper.altinity.com/namespace: "signoz"
-        clickhouse-keeper.altinity.com/replica: "0"
-        clickhouse-keeper.altinity.com/shard: "0"
-      - batch.kubernetes.io/job-name: "signoz-telemetrystore-migrator-1"  # Job/signoz-telemetrystore-migrator-1
   tuppr:
     dnsVisibility: true
     serviceAccounts: [slurm-node-hook, tuppr]
