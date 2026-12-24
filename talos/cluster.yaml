@@ -37,7 +37,7 @@ nodes:
 
   - name: gmktec
     role: worker
-    lanIP: 192.168.1.153
+    lanIP: 192.168.1.154
     # GMKtec M6 Ultra (Ryzen 5 7640HS). Its one NVMe is the install disk and
     # holds EPHEMERAL plus the Longhorn user volume (patches/nodes/gmktec.yaml).
     installDisk: /dev/nvme0n1
