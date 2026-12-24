@@ -23,6 +23,15 @@ spec:
               protocol: UDP
             - port: "53"
               protocol: TCP
+    # A late answer, after the client's query timed out, finds its socket
+    # closed, and the kernel replies port unreachable to the address it came
+    # from: the kube-dns Service, which the reply carries after translation.
+    - toCIDR:
+        - {{ .Values.kubeDnsServiceIP }}/32
+      icmps:
+        - fields:
+            - type: 3
+              family: IPv4
 ---
 # kube-dns itself: queries from every pod and host-network client (home
 # nodes' host-network clients reach a remote replica from their tailnet
