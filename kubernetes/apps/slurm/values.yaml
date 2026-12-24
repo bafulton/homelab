@@ -48,6 +48,121 @@ login:
   # <release>-login-<loginsets key>, so this is the "main" LoginSet.
   loginSetName: slurm-login-main
 
+# Every Slurm flow, by role (README.md, "Network traffic"; charts/network-access).
+# Slurm's daemons and clients talk to each other on their own ports, and the
+# controller and workers call interactive srun back on SrunPortRange. The
+# login shell and jobs run researchers' code, so they reach the internet for
+# software and data on HTTP and HTTPS, and nothing else in the cluster: no
+# other workloads, the API server, the LAN or the tailnet.
+network-access:
+  workloads:
+    login:
+      selector:
+        app.kubernetes.io/name: login
+      ingress:
+        - from:
+            - pods:
+                namespace: tailscale
+                selector:
+                  tailscale.com/parent-resource: slurm-login-tailscale
+                  tailscale.com/parent-resource-ns: slurm
+                  tailscale.com/parent-resource-type: svc
+          ports: [22]
+        - from: [controller, worker]
+          ports: ["60001-60100"]
+      egress:
+        - to: [controller]
+          ports: [6817]
+        # srun launches its steps on slurmd directly.
+        - to: [worker]
+          ports: [6818]
+        # sacct and sacctmgr ask slurmdbd.
+        - to: [accounting]
+          ports: [6819]
+        - to: [internet]
+          ports: [80, 443]
+    controller:
+      selector:
+        app.kubernetes.io/name: slurmctld
+      ingress:
+        - from: [login, worker, accounting, restapi, metrics]
+          ports: [6817]
+        - from: &operator
+            - pods:
+                namespace: slinky
+                selector:
+                  app.kubernetes.io/name: slurm-operator
+          ports: [6817]
+      egress:
+        - to: [worker]
+          ports: [6818]
+        # A scaled-in worker keeps its last pod address in Slurm, which
+        # slurmctld still pings now and then. With no pod behind it, Cilium
+        # sees that address as outside the cluster, and a CIDR rule matches
+        # only such addresses, never a running pod.
+        - to:
+            - cidrs:
+                - cidr: 10.244.0.0/16   # the pod network
+          ports: [6818]
+        - to: [accounting]
+          ports: [6819]
+        - to: [login]
+          ports: ["60001-60100"]
+    worker:
+      selector:
+        app.kubernetes.io/component: worker
+      ingress:
+        - from: [controller, login]
+          ports: [6818]
+      egress:
+        - to: [controller]
+          ports: [6817]
+        - to: [login]
+          ports: ["60001-60100"]
+        - to: [internet]
+          ports: [80, 443]
+    accounting:
+      selector:
+        app.kubernetes.io/name: slurmdbd
+      ingress:
+        - from: [controller, login, restapi]
+          ports: [6819]
+      egress:
+        - to: [mariadb]
+          ports: [3306]
+        - to: [controller]
+          ports: [6817]
+    restapi:
+      selector:
+        app.kubernetes.io/name: slurmrestd
+      ingress:
+        # The operator, and KEDA reading the queue (templates/autoscaling.yaml).
+        - from: *operator
+          ports: [6820]
+        - from:
+            - pods:
+                namespace: keda
+                selector:
+                  app.kubernetes.io/name: keda-operator
+          ports: [6820]
+      egress:
+        - to: [controller]
+          ports: [6817]
+        - to: [accounting]
+          ports: [6819]
+    mariadb:
+      selector:
+        app.kubernetes.io/name: mariadb
+      ingress:
+        - from: [accounting, dump]
+          ports: [3306]
+    dump:
+      selector:
+        app.kubernetes.io/name: slurm-mariadb-dump
+      egress:
+        - to: [mariadb]
+          ports: [3306]
+
 # Scale the GPU worker to zero when no jobs need it (templates/autoscaling.yaml).
 autoscaling:
   nodeSet: slurm-worker-gpu
