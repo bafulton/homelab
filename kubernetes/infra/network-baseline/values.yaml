@@ -2,21 +2,6 @@
 # creates no namespace of its own. See README.md.
 namespace: kube-system
 
-# Temporary allow-all exceptions, by namespace, for workloads that do not yet
-# declare their own access. Each exception admits everything to and from the
-# pods it selects, so default deny reaches only pods nothing here names: a
-# new workload, or a namespace left out. Retire an exception once its
-# workload's own policies cover it; see README.md.
-#
-#   serviceAccounts: pods running as these ServiceAccounts, including ones
-#                    that run only on demand (hooks, runners, support bundles)
-#   selectors:       one exception per label selector, for pods running as
-#                    the namespace's default ServiceAccount or sharing one
-#   directions:      ingress, egress or both (the default); narrow it once a
-#                    workload declares one direction of its own
-#   dnsVisibility:   true sends the pods' DNS through Cilium's DNS proxy, so
-#                    Hubble shows the hostnames behind their connections
-#                    while their own policies are written
 # The home nodes' tailnet addresses. A home node's own traffic to a pod on a
 # remote node crosses Tailscale from this address, which is not the node's
 # InternalIP, so Cilium labels it world rather than remote-node. Update when
@@ -29,13 +14,21 @@ homeNodeTailnet:
 # (baseline-dns).
 kubeDnsServiceIP: 10.96.0.10
 
-temporaryExceptions:
-  opentofu:
-    dnsVisibility: true
-    serviceAccounts: [opentofu-flux-check, opentofu-tofu-controller, source-controller, tf-runner]
-  tuppr:
-    dnsVisibility: true
-    serviceAccounts: [slurm-node-hook, tuppr]
+# Allow-all exceptions, by namespace, for recovery: when a workload's
+# policies miss a path it needs, an entry here restores it while the path is
+# declared. Every workload declares its own access, so this is empty in
+# normal operation. Each exception admits everything to and from the pods it
+# selects; see README.md ("Recovery").
+#
+#   serviceAccounts: pods running as these ServiceAccounts, including ones
+#                    that run only on demand (hooks, runners, support bundles)
+#   selectors:       one exception per label selector, for pods running as
+#                    the namespace's default ServiceAccount or sharing one
+#   directions:      ingress, egress or both (the default)
+#   dnsVisibility:   true sends the pods' DNS through Cilium's DNS proxy, so
+#                    Hubble shows the hostnames behind their connections
+#                    while their policies are written
+temporaryExceptions: {}
 
 signoz-alerts:
   alerts:
@@ -44,7 +37,7 @@ signoz-alerts:
     # so any policy drop means a path a workload needs is not declared, or a
     # workload is reaching somewhere it should not.
     - name: Network Policy Drops
-      description: "Cilium dropped traffic from $from_namespace to $to_namespace that no network policy allows. Find the path in SigNoz logs (cilium-agent, POLICY_DENIED) or with `hubble observe --verdict DROPPED --from-namespace $from_namespace`, then declare it with network-access or, for an existing workload, restore its temporary exception."
+      description: "Cilium dropped traffic from $from_namespace to $to_namespace that no network policy allows. Find the path in SigNoz logs (cilium-agent, POLICY_DENIED) or with `hubble observe --verdict DROPPED --from-namespace $from_namespace`, then declare it with network-access, or give the workload a temporary exception while you do (network-baseline README, Recovery)."
       severity: warning
       type: promql
       # Drops in the last 10 minutes, per series before summing. A new source
