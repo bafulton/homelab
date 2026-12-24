@@ -1,0 +1,39 @@
+# Recurring-job pods (snapshots, backups, trims) and support-bundle pods call
+# the manager's API and the API server. Recurring-job pods carry
+# recurring-job.longhorn.io=<job>, which a label map cannot match for every
+# job, and support-bundle pods only their ServiceAccount, so these are direct
+# policies. Longhorn's own longhorn-manager policy admits recurring jobs.
+{{- $jobs := list
+      (dict "name" "recurring-jobs" "selector" (dict
+        "matchLabels" (dict "longhorn.io/managed-by" "longhorn-manager")
+        "matchExpressions" (list (dict "key" "recurring-job.longhorn.io" "operator" "Exists"))))
+      (dict "name" "support-bundle" "selector" (dict
+        "matchLabels" (dict "k8s:io.cilium.k8s.policy.serviceaccount" "longhorn-support-bundle"))) }}
+{{- range $jobs }}
+---
+apiVersion: cilium.io/v2
+kind: CiliumNetworkPolicy
+metadata:
+  name: longhorn-{{ .name }}
+  namespace: {{ $.Release.Namespace }}
+spec:
+  endpointSelector:
+    {{- toYaml .selector | nindent 4 }}
+  enableDefaultDeny:
+    ingress: false
+    egress: false
+  egress:
+    - toEndpoints:
+        - matchLabels:
+            app: longhorn-manager
+      toPorts:
+        - ports:
+            - port: "9500"
+              protocol: TCP
+    - toEntities:
+        - kube-apiserver
+      toPorts:
+        - ports:
+            - port: "6443"
+              protocol: TCP
+{{- end }}
