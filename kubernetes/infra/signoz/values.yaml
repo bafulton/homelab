@@ -42,6 +42,131 @@ gateway-route:
       service:
         name: signoz
         port: 8080
+      # The admin gateway reaches the UI and API on the same port.
+      backends:
+        - selector:
+            app.kubernetes.io/name: signoz
+            app.kubernetes.io/component: signoz
+          ports: [8080]
+
+# SigNoz's own paths. The k8s-infra agents and scraper (signoz-k8s-infra), and
+# KEDA, send OTLP to the collector, which writes to ClickHouse and reports to
+# the query service over OpAMP (4320). The query service reads ClickHouse and
+# mails alerts through Gmail. ClickHouse coordinates through its Keeper, and
+# the operator manages both. SigNoz scrapes ClickHouse, Keeper and the
+# operator. The dashboard-sync and backup-label jobs and the chart's hooks
+# work through the API server; dashboard-sync also pulls this repository and
+# writes through the query service's API.
+network-access:
+  workloads:
+    query-service:
+      selector:
+        app.kubernetes.io/name: signoz
+        app.kubernetes.io/component: signoz
+      ingress:
+        - from: [dashboard-sync]
+          ports: [8080]
+        - from: [collector]
+          ports: [4320]
+      egress:
+        - to: [clickhouse]
+          ports: [9000]
+        - to:
+            - fqdns: [smtp.gmail.com]
+          ports: [587]
+    collector:
+      selector:
+        app.kubernetes.io/name: signoz
+        app.kubernetes.io/component: otel-collector
+      ingress:
+        - from:
+            - pods:
+                selector:
+                  app.kubernetes.io/name: k8s-infra
+            - pods:
+                namespace: keda
+                selector:
+                  app.kubernetes.io/name: keda-operator
+          ports: [4317, 4318]
+      egress:
+        - to: [clickhouse]
+          ports: [9000]
+        - to: [query-service]
+          ports: [4320]
+    clickhouse:
+      selector:
+        app.kubernetes.io/name: clickhouse
+        app.kubernetes.io/component: clickhouse
+      ingress:
+        - from: [query-service, collector, telemetrystore-migrator]
+          ports: [9000]
+        - from: [operator]
+          ports: [8123]
+        - from: [metrics]
+          ports: [9363]
+      egress:
+        - to: [keeper]
+          ports: [2181]
+    keeper:
+      selector:
+        app.kubernetes.io/name: keeper
+        app.kubernetes.io/component: keeper
+      ingress:
+        - from: [clickhouse]
+          ports: [2181]
+        - from: [metrics]
+          ports: [9141]
+    operator:
+      selector:
+        app.kubernetes.io/name: clickhouse-operator
+        app.kubernetes.io/component: operator
+      ingress:
+        - from: [metrics]
+          ports: [8888]
+      egress:
+        - to: [kube-apiserver]
+          ports: [6443]
+        - to: [clickhouse]
+          ports: [8123]
+    telemetrystore-migrator:
+      selector:
+        app.kubernetes.io/name: signoz
+        app.kubernetes.io/component: signoz-telemetrystore-migrator
+      egress:
+        - to: [clickhouse]
+          ports: [9000]
+    dashboard-sync:
+      selector:
+        app.kubernetes.io/name: signoz-dashboard-sync
+      egress:
+        - to: [kube-apiserver]
+          ports: [6443]
+        - to: [query-service]
+          ports: [8080]
+        - to:
+            - fqdns: [github.com]
+          ports: [443]
+    db-backup-label:
+      selector:
+        app.kubernetes.io/name: signoz-db-backup-label
+      egress:
+        - to: [kube-apiserver]
+          ports: [6443]
+    crd-install-hook:
+      selector:
+        app.kubernetes.io/name: clickhouse-operator
+        app.kubernetes.io/component: crd-install-hook
+      egress:
+        - to: [kube-apiserver]
+          ports: [6443]
+    # This hook carries ClickHouse's own labels, so it is selected by its
+    # ServiceAccount.
+    operator-upgrade-hook:
+      selector:
+        io.cilium.k8s.policy.serviceaccount: signoz-clickhouse-operator-upgrade
+      egress:
+        - to: [kube-apiserver]
+          ports: [6443]
 
 # API token for loading dashboards/alerts via GitOps
 # Create token in SigNoz: Settings → API Tokens → Generate
