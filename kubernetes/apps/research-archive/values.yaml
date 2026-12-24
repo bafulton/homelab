@@ -101,7 +101,9 @@ syncthing:
       enabled: true
       deviceID: CAQ2DFZ-MC56I6S-JFEHHSO-QGYEBF6-GPXEA63-XALQGVP-DEODLI7-KNDMIQU
       address: 10.96.0.221
-  # Peer connections are accepted only from pod addresses.
+  # Peer connections are accepted only from pod addresses. The peer's own
+  # fixed address is always allowed too, since Syncthing applies this list to
+  # the address it dials as well.
   allowedNetworks: [10.244.0.0/16]
   # Stop writing to a folder below this free space, in percent.
   minDiskFree: 5
