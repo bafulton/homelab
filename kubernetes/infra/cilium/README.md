@@ -295,8 +295,7 @@ not apply to it.
 ### Returning to socket-only
 
 In `values.yaml`, set `hubble.listenAddress: ""`, `hubble.tls.enabled:
-false`, and `hubble.relay.enabled` and `hubble.ui.enabled` to `false`, then
-update the `hubble-listen-address` check in `tests/check.sh`. Remove
+false`, and `hubble.relay.enabled` and `hubble.ui.enabled` to `false`. Remove
 `kubernetes/infra/hubble` in the same commit. The sync rolls the agents one at
 a time and prunes Relay, the UI and the certgen Job and CronJob. The
 certificate Secrets are not part of the render and stay behind, unused. The
