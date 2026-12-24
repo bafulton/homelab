@@ -1,5 +1,0 @@
-{"version": 1, "generated_at": "2026-01-02T03:04:05Z", "accounts": [
-  {"username": "alice", "uid": 2001, "active": true, "ssh_keys": ["ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIDax/Ss0cykf/fc7MjnhIoHpjlShe6FDRMtQ+/vVEWih alice@laptop", "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIDax/Ss0cykf/fc7MjnhIoHpjlShe6FDRMtQ+/vVEWih alice@desktop"]},
-  {"username": "bob", "uid": 2002, "active": false, "ssh_keys": []},
-  {"username": "carol", "uid": 2003, "active": true, "ssh_keys": []}
-]}
