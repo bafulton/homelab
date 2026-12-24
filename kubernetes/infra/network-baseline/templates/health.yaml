@@ -16,7 +16,9 @@ spec:
     - fromEntities:
         - remote-node
     - fromCIDRSet:
-        - cidrGroupRef: home-node-tailnet
+        - cidrGroupSelector:
+            matchLabels:
+              homelab.io/cidr-group: home-node-tailnet
   egress:
     - toEntities:
         - remote-node

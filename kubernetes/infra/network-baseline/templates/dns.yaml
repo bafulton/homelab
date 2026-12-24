@@ -53,7 +53,9 @@ spec:
             - port: "53"
               protocol: TCP
     - fromCIDRSet:
-        - cidrGroupRef: home-node-tailnet
+        - cidrGroupSelector:
+            matchLabels:
+              homelab.io/cidr-group: home-node-tailnet
       toPorts:
         - ports:
             - port: "53"
