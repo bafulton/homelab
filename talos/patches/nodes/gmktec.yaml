@@ -24,6 +24,10 @@ machine:
           - bind
           - rshared
           - rw
+      - destination: /var/mnt/archive
+        type: bind
+        source: /var/mnt/archive
+        options: [bind, rshared, rw]
     # LAN IPs for node addresses (MetalLB L2), as on beelink
     nodeIP:
       validSubnets:
@@ -52,6 +56,37 @@ provisioning:
   grow: true
 filesystem:
   type: xfs
+---
+# Archive drive: Emilie's research archive, home copy (the 4 TB USB
+# Seagate; kubernetes/apps/research-archive). Selected by its by-id path from
+# .env, never by size or order. Btrfs on LUKS2:
+#   slot 0 unlocks it at boot with no network or TPM: derived from this node
+#     and locked to its STATE partition, so the drive alone opens nothing.
+#   slot 1 is the drive's own recovery passphrase (Bitwarden and offline), for
+#     reading it on any Linux machine with cryptsetup.
+# Talos removes key slots that are not listed here, so the recovery
+# passphrase must stay in this list. Edits to the selector, size or filesystem
+# never reprovision an existing volume; changing keys takes effect at the next
+# boot, and slot 0 must stay unchanged while slot 1 rotates.
+apiVersion: v1alpha1
+kind: UserVolumeConfig
+name: archive
+provisioning:
+  diskSelector:
+    match: "disk.transport == 'usb' && '${GMKTEC_ARCHIVE_DISK}' in disk.symlinks"
+  minSize: 3TiB
+  grow: true
+filesystem:
+  type: btrfs
+encryption:
+  provider: luks2
+  keys:
+    - slot: 0
+      nodeID: {}
+      lockToState: true
+    - slot: 1
+      static:
+        passphrase: "${GMKTEC_ARCHIVE_RECOVERY}"
 ---
 apiVersion: v1alpha1
 kind: HostnameConfig
