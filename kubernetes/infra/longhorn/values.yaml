@@ -56,6 +56,23 @@ nodeConfig:
           storageReserved: 1945700409344  # filesystem size - 50 GiB
           tags: ["durable"]
 
+    - name: gmktec
+      allowScheduling: true
+      disks:
+        # User volume on the NVMe's last partition (the system disk; /var is
+        # a fixed 150 GiB ahead of it). durable only: the strict-local
+        # nvme classes stay on beelink, where their workloads are pinned.
+        nvme-disk:
+          path: /var/mnt/nvme
+          storageReserved: 0
+          tags: ["durable"]
+        # Longhorn's auto-created disk on /var, kept off so no replica lands
+        # on the EPHEMERAL volume. Longhorn removes only a disabled disk.
+        default-disk-1030400000000:
+          allowScheduling: false
+          path: /var/lib/longhorn
+          storageReserved: 0
+
     - name: ocifree
       # Ephemeral cloud node: keep every Longhorn replica off it. It can be
       # reaped / re-provisioned at any time, and replica sync over the
@@ -221,7 +238,7 @@ longhorn:
     # With the default block-if-contains-last-replica policy, its
     # instance-manager PDB can hold a drain. Release it after the pods using
     # those volumes are evicted and their replicas stop. Config volumes keep
-    # two replicas, on beelink and rpi5.
+    # two replicas on the durable disks (beelink, rpi5, gmktec).
     nodeDrainPolicy: allow-if-replica-is-stopped
 
   defaultBackupStore:

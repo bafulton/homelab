@@ -57,6 +57,9 @@ fstrim:
     - name: rpi5
       paths:
         - /var/mnt/usb    # Garage + Longhorn usb-disk
+    - name: gmktec
+      paths:
+        - /var/mnt/nvme   # Longhorn nvme-disk
 
 # Daily snapshot of etcd, the cluster's only copy of its state (single
 # control-plane node, on beelink's eMMC). Restoring it brings back everything
