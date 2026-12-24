@@ -16,3 +16,31 @@ cloudflared:
       cpu: 10m
     limits:
       memory: 128Mi
+
+# The connector dials Cloudflare's tunnel edge and forwards every public
+# request to Traefik's web port (opentofu/cloudflare/tunnel_config.tf). SigNoz
+# scrapes its metrics on 2000.
+network-access:
+  workloads:
+    connector:
+      selector:
+        app: cloudflared
+      ingress:
+        - from: [metrics]
+          ports: [2000]
+      egress:
+        - to:
+            - pods:
+                namespace: traefik-apps
+                selector:
+                  app.kubernetes.io/name: traefik
+          ports: [80]
+        # region1 and region2.v2.argotunnel.com, which Cloudflare publishes
+        # as these ranges for firewalls. QUIC, with HTTP/2 over TCP as the
+        # fallback. Ranges rather than names: the connector resolves the
+        # edge once and holds its connections for days.
+        - to:
+            - cidrs:
+                - cidr: 198.41.192.0/24
+                - cidr: 198.41.200.0/24
+          ports: ["7844/UDP", 7844]
