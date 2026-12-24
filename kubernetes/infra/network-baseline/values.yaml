@@ -31,10 +31,6 @@ temporaryExceptions:
     serviceAccounts: [argocd-application-controller, argocd-applicationset-controller, argocd-notifications-controller, argocd-redis-secret-init, argocd-repo-server, argocd-server]
     selectors:
       - app.kubernetes.io/name: "argocd-redis"  # Deployment/argocd-redis
-  cloudflared:
-    dnsVisibility: true
-    selectors:
-      - app: "cloudflared"  # Deployment/cloudflared
   longhorn:
     dnsVisibility: true
     serviceAccounts: [longhorn-csi-service-account, longhorn-service-account, longhorn-support-bundle, longhorn-ui-service-account]
@@ -54,19 +50,6 @@ temporaryExceptions:
         clickhouse-keeper.altinity.com/replica: "0"
         clickhouse-keeper.altinity.com/shard: "0"
       - batch.kubernetes.io/job-name: "signoz-telemetrystore-migrator-1"  # Job/signoz-telemetrystore-migrator-1
-  tailscale:
-    dnsVisibility: true
-    serviceAccounts: [operator]
-    selectors:
-      - tailscale.com/managed: "true"
-  traefik-admin:
-    dnsVisibility: true
-    serviceAccounts: [traefik-admin]
-    # Ingress is declared in the traefik-admin app (network-access).
-    directions: [egress]
-  traefik-apps:
-    dnsVisibility: true
-    serviceAccounts: [traefik-apps]
   tuppr:
     dnsVisibility: true
     serviceAccounts: [slurm-node-hook, tuppr]
