@@ -65,3 +65,19 @@ metallb:
           cpu: 15m
         limits:
           memory: 256Mi
+
+# The controller assigns addresses through the API server and serves the
+# validating webhook. The speakers and FRR run on the host network, where pod
+# policies do not apply.
+network-access:
+  workloads:
+    controller:
+      selector:
+        app.kubernetes.io/name: metallb
+        app.kubernetes.io/component: controller
+      ingress:
+        - from: [kube-apiserver, home-node-tailnet]
+          ports: [9443]
+      egress:
+        - to: [kube-apiserver]
+          ports: [6443]
