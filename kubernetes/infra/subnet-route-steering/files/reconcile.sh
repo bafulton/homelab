@@ -115,7 +115,7 @@ desired_routes() {
 }
 
 # Install missing or changed peer routes. A route to the same destination from
-# another owner (Flannel, Cilium, an operator) is never replaced; the rule
+# another owner (Cilium, an operator) is never replaced; the rule
 # still steers to main, where that route serves.
 add_routes() {
   [ -n "$1" ] || return 0
