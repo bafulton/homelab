@@ -1,7 +1,8 @@
 # The cluster's only DNS allowance. Every pod resolves names through kube-dns;
 # no other policy allows port 53 (charts/network-access rejects it), apart
-# from the DNS proxy rule network-access writes for workloads with fqdns
-# peers, which covers the same pods and ports.
+# from the DNS proxy rules network-access writes for workloads with fqdns
+# peers and temporary exceptions write with dnsVisibility, which cover the
+# same pods and ports.
 apiVersion: cilium.io/v2
 kind: CiliumClusterwideNetworkPolicy
 metadata:

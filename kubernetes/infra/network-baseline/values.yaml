@@ -14,6 +14,9 @@ namespace: kube-system
 #                    the namespace's default ServiceAccount or sharing one
 #   directions:      ingress, egress or both (the default); narrow it once a
 #                    workload declares one direction of its own
+#   dnsVisibility:   true sends the pods' DNS through Cilium's DNS proxy, so
+#                    Hubble shows the hostnames behind their connections
+#                    while their own policies are written
 # The home nodes' tailnet addresses. A home node's own traffic to a pod on a
 # remote node crosses Tailscale from this address, which is not the node's
 # InternalIP, so Cilium labels it world rather than remote-node. Update when
@@ -28,6 +31,7 @@ temporaryExceptions:
     selectors:
       - app.kubernetes.io/name: "argocd-redis"  # Deployment/argocd-redis
   betrayal:
+    dnsVisibility: true
     selectors:
       - app.kubernetes.io/name: "betrayal"  # Deployment/betrayal
   cert-manager:
@@ -45,11 +49,13 @@ temporaryExceptions:
   external-secrets:
     serviceAccounts: [bitwarden-sdk-server, external-secrets, external-secrets-cert-controller, external-secrets-webhook]
   game-ports:
+    dnsVisibility: true
     serviceAccounts: [game-ports-controller]
     selectors:
       - app.kubernetes.io/name: "game-ports-canary"  # Deployment/game-ports-canary
       - app.kubernetes.io/name: "game-ports-gateway"  # Deployment/game-ports-gateway
   gameplane-system:
+    dnsVisibility: true
     serviceAccounts: [gameplane-api, gameplane-ca-reader, gameplane-operator]
     selectors:
       - app.kubernetes.io/name: "gameplane-web"  # Deployment/gameplane-web
@@ -77,8 +83,10 @@ temporaryExceptions:
   metallb:
     serviceAccounts: [metallb-controller, metallb-frr-k8s-controller, metallb-speaker]
   minecraft-gateway:
+    dnsVisibility: true
     serviceAccounts: [minecraft-gateway]
   mosquitto:
+    dnsVisibility: true
     selectors:
       - app.kubernetes.io/instance: "mosquitto"  # Deployment/mosquitto
         app.kubernetes.io/name: "mosquitto"
@@ -90,6 +98,7 @@ temporaryExceptions:
   opentofu:
     serviceAccounts: [opentofu-tofu-controller, source-controller, tf-runner]
   pocket-id:
+    dnsVisibility: true
     selectors:
       - app.kubernetes.io/name: "pocket-id"  # Deployment/pocket-id
   reloader:
@@ -109,8 +118,10 @@ temporaryExceptions:
         clickhouse-keeper.altinity.com/shard: "0"
       - batch.kubernetes.io/job-name: "signoz-telemetrystore-migrator-1"  # Job/signoz-telemetrystore-migrator-1
   slinky:
+    dnsVisibility: true
     serviceAccounts: [slurm-operator, slurm-operator-webhook]
   slurm:
+    dnsVisibility: true
     selectors:
       - app.kubernetes.io/instance: "slurm-login-main"  # Deployment/slurm-login-main
         app.kubernetes.io/name: "login"
@@ -137,6 +148,7 @@ temporaryExceptions:
     selectors:
       - tailscale.com/managed: "true"
   time-machine:
+    dnsVisibility: true
     selectors:
       - app.kubernetes.io/name: "time-machine"  # StatefulSet/time-machine
   traefik-admin:
