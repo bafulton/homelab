@@ -195,7 +195,23 @@ gateway-route. A render without it fails on the missing template.
 ```
 
 `selector`, `ingress` and `egress` take the same forms as a workload in
-`values.yaml`. An optional `workloads` map of names to selectors lets the
+`values.yaml`. A shared chart whose workload a gateway reaches, as
+oauth2-proxy's is, also renders the gateway's side of that path with
+`network-access.gateway-egress`:
+
+```yaml
+{{- include "network-access.gateway-egress" (dict
+      "gateway" "apps-gateway"
+      "name" "proxy"
+      "namespace" .Release.Namespace
+      "owner" .Release.Name
+      "selector" (dict "app.kubernetes.io/name" "proxy")
+      "ports" (list 4180)) }}
+```
+
+It renders `<namespace>-<name>` in the gateway's namespace, letting the
+gateway's Traefik pods reach those pods on those ports. gateway-route renders
+one for every route backend. An optional `workloads` map of names to selectors lets the
 rules name those pods as peers.
 
 ## Direct policies

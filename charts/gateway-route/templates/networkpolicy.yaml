@@ -1,7 +1,8 @@
 {{- /*
 Each route's backends accept traffic from the Traefik pods of the route's own
 gateway, so an admin backend is reachable only from the admin gateway and an
-apps backend only from the apps gateway. Policies are checked at the pod after
+apps backend only from the apps gateway. The gateway's side of the path, a
+policy in the gateway's namespace, is rendered beside it. Policies are checked at the pod after
 Service translation, so a backend gives its pods' labels and container ports,
 not the Service. The policy comes from network-access.policy, which the app
 lists among its dependencies.
@@ -37,6 +38,13 @@ lists among its dependencies.
       "owner" $.Release.Name
       "selector" $backend.selector
       "ingress" (list (dict "from" (list $peer) "ports" $backend.ports))) }}
+{{- include "network-access.gateway-egress" (dict
+      "gateway" $peer
+      "name" $name
+      "namespace" $.Release.Namespace
+      "owner" $.Release.Name
+      "selector" $backend.selector
+      "ports" $backend.ports) }}
 {{- end }}
 {{- end }}
 {{- end }}

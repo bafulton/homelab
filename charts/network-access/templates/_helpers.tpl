@@ -259,3 +259,39 @@ spec:
     {{- toYaml . | nindent 4 }}
   {{- end }}
 {{- end -}}
+
+{{/* Render the gateway's side of a path to a backend: a policy in the
+gateway's namespace that lets its Traefik pods reach the backend's pods.
+Callers render it beside the backend's own ingress rule, so the two sides of
+every route stay together and a gateway reaches only the pods its routes
+name.
+Input: dict with
+  gateway:   admin-gateway or apps-gateway
+  name:      a name unique in the backend's namespace, normally the
+             backend's own policy name
+  namespace: the backend's namespace
+  owner:     value of the homelab.io/network-access label
+  selector:  the backend pods' labels
+  ports:     the backend's container ports
+Output: one YAML document, named <namespace>-<name> in the gateway's
+namespace.
+*/}}
+{{- define "network-access.gateway-egress" -}}
+{{- $peers := include "network-access.peers" . | fromYaml -}}
+{{- if not (has .gateway (list "admin-gateway" "apps-gateway")) -}}
+{{- fail (printf "network-access: gateway %q must be admin-gateway or apps-gateway" (toString .gateway)) -}}
+{{- end -}}
+{{- $labels := deepCopy (get $peers .gateway).endpoints -}}
+{{- $gatewayNamespace := get $labels "k8s:io.kubernetes.pod.namespace" -}}
+{{- $_ := unset $labels "k8s:io.kubernetes.pod.namespace" -}}
+{{- $name := printf "%s-%s" .namespace .name -}}
+{{- if gt (len $name) 63 -}}
+{{- fail (printf "network-access: gateway policy name %q is longer than 63 characters; shorten the route or backend name" $name) -}}
+{{- end -}}
+{{- include "network-access.policy" (dict
+      "name" $name
+      "namespace" $gatewayNamespace
+      "owner" .owner
+      "selector" $labels
+      "egress" (list (dict "to" (list (dict "pods" (dict "namespace" .namespace "selector" .selector))) "ports" .ports))) }}
+{{- end -}}

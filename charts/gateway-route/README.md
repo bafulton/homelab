@@ -127,7 +127,10 @@ workloads, as Garage does for its web UI and storage pods:
 Each backend renders an allow-only `CiliumNetworkPolicy`,
 `<release>-route-<route>` (with `-1`, `-2` suffixes for several backends), that
 admits the Traefik pods of the route's own gateway: `admin-gateway` for
-`admin`, `apps-gateway` for `apps`. An admin backend is never reachable from
+`admin`, `apps-gateway` for `apps`. Beside it, each backend renders the gateway's
+side of the path, `<namespace>-<release>-route-<route>` in the gateway's
+namespace, which lets those Traefik pods reach the backend's pods on the same
+ports. A gateway reaches only the pods its routes name. An admin backend is never reachable from
 the apps gateway this way, whichever listener the route uses. Cilium checks
 the pod after Service translation, so a backend gives the pods' labels and
 container ports, not the Service. List one backend for each workload a
