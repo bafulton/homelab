@@ -355,6 +355,13 @@ network-access:
       egress:
         - to: [kube-apiserver]
           ports: [6443]
+    # The post-upgrade Helm hook, which carries only the chart's shared labels.
+    post-upgrade:
+      selector:
+        batch.kubernetes.io/job-name: longhorn-post-upgrade
+      egress:
+        - to: [kube-apiserver]
+          ports: [6443]
 
 signoz-alerts:
   alerts:
