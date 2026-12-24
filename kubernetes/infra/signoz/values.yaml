@@ -107,6 +107,15 @@ network-access:
       egress:
         - to: [keeper]
           ports: [2181]
+        # The udf-init container downloads the histogramQuantile function
+        # from SigNoz's GitHub releases each time the pod starts; GitHub
+        # redirects the download to its asset hosts.
+        - to:
+            - fqdns:
+                - github.com
+                - release-assets.githubusercontent.com
+                - objects.githubusercontent.com
+          ports: [443]
     keeper:
       selector:
         app.kubernetes.io/name: keeper
