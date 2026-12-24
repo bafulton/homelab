@@ -13,3 +13,17 @@ volsync:
       cpu: 10m
     limits:
       memory: 256Mi
+
+# The controller works through the API server, and SigNoz scrapes its
+# metrics. Mover pods run in each app's namespace and are not covered here.
+network-access:
+  workloads:
+    controller:
+      selector:
+        app.kubernetes.io/name: volsync
+      ingress:
+        - from: [metrics]
+          ports: [8443]
+      egress:
+        - to: [kube-apiserver]
+          ports: [6443]
