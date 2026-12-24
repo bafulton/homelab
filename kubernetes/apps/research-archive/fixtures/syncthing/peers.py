@@ -272,6 +272,8 @@ def scenarios(p):
     proc = p.setup("home", {"EXPECTED_DEVICE_ID": p.ids["university"]})
     record(proc.returncode == 1 and "refusing: identity" in proc.stderr, "a different identity is refused")
     run("docker", "volume", "create", f"{PREFIX}-spare")
+    run("docker", "run", "--rm", "-v", f"{PREFIX}-spare:/vol", "python:3.15-alpine",
+        "chown", OWNER, "/vol")
     spare = dict(p.rendered["home"]["containers"]["setup"])
     proc = run("docker", "run", "--rm", "--network", "none",
                *[a.replace(f"src={p.volume('home')},dst=/state", f"src={PREFIX}-spare,dst=/state")
