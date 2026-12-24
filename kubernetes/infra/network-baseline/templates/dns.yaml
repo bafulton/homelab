@@ -73,3 +73,11 @@ spec:
         - ports:
             - port: "6443"
               protocol: TCP
+    # A late answer from the host resolver, after the query timed out, finds
+    # its socket closed, and the kernel replies port unreachable.
+    - toEntities:
+        - host
+      icmps:
+        - fields:
+            - type: 3
+              family: IPv4

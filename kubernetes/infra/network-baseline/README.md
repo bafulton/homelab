@@ -9,7 +9,7 @@ until they declare their own access. Cilium's enforcement mode lives in the
 | --- | --- |
 | `baseline-default-deny` | Every endpoint is denied in both directions unless another policy allows the traffic |
 | `baseline-dns` | Every pod may query kube-dns on UDP/TCP 53. This is the cluster's only DNS allowance; network-access adds a matching DNS proxy rule for workloads with `fqdns` peers |
-| `baseline-kube-dns` | kube-dns accepts queries from the whole cluster, forwards to Talos's host DNS, and watches the API server |
+| `baseline-kube-dns` | kube-dns accepts queries from the whole cluster, forwards to Talos's host DNS (and may answer its late replies with ICMP port unreachable), and watches the API server |
 | `baseline-cilium-health` | Each node's cilium-health endpoint probes the other nodes |
 | `temporary-<namespace>[-n]` | Allow-all, in both directions, for the workloads listed in `values.yaml` |
 
