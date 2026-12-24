@@ -56,7 +56,7 @@ is the right one, mounted and healthy. Every consumer pod:
 4. mounts the data claim only through a `subPath` for each folder it listed,
 5. defines no liveness probe (readiness probes are fine), so kubelet never
    replaces a frozen process with a fresh one, and
-6. is pinned with `{{ include "research-archive.placement" (dict "root" $ "site" "<site>") }}`
+6. is pinned (by node and by the drive-ready label) with `{{ include "research-archive.placement" (dict "root" $ "site" "<site>") }}`
    and declares its network path to `kube-apiserver` on 6443.
 
 `templates/guard-test.yaml` is the reference consumer.
@@ -113,6 +113,30 @@ After Talos has formatted and mounted a new drive:
    `data/`, the directories, the folder markers and their ownership, then
    writes `.archive-identity` and enables the site in the latch. Check its
    logs, then remove `initialize`.
+
+### Recover a replugged drive
+
+When a drive was unplugged and is plugged back into the same node, run:
+
+```bash
+talos/scripts/recover-archive-drive.sh <site>     # home or university
+```
+
+Talos never notices a vanished drive. It keeps its volume "ready" on the
+dead device, and the replugged drive returns under a new name. The script:
+
+1. Checks that the drive is back and that the node's live config matches Git.
+2. Releases the dead mount: it removes the node's `archive.homelab.io/drive=ready`
+   label, which every archive pod requires, and deletes the site's pods.
+3. Removes the `archive` volume from the live config and re-applies the
+   generated one, so Talos reopens the drive with its node key.
+4. Runs the guard's check (same filesystem, markers, no recorded errors).
+5. Re-enables the site and restores the label, so the pods start again.
+
+It needs no reboot. It recovers only a site tripped by the lost drive, and
+only when the same, undamaged drive is back. Anything else stops with the
+label removed and the latch untouched. The writes from the last ~40 s before
+the unplug are lost: the Btrfs commit window plus the time to trip.
 
 ### Re-enable a tripped site
 

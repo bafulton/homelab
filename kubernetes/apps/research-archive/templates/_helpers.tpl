@@ -30,13 +30,16 @@
 
 {{/*
 Pin a pod to a site's node and keep it there through a partition from the
-control plane.
+control plane. The node's archive.homelab.io/drive=ready label gates every
+pod that mounts the drive: talos/scripts/recover-archive-drive.sh removes it
+while a replugged drive is reopened, so no pod can hold the dead mount.
 Input: dict with root (the chart context) and site (its name).
 */}}
 {{- define "research-archive.placement" -}}
 {{- $site := index .root.Values.sites .site -}}
 nodeSelector:
   kubernetes.io/hostname: {{ $site.node }}
+  archive.homelab.io/drive: ready
 tolerations:
   - key: node.kubernetes.io/unreachable
     operator: Exists
