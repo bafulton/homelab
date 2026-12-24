@@ -45,7 +45,7 @@ temporaryExceptions:
     serviceAccounts: [opentofu-tofu-controller, source-controller, tf-runner]
   signoz:
     dnsVisibility: true
-    serviceAccounts: [signoz, signoz-clickhouse, signoz-clickhouse-operator, signoz-dashboard-sync, signoz-db-backup-label, signoz-k8s-infra-otel-agent, signoz-k8s-infra-otel-deployment, signoz-otel-collector]
+    serviceAccounts: [signoz, signoz-clickhouse, signoz-clickhouse-operator, signoz-clickhouse-operator-upgrade, signoz-dashboard-sync, signoz-db-backup-label, signoz-k8s-infra-otel-agent, signoz-k8s-infra-otel-deployment, signoz-otel-collector]
     selectors:
       - clickhouse-keeper.altinity.com/app: "chop"  # StatefulSet/chk-signoz-keeper-cluster-0-0
         clickhouse-keeper.altinity.com/chk: "signoz-keeper"
