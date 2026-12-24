@@ -38,10 +38,12 @@ gateway-route:
       service:
         name: home-assistant
         port: 80
+      # Home Assistant advertises its own _home-assistant._tcp record, with the
+      # TXT fields (uuid, version, internal_url) the companion apps need, so
+      # this publishes only the browser-facing _http._tcp entry.
       mdns:
         name: Home Assistant
         types:
-          - type: _home-assistant._tcp
           - type: _http._tcp
 
     # HTTPS is accepted for browser upgrades, then returns to the existing HTTP URL.
