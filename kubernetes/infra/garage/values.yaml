@@ -175,6 +175,61 @@ gateway-route:
       service:
         name: garage-webui
         port: 3909
+      # The admin gateway reaches the web UI behind the Service's port 3909.
+      backends:
+        - selector:
+            app.kubernetes.io/name: garage
+            app.kubernetes.io/component: webui
+          ports: [3909]
+
+# Who reaches Garage. Its S3 API (3900) serves Longhorn's backups (the
+# manager and the instance managers' replicas), etcd-backup in kube-system and
+# Gameplane's backup jobs. VolSync's movers in every app namespace are a direct
+# policy in templates/, since network-access names one namespace per peer.
+# The web UI uses the S3 and admin (3903) APIs. The configure hook carries
+# the server's labels and drives it over RPC (3901) and the admin API. The
+# server watches the API server for its peers (kubernetes_discovery).
+network-access:
+  workloads:
+    server:
+      selector:
+        app.kubernetes.io/name: garage
+        app.kubernetes.io/component: garage
+      ingress:
+        - from: [server]
+          ports: [3901, 3903]
+        - from: [webui]
+          ports: [3900, 3903]
+        - from:
+            - pods:
+                namespace: longhorn
+                selector:
+                  app: longhorn-manager
+            - pods:
+                namespace: longhorn
+                selector:
+                  longhorn.io/component: instance-manager
+            - pods:
+                namespace: kube-system
+                selector:
+                  app.kubernetes.io/name: etcd-backup
+            - pods:
+                namespace: gameplane-games
+                selector:
+                  app.kubernetes.io/name: gameplane-backup-restore
+          ports: [3900]
+      egress:
+        - to: [server]
+          ports: [3901, 3903]
+        - to: [kube-apiserver]
+          ports: [6443]
+    webui:
+      selector:
+        app.kubernetes.io/name: garage
+        app.kubernetes.io/component: webui
+      egress:
+        - to: [server]
+          ports: [3900, 3903]
 
 # Image for templates/permissions-fix.yaml. Kept here, not in the template,
 # because Renovate reads values.yaml but not templates/.
