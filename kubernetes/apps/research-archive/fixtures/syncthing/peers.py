@@ -193,7 +193,7 @@ class Peers:
                    "sh", "-c", script, check=check)
 
     def api(self, site, path, method="GET"):
-        out = self.sh(site, f'curl -fsS -m 5 -X {method} -H "X-API-Key: $(cat /state/apikey)" '
+        out = self.sh(site, f'curl -fsS -m 5 -X {method} -H "X-API-Key: $(cat /state/home/apikey)" '
                             f'"http://127.0.0.1:8384{path}"').stdout
         return json.loads(out) if out.strip() else {}
 
@@ -257,6 +257,14 @@ def scenarios(p):
         p.start(site)
     for site in SITES:
         record(p.api(site, "/rest/system/status")["myID"] == p.ids[site], f"{site}: runs as its recorded device")
+    # The guard reads every guarded folder's marker as root with only the
+    # archive group and no capabilities; Syncthing must not take that away.
+    for site in SITES:
+        markers = [f"/vol/{e['path']}/.archive-folder" for e in p.values["directories"]]
+        proc = run("docker", "run", "--rm", "--user", "0:3000", "--cap-drop", "ALL",
+                   "-v", f"{p.volume(site)}:/vol:ro", "python:3.15-alpine", "cat", *markers, check=False)
+        record(proc.returncode == 0, f"{site}: the guard can still read every folder marker",
+               proc.stderr.strip()[:120])
     p.stop("university")
     p.start("university")
     record(p.api("university", "/rest/system/status")["myID"] == p.ids["university"],
@@ -264,6 +272,8 @@ def scenarios(p):
     proc = p.setup("home", {"EXPECTED_DEVICE_ID": p.ids["university"]})
     record(proc.returncode == 1 and "refusing: identity" in proc.stderr, "a different identity is refused")
     run("docker", "volume", "create", f"{PREFIX}-spare")
+    run("docker", "run", "--rm", "-v", f"{PREFIX}-spare:/vol", "python:3.15-alpine",
+        "chown", OWNER, "/vol")
     spare = dict(p.rendered["home"]["containers"]["setup"])
     proc = run("docker", "run", "--rm", "--network", "none",
                *[a.replace(f"src={p.volume('home')},dst=/state", f"src={PREFIX}-spare,dst=/state")

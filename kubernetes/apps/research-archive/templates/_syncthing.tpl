@@ -164,8 +164,11 @@ setup.sh: |
   #!/bin/sh
   # Verify this site's Syncthing identity (creating it only on first
   # start), then install the managed configuration and ignore patterns.
+  # Syncthing keeps its home at 0700, so it lives in a subdirectory and the
+  # guarded state folder keeps the archive group's access.
   set -eu
-  home=/state
+  home=/state/home
+  mkdir -p -m 0700 "$home"
   if [ ! -s "$home/cert.pem" ] || [ ! -s "$home/key.pem" ]; then
     if [ -n "$EXPECTED_DEVICE_ID" ]; then
       echo "refusing: $home holds no identity, but syncthing.sites.$SITE.deviceID is set." \

@@ -167,7 +167,9 @@ a run as complete only by the collector's own completion marker.
 ### Identity and addresses
 
 Each device's certificate, index and API key live on its own drive in
-`data/state/syncthing`, so the index always describes the data beside it.
+`data/state/syncthing/home`, so the index always describes the data beside
+it. Syncthing keeps that directory at mode 0700, so it sits below the
+guarded `state/syncthing` folder, which keeps the archive group's access.
 `syncthing.sites.<site>.deviceID` records the identity. A pod whose identity
 differs, or whose drive holds none, refuses to start.
 
@@ -189,7 +191,7 @@ The REST API and GUI listen on `127.0.0.1:8384` inside the pod, so only an
 administrator who can port-forward or exec in this namespace reaches them:
 
 ```bash
-kubectl -n research-archive exec deploy/research-archive-syncthing-<site> -c syncthing -- cat /state/apikey
+kubectl -n research-archive exec deploy/research-archive-syncthing-<site> -c syncthing -- cat /state/home/apikey
 kubectl -n research-archive port-forward deploy/research-archive-syncthing-<site> 8384
 ```
 
