@@ -57,3 +57,21 @@ coredns:
                                 )
 
         @       60 IN A 100.127.36.22
+
+# Researchers reach the resolver only through its Tailscale proxy. It answers
+# from its zone file and forwards nothing, so it needs no egress.
+network-access:
+  workloads:
+    resolver:
+      selector:
+        app.kubernetes.io/name: coredns
+        app.kubernetes.io/instance: research-dns
+      ingress:
+        - from:
+            - pods:
+                namespace: tailscale
+                selector:
+                  tailscale.com/parent-resource: research-dns-tailscale
+                  tailscale.com/parent-resource-ns: research-dns
+                  tailscale.com/parent-resource-type: svc
+          ports: ["53/UDP", 53]

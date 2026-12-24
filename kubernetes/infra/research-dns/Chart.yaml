@@ -9,3 +9,6 @@ dependencies:
   - name: coredns
     version: 1.50.10
     repository: https://coredns.github.io/helm
+  - name: network-access
+    version: 1.0.0
+    repository: file://../../../charts/network-access
