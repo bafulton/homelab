@@ -390,9 +390,8 @@ dedicated documents (`KubeletConfig`, `KubeNodeConfig`, `ResolverConfig`,
 Cluster networking already uses `KubeNetworkConfig` in `patches/all.yaml`.
 That patch deletes the conflicting legacy `cluster.network` section.
 The control plane omits `KubeFlannelCNIConfig` and disables kube-proxy.
-[Bootstrap](bootstrap.sh) installs Cilium before Argo CD. See the
-[recovery procedure](../kubernetes/infra/cilium/cutover.md#reverse-cilium-to-flannel)
-before changing CNI ownership.
+[Bootstrap](bootstrap.sh) installs Cilium before Argo CD. See
+[Cilium ownership](../kubernetes/infra/cilium/README.md#ownership).
 
 Revisit when Talos announces a removal date for the old fields, or when the new
 documents cover kubelet extra mounts. The migration then means translating every

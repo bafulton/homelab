@@ -29,10 +29,6 @@ its `values.yaml`:
 Nothing is generated at render time, so both paths produce identical objects.
 `tests/check.sh` enforces that.
 
-Argo CD now reconciles Cilium automatically. The [migration record](cutover.md)
-covers the staged handoff from Flannel, the temporary settings and the
-[staged rollback](cutover.md#reverse-cilium-to-flannel).
-
 ## Configuration notes
 
 - **API access.** The agent and operator reach the API through KubePrism
@@ -244,4 +240,6 @@ digests with it. Before merging:
    for native routing, kube-proxy replacement and socket LB changes.
 2. Run `bash kubernetes/infra/cilium/tests/check.sh` from the repository root.
 3. After the sync, check `cilium-dbg status` on each agent and run
-   `scripts/network-isolation`.
+   `scripts/network-isolation`. Expect `Kubernetes: Ok`,
+   `KubeProxyReplacement: True`, `Routing: Network: Native Host: Legacy` and
+   `Masquerading: IPTables`.

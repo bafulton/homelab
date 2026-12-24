@@ -2,9 +2,8 @@
 
 [Cilium](../cilium/README.md) installs this chained plugin on every node.
 Its init container copies the binary before publishing `05-cilium.conflist`.
-The plugin runs once after `cilium-cni`. This separate chart keeps the
-Flannel-only admission policy available for [rollback](../cilium/cutover.md#reverse-cilium-to-flannel).
-It does not modify Cilium pods.
+The plugin runs once after `cilium-cni`. This separate chart holds the
+Flannel-only admission policy. It does not modify Cilium pods.
 The plugin sets an MTU for selected destinations while leaving the pod
 interface and default route unchanged. Linux can then fragment ordinary
 UDP datagrams before they reach a smaller link. A socket that forbids
@@ -129,7 +128,7 @@ provides its own hostPath because some Talos manifests omit `cni-plugin`.
 The kubelet container cannot stat the host's `/opt/cni/bin`, so the installer
 checks the directory by writing to it.
 
-Keep the Flannel policy available during the rollback window. Cilium must install the binary
+Cilium must install the binary
 before publishing the Cilium conflist and append the plugin configuration
 once after `cilium-cni` via `cni.configMap`. Recheck Service translation,
 routing and fragment handling on the selected release.

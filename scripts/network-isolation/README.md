@@ -1,6 +1,6 @@
 # Homelab connectivity check
 
-Run from the repository root with Python 3 and kubectl. Use the same command before and after the Cilium cutover.
+Run from the repository root with Python 3 and kubectl.
 
 ```sh
 python3 scripts/network-isolation/check.py --context homelab
