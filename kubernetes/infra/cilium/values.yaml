@@ -41,15 +41,14 @@ cilium:
   # gmktec) plus tailscale0. Cilium attaches to the device that holds each
   # node's IP.
   devices: [enp1s0, end0, enp0s6, eno1, tailscale0]
-  # NodePorts answer only on the five node InternalIPs, never on the
-  # university or OCI underlay addresses. Update when a node IP changes.
+  # NodePorts answer on the home LAN and the tailnet, where every node
+  # InternalIP lives, and never on the OCI underlay or a remote site's
+  # network. Ranges rather than addresses, so a new DHCP lease or a new node
+  # needs no edit.
   nodePort:
     addresses:
-      - 192.168.1.86/32   # beelink
-      - 192.168.1.84/32   # rpi5
-      - 192.168.1.154/32  # gmktec
-      - 100.70.43.110/32  # ocifree
-      - 100.93.4.84/32    # research
+      - 192.168.1.0/24    # home LAN: beelink, rpi5, gmktec
+      - 100.64.0.0/10     # tailnet: ocifree, research
 
   # Full kube-proxy replacement. The agent reaches the API through KubePrism,
   # so it does not depend on Service forwarding it provides itself.
