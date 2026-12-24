@@ -31,9 +31,6 @@ temporaryExceptions:
     serviceAccounts: [argocd-application-controller, argocd-applicationset-controller, argocd-notifications-controller, argocd-redis-secret-init, argocd-repo-server, argocd-server]
     selectors:
       - app.kubernetes.io/name: "argocd-redis"  # Deployment/argocd-redis
-  cert-manager:
-    dnsVisibility: true
-    serviceAccounts: [cert-manager, cert-manager-cainjector, cert-manager-webhook]
   cloudflared:
     dnsVisibility: true
     selectors:
