@@ -97,10 +97,6 @@ temporaryExceptions:
     serviceAccounts: [nvidia-device-plugin-service-account]
   opentofu:
     serviceAccounts: [opentofu-tofu-controller, source-controller, tf-runner]
-  pocket-id:
-    dnsVisibility: true
-    selectors:
-      - app.kubernetes.io/name: "pocket-id"  # Deployment/pocket-id
   reloader:
     serviceAccounts: [reloader-reloader]
   research-dns:

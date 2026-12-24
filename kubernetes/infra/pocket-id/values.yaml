@@ -38,6 +38,14 @@ gateway-route:
       service:
         name: pocket-id
         port: 80
+      # Every sign-in reaches Pocket ID through the apps gateway, including
+      # the apps' own OIDC calls, which go out to the public name. It makes
+      # no outbound connections: analytics and version checks are off, and
+      # it sends no email.
+      backends:
+        - selector:
+            app.kubernetes.io/name: pocket-id
+          ports: [1411]
 
 # SQLite database and uploaded logos. Every account lives here, so it is a
 # replicated `config` volume with nightly snapshots and an off-node backup.
