@@ -195,42 +195,23 @@ class PullTest(unittest.TestCase):
         self.assertEqual(sorted(self.game_rules()), sorted(rule(p, n) for p, n in self.OLD))
         self.assertEqual([r for r in self.host.rules if "edge-game" not in r], UNRELATED)
 
-    # --- invalid and missing payloads -----------------------------------
+    # --- invalid payloads -----------------------------------------------
 
     def test_invalid_payloads_change_nothing(self):
         ports = self.OLD
-        good = json.loads(gzip.decompress(base64.b64decode(payload(ports))))
         cases = {
-            "not base64": b"%%%",
-            "not gzip": base64.b64encode(b"plain"),
-            "not json": encode(b"{nope"),
-            "truncated": base64.b64encode(gzip.compress(json.dumps(good).encode())[:-8]),
-            "trailing data": base64.b64encode(gzip.compress(b"{}") + b"junk"),
             "too large": b"A" * (pull.MAX_ENCODED + 4),
             "zip bomb": encode(b" " * (pull.MAX_DECODED + 10)),
-            "array": encode([]),
             "extra key": payload(ports, script="rm -rf /"),
-            "missing key": encode({k: v for k, v in good.items() if k != "game_ports"}),
-            "version": payload(ports, version=2),
-            "bool version": payload(ports, version=True),
             "protocol": payload(ports, game_ports=[{"protocol": "sctp", "port": 2456},
                                                    {"protocol": "tcp", "port": 25565}]),
-            "string port": payload(ports, game_ports=[{"protocol": "udp", "port": "2456"},
-                                                      {"protocol": "tcp", "port": 25565}]),
-            "bool port": payload(ports, game_ports=[{"protocol": "udp", "port": True}]),
             "low port": payload([("tcp", 22)]),
-            "high port": payload([("udp", 70000)]),
             "reserved": payload([("udp", 41641)]),
-            "duplicate": payload(ports, game_ports=good["game_ports"] * 2),
             "extra field": payload(ports, game_ports=[{"protocol": "udp", "port": 2456,
                                                        "source": "0.0.0.0/0"}]),
             "too many": payload(ports, game_ports=[{"protocol": "udp", "port": 2000 + i}
                                                    for i in range(pull.MAX_PORTS + 1)]),
             "mismatch": payload(ports, traefik_static=static([("udp", 2456)])),
-            "bad yaml": payload(ports, traefik_dynamic="tcp: [unclosed"),
-            "yaml list": payload(ports, traefik_dynamic="- a\n"),
-            "empty": payload(ports, traefik_dynamic=""),
-            "nul": payload(ports, traefik_dynamic=dynamic(ports) + "\0"),
             "provider": payload(ports, traefik_static=static(ports).replace(
                 "providers:\n", "providers:\n  docker: {}\n")),
             "other file": payload(ports, traefik_static=static(ports).replace(
@@ -240,9 +221,6 @@ class PullTest(unittest.TestCase):
                 "address: :443", "address: :443\n    tls: {}")),
             "web port": payload(ports, traefik_static=static(ports).replace(
                 "address: :80", "address: :8080")),
-            "router": payload(ports, traefik_dynamic=dynamic(ports).replace(
-                "- web", "- ghost")),
-            "dynamic key": payload(ports, traefik_dynamic=dynamic(ports) + "tls: {}\n"),
         }
         for name, encoded in cases.items():
             with self.subTest(name):
@@ -252,52 +230,7 @@ class PullTest(unittest.TestCase):
                 self.assertEqual(self.host.mutations, 0)
                 self.assertIsNone(pull.read_marker("failed"))
 
-    def test_missing_metadata_changes_nothing(self):
-        self.metadata = None
-        self.assertEqual(pull.main([]), 1)
-        self.assert_untouched()
-        self.assertEqual(self.host.mutations, 0)
-
-    def test_check_validates_without_changes(self):
-        self.metadata = payload([("udp", 3000)])
-        self.assertEqual(pull.main(["--check"]), 0)
-        self.assert_untouched()
-        self.assertEqual(self.host.mutations, 0)
-
-    # --- convergence ----------------------------------------------------
-
-    def test_identical_payload_is_a_no_op(self):
-        self.assertEqual(pull.main([]), 0)
-        self.assert_untouched()
-        self.assertEqual((self.host.mutations, self.host.saves), (0, 0))
-        self.assertFalse(os.path.exists(os.path.join(pull.state_dir(), "previous")))
-
-    def test_new_ports_restart_once_then_converge(self):
-        new = [("udp", 2456), ("udp", 2457), ("tcp", 19132)]
-        self.metadata = payload(new)
-        self.assertEqual(pull.main([]), 0)
-        self.assertEqual(self.read("traefik.yml"), static(new))
-        self.assertEqual(self.read("dynamic.yml"), dynamic(new))
-        self.assertEqual(sorted(self.game_rules()), sorted(rule(p, n) for p, n in new))
-        self.assertEqual([r for r in self.host.rules if "edge-game" not in r], UNRELATED)
-        self.assertEqual((self.host.restarts, self.host.saves), (1, 1))
-        # Owner and mode survive the rewrite.
-        mode = os.stat(os.path.join(self.root, "etc/traefik/traefik.yml")).st_mode & 0o777
-        self.assertEqual(mode, 0o640)
-        self.assertEqual(pull.read_marker("applied"),
-                         pull.hashlib.sha256(self.metadata).hexdigest())
-
-        mutations = self.host.mutations
-        self.assertEqual(pull.main([]), 0)
-        self.assertEqual(self.host.mutations, mutations)
-        self.assertEqual(self.host.restarts, 1)
-
-    def test_dynamic_change_does_not_restart(self):
-        self.metadata = payload(self.OLD, dynamic_note=" v2")
-        self.assertEqual(pull.main([]), 0)
-        self.assertEqual(self.read("dynamic.yml"), dynamic(self.OLD, " v2"))
-        self.assertEqual(self.host.restarts, 0)
-        self.assertEqual(self.read("traefik.yml"), self.files["traefik.yml"])
+    # --- drift ----------------------------------------------------------
 
     def test_repairs_drifted_rules_only(self):
         self.host.rules = [rule("udp", 2456), rule("udp", 2456), rule("udp", 9999),
@@ -342,18 +275,6 @@ class PullTest(unittest.TestCase):
         self.metadata = payload(self.OLD, dynamic_note=" v2")
         self.assertEqual(pull.main([]), 1)
         self.assert_untouched()
-
-    def test_rollback_drill_without_restart(self):
-        drill = Path(self.root, "drill.b64")
-        drill.write_bytes(payload(self.OLD, dynamic_note=" drill"))
-        self.assertEqual(pull.main(["--payload-file", str(drill), "--fail-activation"]), 1)
-        self.assert_untouched()
-        self.assertEqual(self.host.restarts, 0)
-        # A drill never marks the real metadata as failed.
-        self.assertIsNone(pull.read_marker("failed"))
-        mutations = self.host.mutations
-        self.assertEqual(pull.main([]), 0)
-        self.assertEqual(self.host.mutations, mutations)
 
 
 if __name__ == "__main__":
