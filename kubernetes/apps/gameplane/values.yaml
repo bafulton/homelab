@@ -198,6 +198,72 @@ gateway-route:
       service:
         name: gameplane-web
         port: 80
+      # The dashboard reaches the web pod only through the apps gateway.
+      backends:
+        - selector:
+            app.kubernetes.io/name: gameplane-web
+          ports: [8080]
+
+# Gameplane's control plane in gameplane-system (charts/network-access). The
+# chart's own policies cover the games namespace only, where they already
+# admit the API and operator below. The game pods' API server access is in
+# templates/apiserver-access.yaml.
+network-access:
+  workloads:
+    web:
+      selector:
+        app.kubernetes.io/name: gameplane-web
+      egress:
+        - to: [api]
+          ports: [8000]
+    api:
+      selector:
+        app.kubernetes.io/name: gameplane-api
+      ingress:
+        - from: [web]
+          ports: [8000]
+      egress:
+        - to: [kube-apiserver]
+          ports: [6443]
+        # Each server's agent and file browser, and the archive workers
+        # that export and receive backups.
+        - to:
+            - pods: &game-agents
+                namespace: gameplane-games
+                selector:
+                  app.kubernetes.io/name: gameplane-game
+            - pods: &game-files
+                namespace: gameplane-games
+                selector:
+                  app.kubernetes.io/name: gameplane-files
+          ports: [8090]
+        - to:
+            - pods:
+                namespace: gameplane-games
+                selector:
+                  gameplane.local/archive-worker: export
+            - pods:
+                namespace: gameplane-games
+                selector:
+                  gameplane.local/archive-worker: receive
+          ports: [9443]
+        # Pocket ID sign-in, and the official modules and themes on GHCR.
+        - to:
+            - fqdns:
+                - auth.fultonhuffman.com
+                - ghcr.io
+                - pkg-containers.githubusercontent.com
+          ports: [443]
+    operator:
+      selector:
+        app.kubernetes.io/name: gameplane-operator
+      egress:
+        - to: [kube-apiserver]
+          ports: [6443]
+        - to:
+            - pods: *game-agents
+            - pods: *game-files
+          ports: [8090]
 
 # The API's database. Every account and setting lives here, so it is a
 # replicated `config` volume with nightly snapshots and an off-node backup.
