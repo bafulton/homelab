@@ -13,6 +13,11 @@ spec:
     spec:
       backoffLimit: 0
       template:
+        metadata:
+          # A stable label for this job's network policy; Job pods otherwise
+          # carry only a per-run job name.
+          labels:
+            app.kubernetes.io/name: signoz-dashboard-sync
         spec:
           serviceAccountName: signoz-dashboard-sync
           restartPolicy: Never

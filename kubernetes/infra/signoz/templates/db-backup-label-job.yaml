@@ -49,6 +49,11 @@ spec:
   ttlSecondsAfterFinished: 300
   backoffLimit: 3
   template:
+    metadata:
+      # A stable label for this job's network policy; Job pods otherwise
+      # carry only a per-run job name.
+      labels:
+        app.kubernetes.io/name: signoz-db-backup-label
     spec:
       serviceAccountName: signoz-db-backup-label
       restartPolicy: Never
