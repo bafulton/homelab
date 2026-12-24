@@ -145,3 +145,49 @@ gateway-route:
     service:
       name: traefik-apps-dashboard
       port: 8080
+    # The admin gateway reaches this gateway's dashboard on 8080.
+    backends:
+    - selector:
+        app.kubernetes.io/name: traefik
+      ports: [8080]
+
+# Who reaches the apps gateway: LAN clients through the MetalLB address, which
+# keeps their own addresses (externalTrafficPolicy: Local), and host-network
+# clients on the nodes; tailnet clients and the OCI edge through the Tailscale
+# proxy for traefik-apps-tailscale; public traffic through the Cloudflare
+# tunnel's connector. SigNoz scrapes metrics on 9100. Each route's backends
+# render the gateway's egress to them; Home Assistant runs on the host
+# network, so its path is named here.
+network-access:
+  workloads:
+    gateway:
+      selector:
+        app.kubernetes.io/name: traefik
+      ingress:
+      - from:
+        - cidrs:
+          - cidr: 192.168.1.0/24   # the home LAN
+        - entities: [host, remote-node]
+        ports: [80, 443]
+      - from:
+        - pods:
+            namespace: tailscale
+            selector:
+              tailscale.com/parent-resource: traefik-apps-tailscale
+              tailscale.com/parent-resource-ns: traefik-apps
+              tailscale.com/parent-resource-type: svc
+        ports: [80, 8443]
+      - from:
+        - pods:
+            namespace: cloudflared
+            selector:
+              app: cloudflared
+        ports: [80]
+      - from: [metrics]
+        ports: [9100]
+      egress:
+      - to: [kube-apiserver]
+        ports: [6443]
+      - to:
+        - entities: [host, remote-node]
+        ports: [8123]   # Home Assistant
