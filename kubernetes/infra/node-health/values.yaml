@@ -33,3 +33,15 @@ bitwarden-secret:
     - name: healthchecks-ping-key
       data:
         ping-key: "bb1e5466-8bee-4a27-a2d5-b3e00030a9f8"
+
+# Each node's pinger reaches only healthchecks.io: pings to hc-ping.com and
+# check updates through the API at healthchecks.io.
+network-access:
+  workloads:
+    pinger:
+      selector:
+        app.kubernetes.io/name: node-health
+      egress:
+        - to:
+            - fqdns: [hc-ping.com, healthchecks.io]
+          ports: [443]
