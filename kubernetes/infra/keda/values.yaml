@@ -66,3 +66,53 @@ keda:
       limits:
         cpu: null
         memory: 256Mi
+
+# The operator polls Slurm's REST API for the worker ScaledObject and sends
+# its metrics to the SigNoz collector over OTLP. The metrics API server serves
+# the external metrics API and asks the operator for values over gRPC. The
+# API server calls it and the admission webhook, from beelink's tailnet
+# address when they run on a remote node.
+network-access:
+  workloads:
+    operator:
+      selector:
+        app.kubernetes.io/name: keda-operator
+      ingress:
+        - from: [metrics-apiserver]
+          ports: [9666]
+      egress:
+        - to: [kube-apiserver]
+          ports: [6443]
+        - to:
+            - pods:
+                namespace: slurm
+                selector:
+                  app.kubernetes.io/name: slurmrestd
+          ports: [6820]
+        - to:
+            - pods:
+                namespace: signoz
+                selector:
+                  app.kubernetes.io/name: signoz
+                  app.kubernetes.io/component: otel-collector
+          ports: [4318]
+    metrics-apiserver:
+      selector:
+        app.kubernetes.io/name: keda-operator-metrics-apiserver
+      ingress:
+        - from: [kube-apiserver, home-node-tailnet]
+          ports: [6443]
+      egress:
+        - to: [operator]
+          ports: [9666]
+        - to: [kube-apiserver]
+          ports: [6443]
+    webhooks:
+      selector:
+        app.kubernetes.io/name: keda-admission-webhooks
+      ingress:
+        - from: [kube-apiserver, home-node-tailnet]
+          ports: [9443]
+      egress:
+        - to: [kube-apiserver]
+          ports: [6443]
