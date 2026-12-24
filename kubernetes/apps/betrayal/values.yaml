@@ -100,6 +100,13 @@ gateway-route:
           backendRefs:
             - name: betrayal
               port: 80
+      # Players reach the game only through the apps gateway, after the
+      # sign-in check. The server makes no outbound connections: rooms live
+      # in its memory and reports go to its own volume.
+      backends:
+        - selector:
+            app.kubernetes.io/name: betrayal
+          ports: [4174]
 
 bitwarden-secret:
   secrets:

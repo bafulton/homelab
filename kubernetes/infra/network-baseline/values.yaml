@@ -30,10 +30,6 @@ temporaryExceptions:
     serviceAccounts: [argocd-application-controller, argocd-applicationset-controller, argocd-notifications-controller, argocd-redis-secret-init, argocd-repo-server, argocd-server]
     selectors:
       - app.kubernetes.io/name: "argocd-redis"  # Deployment/argocd-redis
-  betrayal:
-    dnsVisibility: true
-    selectors:
-      - app.kubernetes.io/name: "betrayal"  # Deployment/betrayal
   cert-manager:
     serviceAccounts: [cert-manager, cert-manager-cainjector, cert-manager-webhook]
   cloudflared:
