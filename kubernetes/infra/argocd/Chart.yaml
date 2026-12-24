@@ -14,3 +14,6 @@ dependencies:
   - name: bitwarden-secret
     version: 1.0.0
     repository: file://../../../charts/bitwarden-secret
+  - name: network-access
+    version: 1.0.0
+    repository: file://../../../charts/network-access

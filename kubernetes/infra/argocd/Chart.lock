@@ -8,5 +8,8 @@ dependencies:
 - name: bitwarden-secret
   repository: file://../../../charts/bitwarden-secret
   version: 1.0.0
-digest: sha256:b8861d1bba719652047fc54eec93d0c91b702b2c9d8e838b7308025a1deb9f5e
-generated: "2026-12-24T12:17:12.428708669Z"
+- name: network-access
+  repository: file://../../../charts/network-access
+  version: 1.0.0
+digest: sha256:e8054d6910f4628cdde96d88da519fc83efa8b86becd9a0c519ad0cddd1d4dbf
+generated: "2026-12-24T09:48:29.386108-05:00"
