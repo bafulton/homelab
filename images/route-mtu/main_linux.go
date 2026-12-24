@@ -1,8 +1,7 @@
-// route-mtu runs once as a Flannel installer, then as a chained CNI plugin.
+// route-mtu runs once as an installer, then as a chained CNI plugin.
 package main
 
 import (
-	"bytes"
 	"encoding/json"
 	"fmt"
 	"io"
@@ -24,10 +23,6 @@ type config struct {
 	Type       string          `json:"type"`
 	Routes     []destination   `json:"routes"`
 	PrevResult json.RawMessage `json:"prevResult,omitempty"`
-
-	// Keep reading v1.0 drop-ins while the binary and config roll out separately.
-	MTU          *int     `json:"mtu,omitempty"`
-	Destinations []string `json:"destinations,omitempty"`
 }
 
 func parse(data []byte) (config, []netlink.Route, error) {
@@ -37,14 +32,6 @@ func parse(data []byte) (config, []netlink.Route, error) {
 	}
 	if c.Type != plugin {
 		return c, nil, fmt.Errorf("expected type %s", plugin)
-	}
-	if c.MTU != nil || c.Destinations != nil {
-		if c.Routes != nil || c.MTU == nil || len(c.Destinations) == 0 {
-			return c, nil, fmt.Errorf("use either routes or the legacy mtu and destinations pair")
-		}
-		for _, cidr := range c.Destinations {
-			c.Routes = append(c.Routes, destination{CIDR: cidr, MTU: *c.MTU})
-		}
 	}
 	if len(c.Routes) == 0 {
 		return c, nil, fmt.Errorf("expected at least one IPv4 route")
@@ -90,7 +77,7 @@ func publish(path string, mode os.FileMode, src io.Reader) error {
 
 func main() {
 	if len(os.Args) == 3 && os.Args[1] == "install" {
-		if err := install("/host/bin", "/host/net.d/cbr0", []byte(os.Args[2])); err != nil {
+		if err := install("/host/bin", []byte(os.Args[2])); err != nil {
 			fmt.Fprintln(os.Stderr, err)
 			os.Exit(1)
 		}
@@ -99,7 +86,10 @@ func main() {
 	runCNI()
 }
 
-func install(bin, dir string, data []byte) error {
+// Validate the configuration the conflist will carry, so a bad one fails the
+// init container instead of every pod's network setup, then copy this binary
+// into the CNI plugin directory.
+func install(bin string, data []byte) error {
 	if _, _, err := parse(data); err != nil {
 		return err
 	}
@@ -108,11 +98,5 @@ func install(bin, dir string, data []byte) error {
 		return err
 	}
 	defer self.Close()
-	if err := publish(filepath.Join(bin, plugin), 0755, self); err != nil {
-		return err
-	}
-	if err := os.MkdirAll(dir, 0755); err != nil {
-		return err
-	}
-	return publish(filepath.Join(dir, plugin+".conf"), 0644, bytes.NewReader(data))
+	return publish(filepath.Join(bin, plugin), 0755, self)
 }
