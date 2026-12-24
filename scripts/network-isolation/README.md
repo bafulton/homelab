@@ -6,7 +6,7 @@ Run from the repository root with Python 3 and kubectl. Use the same command bef
 python3 scripts/network-isolation/check.py --context homelab
 ```
 
-The default run starts one client, one server and one ClusterIP per node on beelink, rpi5, ocifree and research. Each client resolves the Kubernetes Service name, then contacts every server over its pod IP and Service IP. This gives 64 TCP connect and connected UDP echo checks including same-node paths. The 1350-byte UDP payload exercises the smaller 1280-byte remote routes. A failed check identifies the source, destination and protocol. An allowed connection gets one retry.
+The default run starts one client, one server and one ClusterIP per node on beelink, gmktec, rpi5, ocifree and research. Each client resolves the Kubernetes Service name, then contacts every server over its pod IP and Service IP. This gives 100 TCP connect and connected UDP echo checks including same-node paths. The 1350-byte UDP payload exercises the smaller 1280-byte remote routes. A failed check identifies the source, destination and protocol. An allowed connection gets one retry.
 
 Use `--nodes beelink research` for a smaller run or `--image` to supply a multi-architecture Python 3 image. The script uses kubectl to create a unique restricted namespace, apply test-only NetworkPolicies, start pods without API credentials and exec the probes. It requests namespace deletion on exit. After a hard interruption, check the printed namespace and delete only that run's namespace.
 

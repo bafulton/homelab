@@ -128,7 +128,7 @@ def execute(args):
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--context", required=True)
-    parser.add_argument("--nodes", nargs="+", default=["beelink", "rpi5", "ocifree", "research"])
+    parser.add_argument("--nodes", nargs="+", default=["beelink", "gmktec", "rpi5", "ocifree", "research"])
     parser.add_argument("--image", default="python:3.13-alpine")
     parser.add_argument("--enforce", action="store_true", help="also expect isolated TCP drops")
     args = parser.parse_args()
