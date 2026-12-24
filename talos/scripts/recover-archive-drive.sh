@@ -78,7 +78,7 @@ fi
 echo "Drive is back as /dev/$PART; Talos still holds ${LOCATION:-no volume}"
 
 step "Checking the live machine config against Git"
-(cd "$TALOS_DIR" && echo n | ./generate-configs.sh >/dev/null)
+GEN=$(cd "$TALOS_DIR" && echo n | ./generate-configs.sh 2>&1) || { echo "$GEN" >&2; fail "generate-configs.sh failed"; }
 CONFIG="$TALOS_DIR/clusterconfig/homelab-$NODE.yaml"
 DRIFT=$(talos apply-config --mode=no-reboot --dry-run -f "$CONFIG" 2>&1 \
   | grep -E '^[+-]' | grep -v -E '^(\+\+\+|---)' || true)
@@ -104,13 +104,14 @@ step "Reopening the drive through Talos"
 DELETE=$(mktemp)
 trap 'rm -f "$DELETE"' EXIT
 printf 'apiVersion: v1alpha1\nkind: UserVolumeConfig\nname: archive\n$patch: delete\n' > "$DELETE"
-talos patch machineconfig --mode=no-reboot -p "@$DELETE" >/dev/null
+OUT=$(talos patch machineconfig --mode=no-reboot -p "@$DELETE" 2>&1) || { echo "$OUT" >&2; fail "could not remove the archive volume from the live config"; }
 SECONDS=0
 while talos get volumestatus "$VOLUME" >/dev/null 2>&1 || talos get mountstatus "$VOLUME" >/dev/null 2>&1; do
   (( SECONDS < TIMEOUT )) || fail "Talos did not release $VOLUME in ${TIMEOUT}s; re-apply $CONFIG after inspecting"
   sleep 5
 done
-talos apply-config --mode=no-reboot -f "$CONFIG" >/dev/null
+OUT=$(talos apply-config --mode=no-reboot -f "$CONFIG" 2>&1) \
+  || { grep -v -i -E 'passphrase|secret|token|key:|crt:' <<<"$OUT" >&2; fail "could not re-apply $CONFIG"; }
 SECONDS=0
 until [[ "$(talos get volumestatus "$VOLUME" -o jsonpath='{.spec.phase}' 2>/dev/null)" == ready ]] \
   && talos get mountstatus "$VOLUME" >/dev/null 2>&1; do
@@ -124,7 +125,7 @@ echo "Mounted /var/mnt/archive from $LOCATION"
 step "Verifying it is the same, undamaged drive"
 CHECK=research-archive-recover-check-$SITE
 kube -n "$NS" delete pod "$CHECK" --ignore-not-found >/dev/null
-kube -n "$NS" apply -f - >/dev/null <<EOF
+kube -n "$NS" apply -f - >/dev/null 2>&1 <<EOF
 apiVersion: v1
 kind: Pod
 metadata:
