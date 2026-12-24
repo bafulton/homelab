@@ -9,16 +9,16 @@
 # site's consumers start only after its drive passes the guard.
 sites:
   home:
-    enabled: false
+    enabled: true
     node: gmktec
     # The Btrfs filesystem UUID, from `talosctl get discoveredvolumes` once
     # Talos has formatted the drive. The guard refuses any other filesystem.
-    filesystemUUID: ""
+    filesystemUUID: 75b2348d-dd01-4bd4-97a7-759a1aa73213
     # One-time initializer for a blank drive: set to a new token to run it
     # once, then remove. It refuses any drive that is not empty.
-    initialize: ""
+    initialize: first
     # A small guarded writer for validating the guard on this site.
-    guardTest: false
+    guardTest: true
   university:
     enabled: true
     node: research
