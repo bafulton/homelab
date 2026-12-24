@@ -50,6 +50,12 @@ gateway-route:
       service:
         name: yak-shave
         port: 80
+      # The apps gateway reaches Caddy behind the Service's port 80. This is
+      # the blog's only path: it serves static files and connects to nothing.
+      backends:
+        - selector:
+            app.kubernetes.io/name: yak-shave
+          ports: [8080]
     # www exists because the wildcard CNAME answers for it; without a route of
     # its own Traefik would 404. Redirect rather than serve, so there is one
     # canonical host.

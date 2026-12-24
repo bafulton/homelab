@@ -26,10 +26,11 @@ cilium app's Network policy section shows how to read Hubble's verdicts.
   where they have their own, otherwise by a label selector. A pod that matches
   neither, such as a new Deployment running as `default` in a listed
   namespace, is denied like any new workload.
-- **Workloads with complete policies of their own** have no exception:
-  oauth2-proxy (from its shared chart), kube-dns (this baseline), Hubble (the
-  `hubble` app), and `gameplane-games`, which Gameplane's own default deny and
-  allow rules isolate.
+- **Workloads with complete policies of their own** have no exception: any
+  workload `temporaryExceptions` does not name. Their apps declare their
+  access with network-access, or ship complete policies as kube-dns (this
+  baseline) and `gameplane-games` (Gameplane's own default deny and allow
+  rules) do.
 - **Host-network pods** are not Cilium endpoints, so no pod policy applies to
   them. They are trusted node infrastructure: the Cilium agent and operator,
   `subnet-route`, MetalLB's speaker and FRR, node-exporter, the mDNS

@@ -156,9 +156,6 @@ temporaryExceptions:
     serviceAccounts: [slurm-node-hook, tuppr]
   volsync-system:
     serviceAccounts: [volsync]
-  yak-shave:
-    selectors:
-      - app.kubernetes.io/name: "yak-shave"  # Deployment/yak-shave
 
 signoz-alerts:
   alerts:
