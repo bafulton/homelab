@@ -8,3 +8,6 @@ dependencies:
   - name: metrics-server
     version: 3.14.0
     repository: https://kubernetes-sigs.github.io/metrics-server/
+  - name: network-access
+    version: 1.0.0
+    repository: file://../../../charts/network-access
