@@ -1,0 +1,63 @@
+name: Regression tests
+
+# Offline suites for scripts whose failures are silent and costly on real
+# nodes: reboots, taints, host routes, mDNS records, the public edge's
+# firewall and OpenTofu state isolation.
+on:
+  pull_request:
+    paths:
+      - 'talos/scripts/**'
+      - 'talos/cluster.yaml'
+      - 'kubernetes/infra/cluster-maintenance/**'
+      - 'kubernetes/infra/subnet-route-steering/**'
+      - 'images/mdns-advertiser/**'
+      - 'opentofu/oci-forwarder/**'
+      - 'opentofu/workspace'
+      - 'opentofu/test_workspace.py'
+      - '.github/workflows/regression-tests.yaml'
+  push:
+    branches: [main]
+    paths:
+      - 'talos/scripts/**'
+      - 'talos/cluster.yaml'
+      - 'kubernetes/infra/cluster-maintenance/**'
+      - 'kubernetes/infra/subnet-route-steering/**'
+      - 'images/mdns-advertiser/**'
+      - 'opentofu/oci-forwarder/**'
+      - 'opentofu/workspace'
+      - 'opentofu/test_workspace.py'
+      - '.github/workflows/regression-tests.yaml'
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: '3.15'
+      - run: python -m pip install 'PyYAML==6.0.3'
+      - uses: opentofu/setup-opentofu@v2
+        with:
+          tofu_version: v1.13.13
+          tofu_wrapper: false
+      - name: safe-reboot
+        if: ${{ !cancelled() }}
+        run: python -m unittest discover -s talos/scripts/tests -v
+      - name: cluster-maintenance
+        if: ${{ !cancelled() }}
+        run: python -m unittest discover -s kubernetes/infra/cluster-maintenance/tests -v
+      - name: subnet-route-steering
+        if: ${{ !cancelled() }}
+        run: python -m unittest discover -s kubernetes/infra/subnet-route-steering/tests -v
+      - name: mdns-advertiser
+        if: ${{ !cancelled() }}
+        run: python -m unittest discover -s images/mdns-advertiser -v
+      - name: edge-config-pull
+        if: ${{ !cancelled() }}
+        run: python -m unittest opentofu/oci-forwarder/test_edge_config_pull.py -v
+      - name: workspace state isolation
+        if: ${{ !cancelled() }}
+        run: python opentofu/test_workspace.py

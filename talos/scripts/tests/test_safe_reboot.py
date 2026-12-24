@@ -59,6 +59,8 @@ elif a[:2] == ["get", "volumes.longhorn.io"]:
     attached = case in ("detach_pending", "detach_timeout")
     count = sum(1 for line in log.read_text().splitlines() if "get volumes.longhorn.io" in line)
     out({"items":[{"metadata":{"name":"v"},"spec":{"nodeID":""},"status":{"currentNodeID":"beelink" if attached and (case == "detach_timeout" or count == 1) else "", "state":"detaching" if attached and (case == "detach_timeout" or count == 1) else "detached"}}]})
+elif a[:2] == ["get", "pods"] and "-l" in a:
+    out({"items":[]})  # No protected Slurm job pods.
 elif a[:2] == ["get", "pods"]:
     if case == "pod_api": fail()
     if case == "pod_parse": out("not-json"); sys.exit(0)
