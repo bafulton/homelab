@@ -35,9 +35,6 @@ temporaryExceptions:
     dnsVisibility: true
     selectors:
       - app: "cloudflared"  # Deployment/cloudflared
-  external-secrets:
-    dnsVisibility: true
-    serviceAccounts: [bitwarden-sdk-server, external-secrets, external-secrets-cert-controller, external-secrets-webhook]
   longhorn:
     dnsVisibility: true
     serviceAccounts: [longhorn-csi-service-account, longhorn-service-account, longhorn-support-bundle, longhorn-ui-service-account]
