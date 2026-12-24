@@ -245,10 +245,78 @@ EOF
   prune_routes "$routes_desired"
 }
 
-log "enabled=$ENABLED peerRoutes=$PEER_ROUTES node=$NODE_NAME selector='$SELECTOR' priority=$PRIORITY podRulePriority=$POD_RULE_PRIORITY tailscaleTablePriority=$TAILSCALE_TABLE_PRIORITY interval=${INTERVAL}s protocol=$RULE_PROTOCOL"
+# The device that carries the connected LAN route, or nothing while the link
+# is down and the route is gone.
+lan_device() {
+  routes=$(main_routes) || return 1
+  printf '%s\n' "$routes" | jq -r --arg lan "$LANCIDR" '
+    [.[] | select(.dst == $lan and .scope == "link" and .gateway == null) | .dev] |
+    unique | if length == 1 then .[0] else empty end
+  '
+}
+
+# One "node <name> <InternalIPs> <podCIDR>" line per node in a `kubectl get
+# nodes` JSON list, the same format as the node watch below prints.
+node_lines() {
+  printf '%s\n' "$1" | jq -r '.items[] | "node \(.metadata.name) " +
+    ([.status.addresses[]? | select(.type == "InternalIP") | .address] | join(" ")) +
+    " \(.spec.podCIDR // "")"' 2>/dev/null
+}
+
+# Wait up to $1 seconds, reading event lines from fd 3. Return early when:
+#   - device $2 comes up or gains an address (`ip -o monitor link address`):
+#     a link bounce deletes the routes through it;
+#   - a node line from the watch differs from the known lines in $3: a peer's
+#     new address or pod CIDR leaves this node's route to it stale.
+# Every other line is skipped: pods add and remove interfaces all the time,
+# and node heartbeats repeat lines already known.
+wait_for_change() {
+  deadline=$(( $(date +%s) + $1 ))
+  while :; do
+    left=$(( deadline - $(date +%s) ))
+    [ "$left" -gt 0 ] || return 0
+    IFS= read -r -t "$left" line <&3 || return 0
+    case $line in
+      "node "*)
+        contains "$3" "$line" && continue
+        log "node change: ${line#node }; reconciling"
+        ;;
+      *)
+        [ -n "$2" ] || continue
+        printf '%s\n' "$line" | grep -Eq "^[0-9]+: $2[:@ ].*(state UP| inet )" || continue
+        log "LAN link event on $2; reconciling"
+        ;;
+    esac
+    # DHCP, the kernel and the kubelet settle in a burst after the event.
+    sleep "$SETTLE"
+    return 0
+  done
+}
+
+log "enabled=$ENABLED peerRoutes=$PEER_ROUTES node=$NODE_NAME selector='$SELECTOR' priority=$PRIORITY podRulePriority=$POD_RULE_PRIORITY tailscaleTablePriority=$TAILSCALE_TABLE_PRIORITY interval=${INTERVAL}s retry=${RETRY}s protocol=$RULE_PROTOCOL"
+events=$(mktemp -u)
+mkfifo "$events"
+ip -o -4 monitor link address >"$events" &
+monitor=$!
+# The API server ends watches after a while, so the watch restarts; each start
+# relists every node, and the known lines absorb the repeats.
+while :; do
+  kubectl get nodes -l "$SELECTOR" --watch -o jsonpath='{"node "}{.metadata.name}{" "}{.status.addresses[?(@.type=="InternalIP")].address}{" "}{.spec.podCIDR}{"\n"}' 2>/dev/null
+  sleep "$RETRY"
+done >"$events" &
+exec 3<"$events"
+rm -f "$events"
+device=''
+nodes=''
 while true; do
+  wait=$INTERVAL
   if ! reconcile; then
-    log "reconciliation failed; retrying in ${INTERVAL}s"
+    wait=$RETRY
+    log "reconciliation failed; retrying in ${RETRY}s"
   fi
-  sleep "$INTERVAL"
+  known=$(node_lines "$nodes")
+  # Keep the last known device while the link is down, to recognize its return.
+  current=$(lan_device) && [ -n "$current" ] && device=$current
+  kill -0 "$monitor" 2>/dev/null || { log "ip monitor exited"; exit 1; }
+  wait_for_change "$wait" "$device" "$known"
 done

@@ -392,5 +392,83 @@ class PeerRouteTest(ReconcileTest):
         self.assertLess(last_rule_del, route_del)
 
 
+class WaitForChangeTest(unittest.TestCase):
+    """wait_for_change returns early only for the LAN device's link-up events."""
+
+    KNOWN = "node beelink 192.168.1.86 10.244.0.0/24\nnode gmktec 192.168.1.154 10.244.2.0/24"
+
+    def wait(self, lines, timeout, device="enp1s0"):
+        # The writer keeps the pipe open past the timeout, as `ip monitor` does.
+        feed = "".join(f"printf '%s\\n' '{line}'; " for line in lines)
+        script = (FUNCTIONS +
+                  f"\n{{ {feed} sleep {timeout + 1}; }} | {{ exec 3<&0; "
+                  f"start=$(date +%s); wait_for_change {timeout} '{device}' \"$KNOWN\"; "
+                  f"echo elapsed=$(( $(date +%s) - start )); }}")
+        result = subprocess.run(["sh", "-c", script], text=True, capture_output=True,
+                                env={**os.environ, "SETTLE": "0", "KNOWN": self.KNOWN}, timeout=20,
+                                start_new_session=True)
+        elapsed = [l for l in result.stdout.splitlines() if l.startswith("elapsed=")]
+        self.assertTrue(elapsed, result.stderr)
+        return int(elapsed[0].split("=")[1]), result.stderr
+
+    def test_link_up_returns_early(self):
+        elapsed, stderr = self.wait(
+            ["2: enp1s0: <BROADCAST,MULTICAST,UP,LOWER_UP> mtu 1500 qdisc mq state UP group default"], 5)
+        self.assertLess(elapsed, 2)
+        self.assertIn("LAN link event on enp1s0", stderr)
+
+    def test_address_added_returns_early(self):
+        elapsed, _ = self.wait(["2: enp1s0    inet 192.168.1.90/24 brd 192.168.1.255 scope global enp1s0"], 5)
+        self.assertLess(elapsed, 2)
+
+    def test_other_events_wait_out_the_timeout(self):
+        elapsed, stderr = self.wait([
+            "41: lxc1a2b@if40: <BROADCAST,MULTICAST,UP,LOWER_UP> mtu 1500 state UP",
+            "2: enp1s0: <NO-CARRIER,BROADCAST,MULTICAST,UP> mtu 1500 state DOWN",
+            "Deleted 2: enp1s0    inet 192.168.1.86/24 scope global enp1s0",
+            "3: enp1s0x: <BROADCAST,MULTICAST,UP,LOWER_UP> mtu 1500 state UP",
+        ], 3)
+        self.assertGreaterEqual(elapsed, 2)
+        self.assertNotIn("LAN link event", stderr)
+
+    def test_changed_node_address_returns_early(self):
+        elapsed, stderr = self.wait(["node gmktec 192.168.1.155 10.244.2.0/24"], 5)
+        self.assertLess(elapsed, 2)
+        self.assertIn("node change: gmktec 192.168.1.155", stderr)
+
+    def test_new_node_returns_early(self):
+        elapsed, _ = self.wait(["node rpi5 192.168.1.84 10.244.1.0/24"], 5)
+        self.assertLess(elapsed, 2)
+
+    def test_known_node_lines_wait_out_the_timeout(self):
+        elapsed, stderr = self.wait(["node beelink 192.168.1.86 10.244.0.0/24",
+                                     "node gmktec 192.168.1.154 10.244.2.0/24"], 3)
+        self.assertGreaterEqual(elapsed, 2)
+        self.assertNotIn("node change", stderr)
+
+    def test_unknown_device_waits_out_the_timeout(self):
+        elapsed, _ = self.wait(["2: enp1s0: <UP,LOWER_UP> mtu 1500 state UP"], 3, device="")
+        self.assertGreaterEqual(elapsed, 2)
+
+
+class LanDeviceTest(ReconcileTest):
+    def lan_device(self):
+        return subprocess.run(["sh", "-c", FUNCTIONS + "\nlan_device"], env=self.env,
+                              text=True, capture_output=True).stdout.strip()
+
+    def test_connected_route_names_the_device(self):
+        self.assertEqual(self.lan_device(), "enp1s0")
+
+    def test_node_lines_match_the_watch_format(self):
+        out = subprocess.run(["sh", "-c", FUNCTIONS + '\nnode_lines "$(cat "$NODES_FILE")"'],
+                             env=self.env, text=True, capture_output=True).stdout
+        self.assertEqual(out.splitlines(), ["node beelink 192.168.1.86 10.244.0.0/24",
+                                            "node rpi5 192.168.1.84 10.244.1.0/24"])
+
+    def test_no_connected_route_names_nothing(self):
+        self.set_routes([DEFAULT_ROUTE])
+        self.assertEqual(self.lan_device(), "")
+
+
 if __name__ == "__main__":
     unittest.main()
