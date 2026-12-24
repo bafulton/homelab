@@ -175,14 +175,17 @@ differs, or whose drive holds none, refuses to start.
 
 Each site's peer address is its Service's fixed ClusterIP
 (`syncthing.sites.<site>.address`), so a connection needs only the two nodes:
-no DNS, discovery, relays or NAT traversal. Connections are accepted only
+no DNS, discovery, relays or NAT traversal. Only `syncthing.dialer` (home)
+dials; the other site listens. Two sites dialing each other at once open
+competing connections that replace each other, and Syncthing then drops every
+index update ("folder is not running"). Connections are accepted only
 from pod addresses, and only the other site's Syncthing pod may reach port
 22000.
 
 When the link fails, each site keeps working on its own drive. A cut-off site
 notices at once. The other notices at Syncthing's receive timeout (5 minutes,
-checked every 2.5). Both redial every 20 seconds and exchange what changed
-when the link returns. Nothing is lost while a dead connection still looks
+checked every 2.5). The dialer redials every 20 seconds, and both exchange
+what changed when the link returns. Nothing is lost while a dead connection still looks
 up: changes queue and are resent.
 
 ### Management API
