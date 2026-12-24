@@ -35,6 +35,16 @@ nodes:
     # Read the upgrade guidance in talos/rpi5-notes.md before bumping talosVersion.
     schematic: 3ec14befcbf3baad2a84ae0dd95bdfaaed37364451e02b8f3c4b79c52a948d37
 
+  - name: gmktec
+    role: worker
+    lanIP: 192.168.1.153
+    # GMKtec M6 Ultra (Ryzen 5 7640HS). Its one NVMe is the install disk and
+    # holds EPHEMERAL plus the Longhorn user volume (patches/nodes/gmktec.yaml).
+    installDisk: /dev/nvme0n1
+    # amd-ucode, iscsi-tools, realtek-firmware (RTL8125 2.5GbE), tailscale,
+    # util-linux-tools
+    schematic: a0aaab5475aed7dac4cc348f198999e724a49e77116ada16cef78cced373fcc7
+
   - name: ocifree
     role: worker
     # Cloud node (OCI Ampere A1, arm64): no LAN presence, reached over Tailscale.

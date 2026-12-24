@@ -37,15 +37,17 @@ cilium:
   autoDirectNodeRoutes: false
   directRoutingSkipUnreachable: false
 
-  # The physical link on each node (beelink, rpi5, ocifree, research) plus
-  # tailscale0. Cilium attaches to the device that holds each node's IP.
+  # The physical link on each node (beelink, rpi5, ocifree, research and
+  # gmktec) plus tailscale0. Cilium attaches to the device that holds each
+  # node's IP.
   devices: [enp1s0, end0, enp0s6, eno1, tailscale0]
-  # NodePorts answer only on the four node InternalIPs, never on the
+  # NodePorts answer only on the five node InternalIPs, never on the
   # university or OCI underlay addresses. Update when a node IP changes.
   nodePort:
     addresses:
       - 192.168.1.86/32   # beelink
       - 192.168.1.84/32   # rpi5
+      - 192.168.1.153/32  # gmktec
       - 100.70.43.110/32  # ocifree
       - 100.93.4.84/32    # research
 

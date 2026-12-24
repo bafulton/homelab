@@ -1,0 +1,63 @@
+# gmktec: GMKtec M6 Ultra home worker. ${VARS} are filled from .env.
+machine:
+  # certSAN so talosctl can reach gmktec by its tailnet name
+  certSANs:
+    - gmktec.catfish-mountain.ts.net
+
+  nodeLabels:
+    storage.homelab.io/nvme: "true"
+    homelab.io/location: "local"
+
+  kubelet:
+    # Kubelet extraMount so Longhorn can reach the NVMe user volume
+    extraMounts:
+      - destination: /var/mnt/nvme
+        type: bind
+        source: /var/mnt/nvme
+        options:
+          - bind
+          - rshared
+          - rw
+    # LAN IPs for node addresses (MetalLB L2), as on beelink
+    nodeIP:
+      validSubnets:
+        - 192.168.1.0/24
+        - 100.64.0.0/10
+---
+# The single NVMe is also the system disk. EPHEMERAL (/var) stays a fixed
+# 150 GiB so the rest of the disk goes to the Longhorn user volume below.
+apiVersion: v1alpha1
+kind: VolumeConfig
+name: EPHEMERAL
+provisioning:
+  diskSelector:
+    match: system_disk
+  minSize: 100GiB
+  maxSize: 150GiB
+  grow: false
+---
+apiVersion: v1alpha1
+kind: UserVolumeConfig
+name: nvme
+provisioning:
+  diskSelector:
+    match: system_disk
+  minSize: 500GiB
+  grow: true
+filesystem:
+  type: xfs
+---
+apiVersion: v1alpha1
+kind: HostnameConfig
+auto: off
+hostname: gmktec
+---
+# Tailscale extension: durable registration + subnet-route mesh. See the
+# matching document in beelink.yaml for why each flag is set.
+apiVersion: v1alpha1
+kind: ExtensionServiceConfig
+name: tailscale
+environment:
+  - TS_CLIENT_ID=${TS_CLIENT_ID}
+  - TS_CLIENT_SECRET=${TS_CLIENT_SECRET}?ephemeral=false
+  - TS_EXTRA_ARGS=--accept-routes --ssh --advertise-tags=tag:k8s-node --advertise-routes=10.244.2.0/24,192.168.1.153/32 --snat-subnet-routes=false
