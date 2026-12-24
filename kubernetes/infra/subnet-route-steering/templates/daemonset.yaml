@@ -59,6 +59,10 @@ spec:
               value: {{ .Values.tailscaleTablePriority | quote }}
             - name: INTERVAL
               value: {{ .Values.reconcileInterval | quote }}
+            - name: RETRY
+              value: {{ .Values.retryInterval | quote }}
+            - name: SETTLE
+              value: {{ .Values.linkSettleSeconds | quote }}
           securityContext:
             capabilities:
               add:

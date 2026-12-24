@@ -64,8 +64,14 @@ podRulePriority: "5200"
 tailscaleTablePriority: "5270"
 # Host rules persist across pod restarts. The loop reconciles protocol-tagged
 # rules with current node discovery, including removing obsolete destinations.
-# 5 min is fine; a new local node's pods may ride Tailscale until the next tick.
+# It also reconciles as soon as the LAN link comes up or gains an address, or
+# a local node's address or pod CIDR changes, so the tick is only a backstop.
 reconcileInterval: "300"
+# After a failed reconcile, such as a link that is up before DHCP has
+# restored its address, try again this soon.
+retryInterval: "10"
+# Pause after a LAN link event before reconciling.
+linkSettleSeconds: "2"
 
 # The limit is sized for page cache, not the process (~9Mi between ticks):
 # each tick runs kubectl (~57MB), and page cache counts against the cgroup.

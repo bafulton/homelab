@@ -128,7 +128,17 @@ To find the workloads this rule protects:
 
 ### Each tick (default 5m)
 
-The pod reconciles once at startup, then every tick. It reaches the API
+The pod reconciles once at startup, then every tick, and also as soon as
+either of two things happens:
+
+- the LAN link comes up or gains an address (`ip monitor`). A link bounce or
+  a new DHCP lease deletes the peer routes through that link;
+- a local node's InternalIP or pod CIDR changes (a node watch). A peer's new
+  DHCP lease leaves the route to its pods pointing at the old address.
+
+Either way the routes are back within seconds rather than at the next tick. A failed reconcile retries after
+`retryInterval` (10s), which covers a link that is up before DHCP has
+restored its address. It reaches the API
 through the node's KubePrism endpoint (`127.0.0.1:7445`), so it keeps working
 while Service forwarding is down, such as during a CNI change.
 
@@ -147,8 +157,8 @@ while Service forwarding is down, such as during a CNI change.
    obsolete routes. Each managed rule uses priority 5260, table `main`, and
    routing protocol **242** as an ownership tag; managed routes use the same
    protocol. The pod-traffic rule (priority 5200, protocol 242) goes in after
-   the pins, so its jump target exists. Errors are logged and retried on the
-   next tick. If an add fails, pruning is skipped for that tick.
+   the pins, so its jump target exists. Errors are logged and retried after
+   `retryInterval`. If an add fails, pruning is skipped for that tick.
 
 It is a reconcile loop, not a one-shot, so the rules survive a Tailscale restart
 (which recreates `tailscale0` and can reset policy) and new local nodes are
