@@ -136,8 +136,14 @@ def device_problems(sysfs, fsid):
             problems.append(f"device {name} is gone")
             continue
         slaves = os.path.join(dev, "slaves")
+        # The archive's dm-crypt device has exactly one backing partition.
+        # When the drive is unplugged, the kernel either leaves that link
+        # dangling or removes it, so both mean the drive is gone.
         if os.path.isdir(slaves):
-            for slave in os.listdir(slaves):
+            backing = os.listdir(slaves)
+            if not backing:
+                problems.append(f"device {name} has no backing device")
+            for slave in backing:
                 if not os.path.exists(os.path.join(slaves, slave)):
                     problems.append(f"device {name} lost its backing device {slave}")
     devinfo = os.path.join(base, "devinfo")
