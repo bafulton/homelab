@@ -241,7 +241,7 @@ workspaceDefaults:
         # own-packet mark (0x80000/0xff0000), which routes the traffic to
         # main instead of to the other nodes' pod routes in table 52. Bump it
         # if `kubectl get ciliumendpoints -n opentofu` shows such an identity.
-        homelab.io/identity-epoch: "1"
+        homelab.io/identity-epoch: "2"
     spec:
       resources:
         requests:
