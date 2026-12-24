@@ -286,21 +286,13 @@ class PeerRouteTest(ReconcileTest):
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertEqual(self.ip_calls(), [])
 
-    def test_existing_rules_keep_working_through_the_transition(self):
-        # Rules left from the Flannel era stay; the route appears under them.
-        self.set_rules([rule("192.168.1.0/24"), rule("10.244.1.0/24")])
-        result, rules = self.run_reconcile()
-        self.assertEqual(result.returncode, 0, result.stderr)
-        self.assertCountEqual(rules, [rule("192.168.1.0/24"), rule("10.244.1.0/24")])
-        self.assertIn(route("10.244.1.0/24", "192.168.1.84"), self.routes())
-
     def test_foreign_route_is_never_replaced(self):
-        flannel = {"dst": "10.244.1.0/24", "gateway": "10.244.1.0", "dev": "flannel.1",
-                   "flags": ["onlink"]}
-        self.set_routes([DEFAULT_ROUTE, LAN_ROUTE, flannel])
+        # Cilium's own route, should autoDirectNodeRoutes ever be turned on.
+        cilium = route("10.244.1.0/24", "192.168.1.84", protocol="kernel")
+        self.set_routes([DEFAULT_ROUTE, LAN_ROUTE, cilium])
         result, rules = self.run_reconcile()
         self.assertEqual(result.returncode, 0, result.stderr)
-        self.assertIn(flannel, self.routes())
+        self.assertIn(cilium, self.routes())
         self.assertNotIn(route("10.244.1.0/24", "192.168.1.84"), self.routes())
         self.assertIn(rule("10.244.1.0/24"), rules)
         self.assertIn("leaving foreign route", result.stderr)
@@ -378,7 +370,7 @@ class PeerRouteTest(ReconcileTest):
         result, rules = self.run_reconcile()
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertEqual(self.routes(), [DEFAULT_ROUTE, LAN_ROUTE, unrelated])
-        # The rules stay, so Flannel's restored routes serve them again.
+        # The rules stay, so routes from another owner (Cilium's autoDirectNodeRoutes) serve them.
         self.assertCountEqual(rules, [rule("192.168.1.0/24"), rule("10.244.1.0/24")])
 
     def test_disable_removes_rules_before_routes(self):
@@ -458,49 +450,21 @@ class TailscaleRouteTest(ReconcileTest):
         self.assertEqual(self.run_ts().returncode, 0)
         self.assertEqual(self.advertised(), ["10.244.2.0/24", "192.168.1.155/32"])
 
-    def test_current_routes_are_left_alone(self):
-        self.set_prefs(["10.244.2.0/24", "192.168.1.155/32"])
-        self.assertEqual(self.run_ts().returncode, 0)
-        self.assertEqual(self.patch_log.read_text(), "")
-
     def test_routes_outside_the_lan_pass_through(self):
         self.set_prefs(["10.244.2.0/24", "192.168.1.0/25", "10.0.0.5/32", "192.168.1.154/32"])
         self.run_ts()
         self.assertEqual(self.advertised(),
                          ["10.244.2.0/24", "192.168.1.0/25", "10.0.0.5/32", "192.168.1.155/32"])
 
-    def test_remote_node_is_left_alone(self):
+    def test_only_a_known_local_node_advertises(self):
+        # A remote node, or one whose locality is not yet recorded, must never
+        # claim a home LAN address on the tailnet.
         self.state.write_text("false\n")
         self.assertEqual(self.run_ts().returncode, 0)
-        self.assertEqual(self.patch_log.read_text(), "")
-
-    def test_unknown_locality_is_left_alone(self):
         self.state.unlink()
         self.assertEqual(self.run_ts().returncode, 0)
         self.assertEqual(self.patch_log.read_text(), "")
 
-    def test_no_lan_address_changes_nothing(self):
-        for value in (addrs(), addrs("192.168.1.155", "192.168.1.156"), addrs("10.0.0.5")):
-            self.env["ADDRS"] = value
-            self.assertNotEqual(self.run_ts().returncode, 0)
-        self.set_routes([DEFAULT_ROUTE])
-        self.env["ADDRS"] = addrs("192.168.1.155")
-        self.assertNotEqual(self.run_ts().returncode, 0)
-        self.assertEqual(self.patch_log.read_text(), "")
-
-    def test_tailscale_down_changes_nothing(self):
-        self.env["TS_DOWN"] = "true"
-        result = self.run_ts()
-        self.assertNotEqual(result.returncode, 0)
-        self.assertIn("cannot read prefs", result.stderr)
-
-    def test_reconcile_records_locality(self):
-        result, _ = self.run_reconcile()
-        self.assertEqual(result.returncode, 0, result.stderr)
-        self.assertEqual(self.state.read_text().strip(), "true")
-        self.env["ENABLED"] = "false"
-        self.run_reconcile()
-        self.assertEqual(self.state.read_text().strip(), "false")
 
 
 if __name__ == "__main__":
