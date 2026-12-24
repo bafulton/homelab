@@ -9,7 +9,7 @@ Images built from this repo and published to GHCR by
 | `mdns-advertiser` | python + `zeroconf`, `kubernetes` + `advertiser.py` | mdns-advertiser |
 | `geyser-standalone` | Java 25 JRE + a pinned Geyser Standalone build | minecraft-gateway |
 | `game-ports` | python + `kubernetes` + `game_ports.py` | game-ports |
-| `route-mtu` | static Go CNI plugin and installer | Talos Flannel init container |
+| `route-mtu` | static Go CNI plugin and installer | Cilium agent init container |
 | `slurm-login` | Slinky login with rsync and scientific tools, without sssd startup | slurm (login node) |
 | `slurm-worker` | Slinky slurmd with the same scientific tools | slurm (compute node) |
 

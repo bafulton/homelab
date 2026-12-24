@@ -242,7 +242,7 @@
       ]
     },
     {
-      "description": "route-mtu, by hand, never automerge: it installs into every Flannel pod, so the image is pre-pulled on each node and Flannel is recreated one node at a time (kubernetes/infra/route-mtu/README.md, \"Install or upgrade\")",
+      "description": "route-mtu, by hand, never automerge: a new image rolls every Cilium agent, so it is pre-pulled on each node first (kubernetes/infra/cilium/README.md, \"Upgrading the plugin\")",
       "matchPackageNames": [
         "ghcr.io/bafulton/route-mtu"
       ],
