@@ -1,0 +1,27 @@
+# The catch-all zone forwards to Cloudflare and Google (`forward . 1.1.1.1
+# 8.8.8.8` in values.yaml). network-access rejects port 53, which only the
+# cluster-wide baseline allows for kube-dns, so this forwarder ships its own
+# path. Keep the addresses in step with the forward plugin.
+apiVersion: cilium.io/v2
+kind: CiliumNetworkPolicy
+metadata:
+  name: {{ .Release.Name }}-upstream-dns
+  namespace: {{ .Values.namespace }}
+spec:
+  endpointSelector:
+    matchLabels:
+      app.kubernetes.io/name: coredns
+      app.kubernetes.io/instance: {{ .Release.Name }}
+  enableDefaultDeny:
+    ingress: false
+    egress: false
+  egress:
+    - toCIDR:
+        - 1.1.1.1/32
+        - 8.8.8.8/32
+      toPorts:
+        - ports:
+            - port: "53"
+              protocol: UDP
+            - port: "53"
+              protocol: TCP
