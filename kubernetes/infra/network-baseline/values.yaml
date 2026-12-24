@@ -48,12 +48,6 @@ temporaryExceptions:
     serviceAccounts: [descheduler]
   external-secrets:
     serviceAccounts: [bitwarden-sdk-server, external-secrets, external-secrets-cert-controller, external-secrets-webhook]
-  game-ports:
-    dnsVisibility: true
-    serviceAccounts: [game-ports-controller]
-    selectors:
-      - app.kubernetes.io/name: "game-ports-canary"  # Deployment/game-ports-canary
-      - app.kubernetes.io/name: "game-ports-gateway"  # Deployment/game-ports-gateway
   gameplane-system:
     dnsVisibility: true
     serviceAccounts: [gameplane-api, gameplane-ca-reader, gameplane-operator]

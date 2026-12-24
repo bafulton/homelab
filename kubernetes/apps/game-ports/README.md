@@ -77,6 +77,24 @@ The controller's log names each failure:
 kubectl -n game-ports logs deploy/game-ports-controller
 ```
 
+## Network access
+
+`templates/network-access.yaml` declares each workload's traffic with the
+shared network-access chart, taking its ports from `pools`:
+
+| From | To | Port |
+|---|---|---|
+| Tailscale proxy for `game-ports` | gateway | every pool port and 39999, UDP |
+| gateway | game and wake-sentinel pods in `gameplane-games` | the pool ports, UDP |
+| gateway | canary | 39999 UDP |
+| gateway, SigNoz | controller | 9100 |
+| controller | the API server | 6443 |
+| controller | `game-ports-canary.fultonhuffman.com` (the edge) | 39999 UDP |
+
+The game pods' own side comes from Gameplane's policies in the gameplane
+app. A pool Service maps its port to the game's own port, which is always
+one of the pool's ports.
+
 ## Adding ports or a game
 
 The ranges are set in three places, which must match; CI checks that they
