@@ -46,10 +46,6 @@ temporaryExceptions:
     serviceAccounts: [garage]
     selectors:
       - batch.kubernetes.io/job-name: "garage-permissions-fix"  # Job/garage-permissions-fix
-  intel-device-plugins:
-    serviceAccounts: [intel-device-plugins-node-feature-discovery, intel-device-plugins-node-feature-discovery-gc, intel-device-plugins-node-feature-discovery-worker, inteldeviceplugins-controller-manager, inteldeviceplugins-plugin]
-  keda:
-    serviceAccounts: [keda-metrics-server, keda-operator, keda-webhook]
   kube-system:
     dnsVisibility: true
     serviceAccounts: [cluster-maintenance, metrics-server]
@@ -61,13 +57,6 @@ temporaryExceptions:
     serviceAccounts: [longhorn-csi-service-account, longhorn-service-account, longhorn-support-bundle, longhorn-ui-service-account]
     selectors:
       - batch.kubernetes.io/job-name: "tm-copy-direct"  # Job/tm-copy-direct
-  metallb:
-    serviceAccounts: [metallb-controller, metallb-frr-k8s-controller, metallb-speaker]
-  node-health:
-    selectors:
-      - app.kubernetes.io/name: "node-health"  # DaemonSet/node-health
-  nvidia-device-plugin:
-    serviceAccounts: [nvidia-device-plugin-service-account]
   opentofu:
     dnsVisibility: true
     serviceAccounts: [opentofu-tofu-controller, source-controller, tf-runner]
@@ -82,9 +71,6 @@ temporaryExceptions:
         clickhouse-keeper.altinity.com/replica: "0"
         clickhouse-keeper.altinity.com/shard: "0"
       - batch.kubernetes.io/job-name: "signoz-telemetrystore-migrator-1"  # Job/signoz-telemetrystore-migrator-1
-  slinky:
-    dnsVisibility: true
-    serviceAccounts: [slurm-operator, slurm-operator-webhook]
   tailscale:
     dnsVisibility: true
     serviceAccounts: [operator]
@@ -101,8 +87,6 @@ temporaryExceptions:
   tuppr:
     dnsVisibility: true
     serviceAccounts: [slurm-node-hook, tuppr]
-  volsync-system:
-    serviceAccounts: [volsync]
 
 signoz-alerts:
   alerts:
