@@ -30,11 +30,6 @@ temporaryExceptions:
   betrayal:
     selectors:
       - app.kubernetes.io/name: "betrayal"  # Deployment/betrayal
-  bottleship:
-    selectors:
-      - app.kubernetes.io/name: "bottleship"  # Deployment/bottleship
-      - app.kubernetes.io/name: "bottleship-lan"  # Deployment/bottleship-lan
-      - batch.kubernetes.io/job-name: "bottleship-apps-permissions"  # Job/bottleship-apps-permissions
   cert-manager:
     serviceAccounts: [cert-manager, cert-manager-cainjector, cert-manager-webhook]
   cloudflared:

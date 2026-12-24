@@ -187,6 +187,16 @@ gateway-route:
         # The edge forwarder passes TLS through with this SNI, and the edge
         # listener with this hostname is the only one this route can bind to.
         - games.fultonhuffman.com
+      # The apps gateway reaches the relay and the server behind their
+      # Services. These are their only paths: neither connects to anything,
+      # and players' browsers reach both only through this gateway.
+      backends:
+        - selector:
+            app.kubernetes.io/name: bottleship-lan
+          ports: [9001]
+        - selector:
+            app.kubernetes.io/name: bottleship
+          ports: [5173]
       rules:
         # The LAN relay's Socket.IO endpoint. Same host, so the browser sends its sign-in
         # cookie with both the long-polling and the WebSocket requests, and the same
@@ -238,6 +248,14 @@ gateway-route:
         port: 443
         types:
           - type: _https._tcp
+      # The same two backends, from the LAN entrance.
+      backends:
+        - selector:
+            app.kubernetes.io/name: bottleship-lan
+          ports: [9001]
+        - selector:
+            app.kubernetes.io/name: bottleship
+          ports: [5173]
       rules:
         # The LAN relay's Socket.IO endpoint. Same host, so the browser sends its sign-in
         # cookie with both the long-polling and the WebSocket requests, and the same
