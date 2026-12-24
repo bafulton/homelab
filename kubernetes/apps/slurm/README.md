@@ -322,16 +322,20 @@ kubectl get --raw /api/v1/namespaces/slurm/services/slurm-controller:6817/proxy/
 
 ## Network traffic
 
-For network policies, every flow the cluster needs:
+Every flow the cluster needs, declared by role with network-access in
+`values.yaml`:
 
 | From | To | Port |
 |---|---|---|
 | Tailscale proxy | login | 22 |
-| login, compute | slurmctld | 6817 |
-| slurmctld | slurmd | 6818 |
-| slurmctld | slurmdbd | 6819 |
+| login, compute, slurmdbd, slurmrestd, operator (`slinky`), SigNoz | slurmctld | 6817 |
+| slurmctld, login (`srun` launches its steps) | slurmd | 6818 |
+| slurmctld, login (`sacct`), slurmrestd | slurmdbd | 6819 |
+| operator, KEDA operator (`keda`) | slurmrestd | 6820 |
 | slurmdbd, dump job | MariaDB | 3306 |
-| compute | login (interactive `srun`) | 60001-60100 |
-| operator (`slinky`) | slurmrestd, slurmctld | 6820, 6817 |
-| KEDA operator (`keda`) | slurmrestd | 6820 |
+| slurmctld, compute | login (interactive `srun`) | 60001-60100 |
+| login, compute | the internet (software and data) | 80, 443 |
 | VolSync movers | Garage | 3900 |
+
+The shell and jobs reach nothing else: no other workloads, the API server,
+the LAN or the tailnet. The `internet` peer excludes those ranges.
