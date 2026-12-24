@@ -3,6 +3,10 @@ skipCrds: true
 
 # This controller serves household/public routes and the shared OCI edge.
 traefik:
+  # No version checks against Traefik's servers: upgrades come from
+  # Renovate, and the gateway's egress reaches only its backends.
+  global:
+    checkNewVersion: false
   priorityClassName: system-cluster-critical
   podDisruptionBudget:
     enabled: true
