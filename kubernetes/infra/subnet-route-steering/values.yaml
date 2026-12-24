@@ -1,21 +1,23 @@
-# Keeps LOCAL (home) node pod traffic on the bare LAN (flannel), even though the
-# home nodes run --accept-routes.
+# Host routing companion to the Tailscale subnet-route pod mesh, on every node.
 #
-# The home nodes MUST accept routes: that is how they reach the remote node's
-# pods natively, via Tailscale's own table 52 (ip rule 5270) - fast and
-# flap-free, verified. But once the home nodes also advertise their own pod
-# /24s, each one accepts the OTHER home node's /24 into table 52 as well, which
-# would send local<->local pod traffic over Tailscale and break the hard
-# invariant that it rides the bare LAN and survives a full home-internet outage.
+# Local (home) nodes: keeps pod traffic between home nodes on the bare LAN,
+# even though the home nodes run --accept-routes.
 #
-# This DaemonSet closes that gap: on each local node it adds a higher-priority
-# ip rule (5260, before table 52's 5270) that sends every OTHER local node's pod
-# CIDR to the main table, where flannel's LAN route wins. Remote pod traffic has
-# no such override, so it falls through to table 52 and rides Tailscale.
+# The home nodes MUST accept routes: that is how they reach the remote nodes'
+# pods natively, via Tailscale's own table 52 (ip rule 5270). But once the home
+# nodes also advertise their own pod /24s, each one accepts the OTHER home
+# nodes' /24s into table 52 as well, which would send local<->local pod traffic
+# over Tailscale and break the hard invariant that it rides the bare LAN and
+# survives a full home-internet outage. So on each local node an ip rule at
+# 5260 (before table 52's 5270) sends every OTHER local node's pod CIDR to the
+# main table, where the LAN route wins. Remote pod traffic falls through to
+# table 52 and rides Tailscale.
 #
-# (Under a real internet outage the point is moot anyway: Tailscale drops its
-# routes, table 52 empties, and local<->local falls back to flannel on its own.
-# The override matters only while Tailscale is up.)
+# Every node: pod-sourced traffic skips Tailscale's fwmark rules. Cilium
+# carries a pod's identity in the upper fwmark bits, and an identity whose low
+# byte is 0x08 matches Tailscale's bypass mark, which would route that pod's
+# traffic to main instead of table 52. A rule at 5200 sends pod-sourced traffic
+# straight to the pins (local nodes) or to table 52's rule (remote nodes).
 namespace: kube-system
 
 # false => the loop removes only rules and routes tagged with this
@@ -27,12 +29,9 @@ image:
   tag: "1.0.7"
   pullPolicy: IfNotPresent
 
-# Runs on local nodes only. The remote node needs none of this.
-nodeSelector:
-  homelab.io/location: local
-
 # Discover the local nodes (this one excluded) whose pod CIDRs must stay on the
-# LAN. Dynamic, so a new local node is picked up with no values edit.
+# LAN. A node outside this set is remote and gets only the pod-traffic rule.
+# Dynamic, so a new node is picked up with no values edit.
 localNodeSelector: "homelab.io/location=local"
 
 # The home LAN - node IPs live here. The home nodes also advertise their own
@@ -59,6 +58,10 @@ podNetworkCIDR: "10.244.0.0/16"
 # Must sit after Tailscale's fwmark rules (<=5250) and before its table-52 rule
 # (5270), so only these local CIDRs are pulled back to the LAN.
 rulePriority: "5260"
+# Pod-traffic rule: must sit before Tailscale's fwmark rules (5210). On local
+# nodes it jumps to rulePriority, on remote nodes to Tailscale's table-52 rule.
+podRulePriority: "5200"
+tailscaleTablePriority: "5270"
 # Host rules persist across pod restarts. The loop reconciles protocol-tagged
 # rules with current node discovery, including removing obsolete destinations.
 # 5 min is fine; a new local node's pods may ride Tailscale until the next tick.
