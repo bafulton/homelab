@@ -265,11 +265,13 @@ network-access:
             - pods: *game-files
           ports: [8090]
         # The official module registry on GHCR, which the operator refreshes
-        # hourly (ModuleSource "default") and checks when a server starts.
+        # hourly (ModuleSource "default"), and GitHub's API, which it also
+        # calls around a refresh and when a server starts.
         - to:
             - fqdns:
                 - ghcr.io
                 - pkg-containers.githubusercontent.com
+                - api.github.com
           ports: [443]
 
 # The API's database. Every account and setting lives here, so it is a
