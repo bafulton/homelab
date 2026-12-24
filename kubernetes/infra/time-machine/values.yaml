@@ -17,6 +17,22 @@ service:
        {"type": "_adisk._tcp", "txtRecords": ["sys=adVF=0x100", "dk0=adVN=Family,adVF=0x82"]},
        {"type": "_device-info._tcp", "txtRecords": ["model=TimeCapsule8,119"]}]
 
+# Macs reach the share on SMB (445, and 139 for older clients) through its
+# LAN address. MetalLB hands that traffic to the share's node, which keeps
+# a Mac's own address when the share runs there and otherwise sends it from
+# a node. The share makes no outbound connections.
+network-access:
+  workloads:
+    share:
+      selector:
+        app.kubernetes.io/name: time-machine
+      ingress:
+        - from:
+            - entities: [host, remote-node]
+            - cidrs:
+                - cidr: 192.168.1.0/24   # the home LAN
+          ports: [445, 139]
+
 # Set to 0 to quiesce the share for volume maintenance. Never above 1 - one
 # SMB share backed by a single RWO volume.
 replicaCount: 1
