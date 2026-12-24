@@ -23,6 +23,9 @@ machine:
       - name: nvidia_uvm
       - name: nvidia_drm
       - name: nvidia_modeset
+      # The btrfs extension ships the module but does not load it; the archive
+      # drive's volume cannot mount without it.
+      - name: btrfs
 
   kubelet:
     # Tailscale address only: the node IP must not change when the machine

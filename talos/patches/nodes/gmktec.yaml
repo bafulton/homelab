@@ -8,6 +8,12 @@ machine:
     storage.homelab.io/nvme: "true"
     homelab.io/location: "local"
 
+  # The btrfs extension ships the module but does not load it; the archive
+  # drive's volume cannot mount without it.
+  kernel:
+    modules:
+      - name: btrfs
+
   kubelet:
     # Kubelet extraMount so Longhorn can reach the NVMe user volume
     extraMounts:
