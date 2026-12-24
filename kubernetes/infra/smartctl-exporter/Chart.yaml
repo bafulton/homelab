@@ -8,3 +8,6 @@ dependencies:
   - name: prometheus-smartctl-exporter
     version: 0.20.1
     repository: https://prometheus-community.github.io/helm-charts
+  - name: network-access
+    version: 1.0.0
+    repository: file://../../../charts/network-access

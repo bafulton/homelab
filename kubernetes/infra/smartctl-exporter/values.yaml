@@ -48,3 +48,13 @@ prometheus-smartctl-exporter:
       cpu: 50m
     limits:
       memory: 128Mi
+
+# SigNoz scrapes each node's exporter. The exporter reads local disks only.
+network-access:
+  workloads:
+    exporter:
+      selector:
+        app.kubernetes.io/name: prometheus-smartctl-exporter
+      ingress:
+        - from: [metrics]
+          ports: [9633]
