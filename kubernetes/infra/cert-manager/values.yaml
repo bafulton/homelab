@@ -14,6 +14,13 @@ cert-manager:
   crds:
     enabled: true
 
+  # The DNS-01 self-check asks Cloudflare's public resolvers whether the
+  # challenge record is visible, rather than each zone's authoritative
+  # nameservers, so the controller's DNS egress is two fixed addresses
+  # (templates/dns01-check-policy.yaml).
+  dns01RecursiveNameservers: "1.1.1.1:53,1.0.0.1:53"
+  dns01RecursiveNameserversOnly: true
+
   resources:
     requests:
       memory: 48Mi
@@ -36,3 +43,51 @@ cert-manager:
         cpu: 10m
       limits:
         memory: 256Mi
+
+# The controller, cainjector and webhook all work through the API server, and
+# SigNoz scrapes each one's metrics. The API server calls the webhook, from
+# beelink's tailnet address when it runs on a remote node. The controller
+# also reaches Let's Encrypt and the Cloudflare API to solve DNS-01
+# challenges. Its port-53 self-check is a direct policy in templates/.
+network-access:
+  workloads:
+    controller:
+      selector:
+        app.kubernetes.io/name: cert-manager
+        app.kubernetes.io/component: controller
+      ingress:
+        - from: [metrics]
+          ports: [9402]
+      egress:
+        - to: [kube-apiserver]
+          ports: [6443]
+        - to:
+            - fqdns: [acme-v02.api.letsencrypt.org, api.cloudflare.com]
+          ports: [443]
+    cainjector:
+      selector:
+        app.kubernetes.io/name: cainjector
+      ingress:
+        - from: [metrics]
+          ports: [9402]
+      egress:
+        - to: [kube-apiserver]
+          ports: [6443]
+    webhook:
+      selector:
+        app.kubernetes.io/name: webhook
+      ingress:
+        - from: [kube-apiserver, home-node-tailnet]
+          ports: [10250]
+        - from: [metrics]
+          ports: [9402]
+      egress:
+        - to: [kube-apiserver]
+          ports: [6443]
+    # The Helm hook that waits for the webhook after an install or upgrade.
+    startupapicheck:
+      selector:
+        app.kubernetes.io/name: startupapicheck
+      egress:
+        - to: [kube-apiserver]
+          ports: [6443]

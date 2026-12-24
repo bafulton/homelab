@@ -1,0 +1,27 @@
+# The DNS-01 self-check queries the recursive nameservers in values.yaml
+# (dns01RecursiveNameservers). network-access rejects port 53, which only the
+# cluster-wide baseline allows for kube-dns, so the controller ships this path
+# itself. Keep the addresses in step with that setting.
+apiVersion: cilium.io/v2
+kind: CiliumNetworkPolicy
+metadata:
+  name: cert-manager-dns01-check
+  namespace: {{ .Values.namespace }}
+spec:
+  endpointSelector:
+    matchLabels:
+      app.kubernetes.io/name: cert-manager
+      app.kubernetes.io/component: controller
+  enableDefaultDeny:
+    ingress: false
+    egress: false
+  egress:
+    - toCIDR:
+        - 1.1.1.1/32
+        - 1.0.0.1/32
+      toPorts:
+        - ports:
+            - port: "53"
+              protocol: UDP
+            - port: "53"
+              protocol: TCP
