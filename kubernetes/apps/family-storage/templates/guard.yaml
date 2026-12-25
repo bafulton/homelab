@@ -1,9 +1,9 @@
-{{- if include "research-archive.enabledSites" . | fromJsonArray }}
+{{- if include "family-storage.enabledSites" . | fromJsonArray }}
 ---
 apiVersion: v1
 kind: ConfigMap
 metadata:
-  name: research-archive-guard-script
+  name: family-storage-guard-script
 data:
   archive_guard.py: |
 {{ .Files.Get "files/archive_guard.py" | indent 4 }}
@@ -16,16 +16,16 @@ data:
 apiVersion: v1
 kind: ServiceAccount
 metadata:
-  name: research-archive-guard
+  name: family-storage-guard
 ---
 apiVersion: rbac.authorization.k8s.io/v1
 kind: Role
 metadata:
-  name: research-archive-guard
+  name: family-storage-guard
 rules:
   - apiGroups: [""]
     resources: [configmaps]
-    resourceNames: [{{ include "research-archive.latchConfigMap" . }}]
+    resourceNames: [{{ include "family-storage.latchConfigMap" . }}]
     verbs: [get, patch]
   - apiGroups: [""]
     resources: [pods]
@@ -34,28 +34,28 @@ rules:
 apiVersion: rbac.authorization.k8s.io/v1
 kind: RoleBinding
 metadata:
-  name: research-archive-guard
+  name: family-storage-guard
 roleRef:
   apiGroup: rbac.authorization.k8s.io
   kind: Role
-  name: research-archive-guard
+  name: family-storage-guard
 subjects:
   - kind: ServiceAccount
-    name: research-archive-guard
+    name: family-storage-guard
 ---
 apiVersion: v1
 kind: ServiceAccount
 metadata:
-  name: research-archive-initializer
+  name: family-storage-initializer
 ---
 apiVersion: rbac.authorization.k8s.io/v1
 kind: Role
 metadata:
-  name: research-archive-initializer
+  name: family-storage-initializer
 rules:
   - apiGroups: [""]
     resources: [configmaps]
-    resourceNames: [{{ include "research-archive.latchConfigMap" . }}]
+    resourceNames: [{{ include "family-storage.latchConfigMap" . }}]
     verbs: [get, patch]
   # create cannot be limited by name.
   - apiGroups: [""]
@@ -65,12 +65,12 @@ rules:
 apiVersion: rbac.authorization.k8s.io/v1
 kind: RoleBinding
 metadata:
-  name: research-archive-initializer
+  name: family-storage-initializer
 roleRef:
   apiGroup: rbac.authorization.k8s.io
   kind: Role
-  name: research-archive-initializer
+  name: family-storage-initializer
 subjects:
   - kind: ServiceAccount
-    name: research-archive-initializer
+    name: family-storage-initializer
 {{- end }}

@@ -2,27 +2,27 @@
 Names of the sites that run Syncthing, as a JSON list. A Syncthing site needs
 its archive site enabled, a fixed address and, when set, a valid device ID.
 */}}
-{{- define "research-archive.syncthingSites" -}}
+{{- define "family-storage.syncthingSites" -}}
 {{- $sites := list -}}
-{{- $enabled := include "research-archive.enabledSites" . | fromJsonArray -}}
+{{- $enabled := include "family-storage.enabledSites" . | fromJsonArray -}}
 {{- range $name, $st := .Values.syncthing.sites -}}
 {{- if $st.enabled -}}
 {{- if not (has $name $enabled) -}}
-{{- fail (printf "research-archive: syncthing.sites.%s needs sites.%s enabled" $name $name) -}}
+{{- fail (printf "family-storage: syncthing.sites.%s needs sites.%s enabled" $name $name) -}}
 {{- end -}}
 {{- if not (regexMatch "^10\\.96\\.0\\.([1-9][0-9]?|1[0-9][0-9]|2[0-4][0-9]|25[0-4])$" (toString $st.address)) -}}
-{{- fail (printf "research-archive: syncthing.sites.%s.address must be a fixed ClusterIP in 10.96.0.0/24" $name) -}}
+{{- fail (printf "family-storage: syncthing.sites.%s.address must be a fixed ClusterIP in 10.96.0.0/24" $name) -}}
 {{- end -}}
 {{- with $st.deviceID -}}
 {{- if not (regexMatch "^[A-Z2-7]{7}(-[A-Z2-7]{7}){7}$" (toString .)) -}}
-{{- fail (printf "research-archive: syncthing.sites.%s.deviceID is not a Syncthing device ID" $name) -}}
+{{- fail (printf "family-storage: syncthing.sites.%s.deviceID is not a Syncthing device ID" $name) -}}
 {{- end -}}
 {{- end -}}
 {{- $sites = append $sites $name -}}
 {{- end -}}
 {{- end -}}
 {{- if and $sites (not (has .Values.syncthing.dialer $sites)) -}}
-{{- fail "research-archive: syncthing.dialer must name a site that runs Syncthing" -}}
+{{- fail "family-storage: syncthing.dialer must name a site that runs Syncthing" -}}
 {{- end -}}
 {{- toJson $sites -}}
 {{- end -}}
@@ -34,19 +34,19 @@ every other site receives only. Folders never nest, and every folder is a
 configured directory, so it carries a folder marker the guard and Syncthing
 both check.
 */}}
-{{- define "research-archive.syncthingFolders" -}}
+{{- define "family-storage.syncthingFolders" -}}
 {{- $folders := list -}}
 {{- $siteNames := keys .Values.sites -}}
 {{- range .Values.directories -}}
 {{- $path := trimAll "/" .path -}}
 {{- if and .sync .writer -}}
-{{- fail (printf "research-archive: directory %q sets both sync and writer" $path) -}}
+{{- fail (printf "family-storage: directory %q sets both sync and writer" $path) -}}
 {{- end -}}
 {{- if and .sync (ne .sync "bidirectional") -}}
-{{- fail (printf "research-archive: directory %q: sync must be bidirectional (use writer for one-way)" $path) -}}
+{{- fail (printf "family-storage: directory %q: sync must be bidirectional (use writer for one-way)" $path) -}}
 {{- end -}}
 {{- if and .writer (not (has .writer $siteNames)) -}}
-{{- fail (printf "research-archive: directory %q: writer %q is not a site" $path .writer) -}}
+{{- fail (printf "family-storage: directory %q: writer %q is not a site" $path .writer) -}}
 {{- end -}}
 {{- if or .sync .writer -}}
 {{- $modes := dict -}}
@@ -65,7 +65,7 @@ both check.
 {{- range $a := $folders -}}
 {{- range $b := $folders -}}
 {{- if and (ne $a.path $b.path) (hasPrefix (printf "%s/" $a.path) $b.path) -}}
-{{- fail (printf "research-archive: Syncthing folder %q is nested in %q; sync roots never nest" $b.path $a.path) -}}
+{{- fail (printf "family-storage: Syncthing folder %q is nested in %q; sync roots never nest" $b.path $a.path) -}}
 {{- end -}}
 {{- end -}}
 {{- end -}}
@@ -73,13 +73,13 @@ both check.
 {{- end -}}
 
 {{/* Where Syncthing keeps its identity, index and API key on each drive. */}}
-{{- define "research-archive.syncthingState" -}}state/syncthing{{- end -}}
+{{- define "family-storage.syncthingState" -}}state/syncthing{{- end -}}
 
 {{/*
 The Syncthing ConfigMap data for one site: config.xml, the ignore patterns
 and the setup script. Input: dict with root, site, peers and folders.
 */}}
-{{- define "research-archive.syncthingConfig" -}}
+{{- define "family-storage.syncthingConfig" -}}
 {{- $root := .root -}}
 {{- $name := .site -}}
 {{- $peers := .peers -}}
@@ -163,7 +163,7 @@ config.xml: |
 # Installed as .stignore at the root of every folder at both ends. Never
 # synchronized: these paths stay local to each drive.
 stignore: |
-  // Managed by the research-archive chart; replaced on every start.
+  // Managed by the family-storage chart; replaced on every start.
   // Each drive's own folder markers, at every policy root.
   .archive-folder
   // Collector staging, at any depth. Publish by renaming out of it.
@@ -210,7 +210,7 @@ setup.sh: |
 {{- end -}}
 
 {{/* A container running as the archive owner with nothing else. */}}
-{{- define "research-archive.ownerSecurityContext" -}}
+{{- define "family-storage.ownerSecurityContext" -}}
 runAsUser: {{ .Values.owner.uid }}
 runAsGroup: {{ .Values.owner.gid }}
 runAsNonRoot: true

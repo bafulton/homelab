@@ -5,15 +5,15 @@ ClusterIP. Its identity, index and API key live on the site's own drive
 from the other site. The configuration is rendered here and installed on
 every start, so the GUI cannot drift it. See README.md ("Synchronization").
 */ -}}
-{{- $sites := include "research-archive.syncthingSites" . | fromJsonArray }}
-{{- $folders := include "research-archive.syncthingFolders" . | fromJsonArray }}
-{{- $state := include "research-archive.syncthingState" . }}
+{{- $sites := include "family-storage.syncthingSites" . | fromJsonArray }}
+{{- $folders := include "family-storage.syncthingFolders" . | fromJsonArray }}
+{{- $state := include "family-storage.syncthingState" . }}
 {{- if $sites }}
 ---
 apiVersion: v1
 kind: ConfigMap
 metadata:
-  name: research-archive-syncthing-reporter
+  name: family-storage-syncthing-reporter
 data:
   syncthing_reporter.py: |
 {{ .Files.Get "files/syncthing_reporter.py" | indent 4 }}
@@ -23,12 +23,12 @@ data:
 {{- $peers := without $sites $name }}
 {{- $guarded := list $state }}
 {{- range $folders }}{{ $guarded = append $guarded .path }}{{ end }}
-{{- $config := include "research-archive.syncthingConfig" (dict "root" $ "site" $name "peers" $peers "folders" $folders) }}
+{{- $config := include "family-storage.syncthingConfig" (dict "root" $ "site" $name "peers" $peers "folders" $folders) }}
 ---
 apiVersion: v1
 kind: ConfigMap
 metadata:
-  name: research-archive-syncthing-{{ $name }}
+  name: family-storage-syncthing-{{ $name }}
   labels:
     archive.homelab.io/site: {{ $name }}
 data:
@@ -38,14 +38,14 @@ data:
 apiVersion: v1
 kind: Service
 metadata:
-  name: research-archive-syncthing-{{ $name }}
+  name: family-storage-syncthing-{{ $name }}
   labels:
     archive.homelab.io/site: {{ $name }}
 spec:
   type: ClusterIP
   clusterIP: {{ $st.address }}
   selector:
-    app.kubernetes.io/name: research-archive-syncthing
+    app.kubernetes.io/name: family-storage-syncthing
     archive.homelab.io/site: {{ $name }}
   ports:
     - name: sync
@@ -56,7 +56,7 @@ spec:
 apiVersion: apps/v1
 kind: Deployment
 metadata:
-  name: research-archive-syncthing-{{ $name }}
+  name: family-storage-syncthing-{{ $name }}
   labels:
     archive.homelab.io/site: {{ $name }}
 spec:
@@ -67,24 +67,24 @@ spec:
   revisionHistoryLimit: 3
   selector:
     matchLabels:
-      app.kubernetes.io/name: research-archive-syncthing
+      app.kubernetes.io/name: family-storage-syncthing
       archive.homelab.io/site: {{ $name }}
   template:
     metadata:
       labels:
-        app.kubernetes.io/name: research-archive-syncthing
+        app.kubernetes.io/name: family-storage-syncthing
         archive.homelab.io/site: {{ $name }}
       annotations:
         checksum/config: {{ $config | sha256sum }}
         checksum/reporter: {{ $.Files.Get "files/syncthing_reporter.py" | sha256sum }}
     spec:
-      serviceAccountName: research-archive-guard
+      serviceAccountName: family-storage-guard
       shareProcessNamespace: true
       enableServiceLinks: false
       terminationGracePeriodSeconds: 60
-      {{- include "research-archive.placement" (dict "root" $ "site" $name) | nindent 6 }}
+      {{- include "family-storage.placement" (dict "root" $ "site" $name) | nindent 6 }}
       initContainers:
-        {{- include "research-archive.guard" (dict "root" $ "site" $name "folders" $guarded) | nindent 8 }}
+        {{- include "family-storage.guard" (dict "root" $ "site" $name "folders" $guarded) | nindent 8 }}
         - name: setup
           image: "{{ $.Values.syncthing.image.repository }}:{{ $.Values.syncthing.image.tag }}"
           command: [sh, /config/setup.sh]
@@ -100,7 +100,7 @@ spec:
             limits:
               memory: 128Mi
           securityContext:
-            {{- include "research-archive.ownerSecurityContext" $ | nindent 12 }}
+            {{- include "family-storage.ownerSecurityContext" $ | nindent 12 }}
           volumeMounts:
             - { name: config, mountPath: /config, readOnly: true }
             - { name: archive-data, mountPath: /state, subPath: {{ $state }} }
@@ -134,7 +134,7 @@ spec:
             limits:
               memory: 2Gi
           securityContext:
-            {{- include "research-archive.ownerSecurityContext" $ | nindent 12 }}
+            {{- include "family-storage.ownerSecurityContext" $ | nindent 12 }}
           volumeMounts:
             - { name: tmp, mountPath: /tmp }
             - { name: archive-data, mountPath: /state, subPath: {{ $state }} }
@@ -159,7 +159,7 @@ spec:
             limits:
               memory: 128Mi
           securityContext:
-            {{- include "research-archive.ownerSecurityContext" $ | nindent 12 }}
+            {{- include "family-storage.ownerSecurityContext" $ | nindent 12 }}
           volumeMounts:
             - { name: reporter-script, mountPath: /reporter, readOnly: true }
             - { name: archive-data, mountPath: /state, subPath: {{ $state }}, readOnly: true }
@@ -167,16 +167,16 @@ spec:
             - { name: archive-data, mountPath: /data/{{ .path }}, subPath: {{ .path }}, readOnly: true }
             {{- end }}
       volumes:
-        {{- include "research-archive.guardVolumes" $name | nindent 8 }}
+        {{- include "family-storage.guardVolumes" $name | nindent 8 }}
         - name: archive-data
           persistentVolumeClaim:
-            claimName: {{ include "research-archive.dataClaim" $name }}
+            claimName: {{ include "family-storage.dataClaim" $name }}
         - name: config
           configMap:
-            name: research-archive-syncthing-{{ $name }}
+            name: family-storage-syncthing-{{ $name }}
         - name: reporter-script
           configMap:
-            name: research-archive-syncthing-reporter
+            name: family-storage-syncthing-reporter
         - name: tmp
           emptyDir:
             sizeLimit: 64Mi
