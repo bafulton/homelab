@@ -584,17 +584,16 @@ drive; re-enabling resumes with one catch-up capture per root.
 python3 fixtures/snapshots/drive.py
 ```
 
-builds `images/btrbk`, renders the chart, and runs its runner, `btrbk.conf`
-and guard against a loop-mounted Btrfs laid out by the initializer, in a
-container with no network, as root in group 3000 with only the runner's
-three capabilities. It checks scheduling, catch-up and unique names,
-staging removal, overwrite and delete recovery, nested roots, interrupted
-captures, a failed capture suppressing its prune, refusal of a foreign
-snapshot, retention against dated points across month and year boundaries
-for every policy, read-only access, scrub pause, resume and restart, the
-lock against a second runner, and SIGTERM. It needs Docker with privileged
-containers, Helm and PyYAML, and takes about two minutes. Run it after
-changing the snapshot templates, values, runner or image.
+runs the runner's regression checks, which CI also runs: it builds
+`images/btrbk`, renders the chart, and runs the runner, `btrbk.conf` and
+guard against a Btrfs on a loop device, with no network and only the
+runner's three capabilities. Each check guards a key risk: staging never
+reaches history and its removal never touches live data; a failed capture
+prunes nothing; a foreign snapshot under a root's name stops the prune;
+history stays read-only to the archive user; and btrbk's retention matches
+its documented semantics for each policy across month and year boundaries,
+with the prune deleting exactly the verified plan. It needs Docker with
+privileged containers, Helm and PyYAML, and takes under two minutes.
 
 ### Validate Syncthing off the cluster
 

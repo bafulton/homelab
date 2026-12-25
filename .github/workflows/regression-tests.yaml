@@ -2,7 +2,7 @@ name: Regression tests
 
 # Offline suites for scripts whose failures are silent and costly on real
 # nodes: reboots, taints, host routes, mDNS records, the public edge's
-# firewall and OpenTofu state isolation.
+# firewall, OpenTofu state isolation and the archive's snapshot retention.
 on:
   pull_request:
     paths:
@@ -11,6 +11,12 @@ on:
       - 'kubernetes/infra/cluster-maintenance/**'
       - 'kubernetes/infra/subnet-route-steering/**'
       - 'images/mdns-advertiser/**'
+      - 'images/btrbk/**'
+      - 'kubernetes/apps/research-archive/files/archive_snapshots.py'
+      - 'kubernetes/apps/research-archive/files/archive_guard.py'
+      - 'kubernetes/apps/research-archive/templates/**'
+      - 'kubernetes/apps/research-archive/values.yaml'
+      - 'kubernetes/apps/research-archive/fixtures/snapshots/**'
       - 'opentofu/oci-forwarder/**'
       - 'opentofu/workspace'
       - 'opentofu/test_workspace.py'
@@ -23,6 +29,12 @@ on:
       - 'kubernetes/infra/cluster-maintenance/**'
       - 'kubernetes/infra/subnet-route-steering/**'
       - 'images/mdns-advertiser/**'
+      - 'images/btrbk/**'
+      - 'kubernetes/apps/research-archive/files/archive_snapshots.py'
+      - 'kubernetes/apps/research-archive/files/archive_guard.py'
+      - 'kubernetes/apps/research-archive/templates/**'
+      - 'kubernetes/apps/research-archive/values.yaml'
+      - 'kubernetes/apps/research-archive/fixtures/snapshots/**'
       - 'opentofu/oci-forwarder/**'
       - 'opentofu/workspace'
       - 'opentofu/test_workspace.py'
@@ -55,6 +67,11 @@ jobs:
       - name: mdns-advertiser
         if: ${{ !cancelled() }}
         run: python -m unittest discover -s images/mdns-advertiser -v
+      - name: research-archive snapshots
+        if: ${{ !cancelled() }}
+        run: |
+          helm dependency update kubernetes/apps/research-archive
+          python kubernetes/apps/research-archive/fixtures/snapshots/drive.py
       - name: edge-config-pull
         if: ${{ !cancelled() }}
         run: python -m unittest opentofu/oci-forwarder/test_edge_config_pull.py -v
