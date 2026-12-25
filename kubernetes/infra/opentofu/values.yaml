@@ -16,6 +16,7 @@ honorNulls: true
 workspaces:
   - name: cloudflare
     path: ./opentofu/cloudflare
+    publicPlan: true
     spec:
       dependsOn:
         - name: oci-forwarder
@@ -36,6 +37,7 @@ workspaces:
                 name: cloudflare-credentials
   - name: oci-forwarder
     path: ./opentofu/oci-forwarder
+    publicPlan: true
     spec:
       varsFrom:
         - kind: Secret
@@ -56,6 +58,7 @@ workspaces:
                 name: oci-forwarder-credentials
   - name: oci-node
     path: ./opentofu/oci-node
+    publicPlan: true
     spec:
       varsFrom:
         - kind: Secret
@@ -84,6 +87,7 @@ workspaces:
                 name: pocket-id-credentials
   - name: slurm-accounts
     path: ./opentofu/slurm-accounts
+    publicPlan: true
     spec:
       # Accounts, starter keys and revocations reach the login node within
       # one interval.
