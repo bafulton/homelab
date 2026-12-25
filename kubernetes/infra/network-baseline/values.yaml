@@ -2,15 +2,6 @@
 # creates no namespace of its own. See README.md.
 namespace: kube-system
 
-# The home nodes' tailnet addresses. A home node's own traffic to a pod on a
-# remote node crosses Tailscale from this address, which is not the node's
-# InternalIP, so Cilium labels it world rather than remote-node. Update when
-# a home node's tailnet address changes.
-homeNodeTailnet:
-  - 100.89.98.126/32   # beelink
-  - 100.115.32.126/32  # rpi5
-  - 100.123.197.74/32  # gmktec
-
 # The cluster's pod network (Cilium's ipv4-native-routing-cidr), for
 # baseline-departed-pods.
 podCIDR: 10.244.0.0/16

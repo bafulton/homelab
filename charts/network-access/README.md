@@ -75,7 +75,7 @@ selectors and an app cannot redefine one:
 | Peer | Means |
 | --- | --- |
 | `kube-apiserver` | The Kubernetes API server, port 6443 after Service translation |
-| `home-node-tailnet` | The home nodes' tailnet addresses, where the API server's calls to a pod on a remote node come from |
+| `home-node-tailnet` | The home nodes' tailnet addresses (the CIDR groups subnet-route-steering publishes), where the API server's calls to a pod on a remote node come from |
 | `admin-gateway` | Traefik on the administrative gateway |
 | `apps-gateway` | Traefik on the household and public gateway |
 | `metrics` | The SigNoz collector that scrapes workloads (`otel-deployment`) |
