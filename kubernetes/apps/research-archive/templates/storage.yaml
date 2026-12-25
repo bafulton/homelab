@@ -4,8 +4,9 @@ charts/local-storage/templates/pv.yaml:
 
   research-archive-<site>-drive  the drive's top level (/var/mnt/archive):
                                  identity marker, data/ and snapshots. For the
-                                 guard (read-only), the initializer and local
-                                 maintenance only.
+                                 guard (read-only), the initializer, local
+                                 maintenance (the snapshot runner) and history
+                                 readers (read-only, subPath snapshots/<path>).
   research-archive-<site>-data   data/, the subvolume consumers use, always
                                  through a subPath per folder.
 

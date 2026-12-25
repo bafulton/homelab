@@ -26,7 +26,7 @@ sites:
     # Add directories newly listed below to this initialized drive: set to a
     # new token to run it once, then remove. It refuses a populated path
     # without its folder marker.
-    extend: ""
+    extend: "layout-1225"
     # A small guarded writer for validating the guard on this site.
     guardTest: false
   university:
@@ -34,7 +34,7 @@ sites:
     node: research
     filesystemUUID: 1c6a7c10-6fb9-4dbf-b76d-ddcf846b05f8
     initialize: ""
-    extend: ""
+    extend: "layout-1225"
     guardTest: false
 
 # Where Talos mounts each site's drive: UserVolumeConfig "archive" in
@@ -55,15 +55,20 @@ owner:
 # Keep a source inactive until its owner confirms its directory and direction.
 # A new entry on a running drive needs `sites.<site>.extend` on each site.
 directories:
+  # Emilie's completed projects: one root, edited at either site.
   - { path: archive, sync: bidirectional, policy: default }
-  - { path: archive/active-research, policy: active }
-  - { path: archive/completed-projects, policy: cold }
-  - { path: backups/clusters, writer: university, policy: default }
-  - { path: backups/google, writer: home, policy: exports }
-  - { path: backups/overleaf, writer: home, policy: default }
-  - { path: backups/zotero, writer: home, policy: default }
-  - { path: backups/github, writer: home, policy: default }
-  - { path: backups/bitwarden, writer: home, policy: default }
+  # One root for every cluster: clusters/<name>/ are plain directories,
+  # created by collectors or by hand, with no entry here.
+  - { path: clusters, sync: bidirectional, policy: default }
+  # Service backups, per user: backups/<user>/<service>, each written by one
+  # site. backups/<user> itself is a plain directory.
+  - { path: backups/emilie/google, writer: home, policy: backups }
+  - { path: backups/emilie/overleaf, writer: home, policy: backups }
+  - { path: backups/emilie/zotero, writer: home, policy: backups }
+  - { path: backups/emilie/github, writer: home, policy: backups }
+  - { path: backups/ben/google, writer: home, policy: backups }
+  - { path: backups/ben/overleaf, writer: home, policy: backups }
+  - { path: backups/ben/github, writer: home, policy: backups }
   # Application state: never synchronized, snapshotted or shared.
   - { path: state/syncthing }
 
@@ -72,10 +77,11 @@ directories:
 # daily, weekly, monthly, yearly points, by calendar); `keepAll` keeps every
 # point that young before the tiers apply. The newest point always stays.
 policies:
-  default: { interval: 1h, keep: "72h 90d 52w 24m" }
-  active: { interval: 15m, keepAll: 24h, keep: "72h 90d 52w 24m" }
-  cold: { interval: 24h, keep: "14d 12w 24m" }
-  exports: { interval: 24h, keep: "7d 12m 5y" }
+  # Files people edit: every hour for 3 days, daily for 90 days, monthly
+  # for 2 years.
+  default: { interval: 1h, keep: "72h 90d 24m" }
+  # Collector output: daily for 2 weeks, monthly for a year, yearly for 5.
+  backups: { interval: 24h, keep: "14d 12m 5y" }
 
 guard:
   # Seconds between checks while consumers run.

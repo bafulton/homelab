@@ -31,6 +31,7 @@ IMAGE = "btrbk:fixture"
 TEST_IMAGE = "btrbk:fixture-test"
 DRIVE = "/archive/drive"
 FIX = "/fixture"
+NESTED = "archive/nested"   # fixture-only nested root, under the hourly archive
 UTC = datetime.timezone.utc
 results = []
 
@@ -53,7 +54,14 @@ def host():
                    input=f"FROM {IMAGE}\nRUN apk add --no-cache libfaketime setpriv util-linux-misc device-mapper losetup\n",
                    text=True)
     with tempfile.TemporaryDirectory() as tmp:
-        out = subprocess.run(["helm", "template", "research-archive", CHART, "-n", "research-archive"],
+        values = yaml.safe_load(open(os.path.join(CHART, "values.yaml")))
+        # A nested policy root, which the shipped layout does not have.
+        values["directories"].append({"path": NESTED, "policy": "default"})
+        with open(os.path.join(tmp, "fixture-values.yaml"), "w") as f:
+            yaml.safe_dump({"directories": values["directories"],
+                            "snapshots": {"sites": {"home": {"enabled": True}}}}, f)
+        out = subprocess.run(["helm", "template", "research-archive", CHART, "-n", "research-archive",
+                              "-f", os.path.join(tmp, "fixture-values.yaml")],
                              check=True, capture_output=True, text=True).stdout
         docs = [d for d in yaml.safe_load_all(out) if d]
         cm = {d["metadata"]["name"]: d for d in docs if d["kind"] == "ConfigMap"}
@@ -63,7 +71,6 @@ def host():
                 f.write(snap[key])
         with open(os.path.join(tmp, "archive_guard.py"), "w") as f:
             f.write(cm["research-archive-guard-script"]["data"]["archive_guard.py"])
-        values = yaml.safe_load(open(os.path.join(CHART, "values.yaml")))
         with open(os.path.join(tmp, "directories.json"), "w") as f:
             json.dump(values["directories"], f)
         shutil.copy(os.path.abspath(__file__), os.path.join(tmp, "drive.py"))
@@ -370,19 +377,18 @@ def scenarios(G, by_path):
            "nothing is left in snapshots/.incoming")
     rc, logs, res = step("cycle", ts("2026-12-01 00:05:00"))
     record(all(len(snaps(r["path"])) == 1 for r in ROOTS), "no capture before a root is due")
-    rc, logs, res = step("cycle", ts("2026-12-01 00:15:05"))
-    record([r["path"] for r in ROOTS if len(snaps(r["path"])) == 2] == ["archive/active-research"],
-           "at 00:15 only the 15-minute root is due")
+    rc, logs, res = step("cycle", ts("2026-12-01 00:59:55"))
+    record(all(len(snaps(r["path"])) == 1 for r in ROOTS), "still nothing due within the hour")
 
     # --- Content: staging, nesting, symlinks --------------------------------
     write("archive/notes.txt", "v1")
     write("archive/gone.txt", "soon deleted")
-    write("archive/active-research/data.csv", "1,2,3")
+    write(f"{NESTED}/data.csv", "1,2,3")
     write("archive/sub/.staging/partial", "half a file")
     write("archive/sub/kept.txt", "kept")
-    write("backups/google/.staging/run1/part.bin", "partial export")
-    write("backups/google/2026-12-01/export.zip", "finished export")
-    os.symlink(os.path.join(DRIVE, "data", "archive"), os.path.join(DRIVE, "data", "backups/github/.staging"))
+    write("backups/emilie/google/.staging/run1/part.bin", "partial export")
+    write("backups/emilie/google/2026-12-01/export.zip", "finished export")
+    os.symlink(os.path.join(DRIVE, "data", "archive"), os.path.join(DRIVE, "data", "clusters/.staging"))
     T1 = ts("2026-12-01 01:00:10")
     rc, logs, res = step("cycle", T1)
     snap = os.path.join(DRIVE, "snapshots", "archive", name_of("archive", T1))
@@ -394,13 +400,13 @@ def scenarios(G, by_path):
            "staging is absent from history (archive/sub/.staging)")
     record(os.path.exists(os.path.join(DRIVE, "data/archive/sub/.staging/partial")),
            "live staging is untouched")
-    stub = os.path.join(snap, "active-research")
+    stub = os.path.join(snap, NESTED.split("/", 1)[1])
     record(os.path.isdir(stub) and os.listdir(stub) == [],
            "a nested policy root is an empty directory in its parent's snapshot")
-    ar = os.path.join(DRIVE, "snapshots", "archive/active-research", name_of("active-research", T1))
+    ar = os.path.join(DRIVE, "snapshots", NESTED, name_of("nested", T1))
     record(open(os.path.join(ar, "data.csv")).read() == "1,2,3",
-           "the nested root's own history holds its files (snapshots/archive/active-research)")
-    gh = os.path.join(DRIVE, "snapshots", "backups/github", name_of("github", T1))
+           f"the nested root's own history holds its files (snapshots/{NESTED})")
+    gh = os.path.join(DRIVE, "snapshots", "clusters", name_of("clusters", T1))
     record(os.path.islink(os.path.join(gh, ".staging"))
            and os.path.exists(os.path.join(DRIVE, "data/archive/notes.txt")),
            "a symlink named .staging is kept as a link, never followed or emptied")
@@ -408,8 +414,8 @@ def scenarios(G, by_path):
                and l.get("stagingRemoved") == 1 for l in logs),
            "the capture log reports the staging it removed")
     record(sorted(r["path"] for r in ROOTS if len(snaps(r["path"])) == 2) == sorted(hourly)
-           and len(snaps("archive/active-research")) == 3,
-           "at 01:00 the hourly and 15-minute roots are due, the daily ones not")
+           and all(len(snaps(p)) == 1 for p in daily),
+           "at 01:00 the hourly roots are due, the daily ones not")
 
     # --- Overwrite and delete ------------------------------------------------
     write("archive/notes.txt", "v2")
@@ -427,7 +433,7 @@ def scenarios(G, by_path):
 
     T3 = ts("2026-12-02 00:00:20")
     step("cycle", T3)
-    g = os.path.join(DRIVE, "snapshots/backups/google", name_of("google", T3))
+    g = os.path.join(DRIVE, "snapshots/backups/emilie/google", name_of("google", T3))
     record(os.path.exists(os.path.join(g, "2026-12-01/export.zip"))
            and not os.path.exists(os.path.join(g, ".staging")),
            "a daily backup snapshot keeps published output and drops its .staging")
@@ -438,7 +444,7 @@ def scenarios(G, by_path):
     step("cycle", T4)
     record(all(len(snaps(p)) == before[p] + 1 for p in hourly),
            "after five missed hours, one catch-up capture per hourly root, no backfill")
-    rc, logs, res = step("capture-twice", ts("2026-12-02 05:31:00"), {"root": "backups/bitwarden"})
+    rc, logs, res = step("capture-twice", ts("2026-12-02 05:31:00"), {"root": "backups/emilie/zotero"})
     record(rc == 0 and len(set(res["names"])) == 2,
            "two captures in one second get distinct names", res and res["names"])
 
@@ -455,53 +461,51 @@ def scenarios(G, by_path):
 
     # --- Failed capture suppresses pruning ------------------------------------
     old_overleaf = [ts("2024-06-01 00:00:00"), ts("2024-06-02 00:00:00")]
-    fixture_snapshots("backups/overleaf", old_overleaf)
+    fixture_snapshots("clusters", old_overleaf)
     T5 = ts("2026-12-02 06:00:05")
-    blockers = [os.path.join(inc, f"root-backups-overleaf.{name_of('x', T5 + d)[2:-5]}") for d in (0, 1, 2)]
+    blockers = [os.path.join(inc, f"root-clusters.{name_of('x', T5 + d)[2:-5]}") for d in (0, 1, 2)]
     for b in blockers:
         open(b, "w").close()
     rc, logs, res = step("cycle", T5)
-    s = res["status"]["roots"]["backups/overleaf"]
-    record(all(name_of("overleaf", t) in snaps("backups/overleaf") for t in old_overleaf)
+    s = res["status"]["roots"]["clusters"]
+    record(all(name_of("clusters", t) in snaps("clusters") for t in old_overleaf)
            and s.get("lastFailure") and s.get("failures") == 1,
            "a failed capture records the failure and prunes nothing", s.get("lastError"))
     record(any(l.get("msg") == "archive capture failed; pruning suppressed" for l in logs),
            "the failure is logged as suppressing the prune")
-    record(len(snaps("backups/zotero")) == before["backups/zotero"] + 2,
+    record(len(snaps("archive")) == before["archive"] + 2,
            "other roots still capture during that cycle")
     for b in blockers:
         os.remove(b)
     rc, logs, res = step("cycle", ts("2026-12-02 06:10:00"))
-    s = res["status"]["roots"]["backups/overleaf"]
-    record(not any(name_of("overleaf", t) in snaps("backups/overleaf") for t in old_overleaf)
+    s = res["status"]["roots"]["clusters"]
+    record(not any(name_of("clusters", t) in snaps("clusters") for t in old_overleaf)
            and s.get("failures") == 0 and "lastError" not in s,
            "the next good capture recovers and prunes the expired points")
 
     # --- A snapshot of another root under this root's name ---------------------
     zold = ts("2024-06-01 00:00:00")
-    fixture_snapshots("backups/zotero", [zold])
-    decoy = os.path.join(DRIVE, "snapshots/backups/zotero", name_of("zotero", ts("2024-07-01 00:00:00")))
-    sh(f"btrfs -q subvolume snapshot -r {DRIVE}/data/backups/github '{decoy}'")
+    fixture_snapshots(NESTED, [zold])
+    decoy = os.path.join(DRIVE, "snapshots", NESTED, name_of("nested", ts("2024-07-01 00:00:00")))
+    sh(f"btrfs -q subvolume snapshot -r {DRIVE}/data/clusters '{decoy}'")
     rc, logs, res = step("cycle", ts("2026-12-02 07:00:10"))
-    s = res["status"]["roots"]["backups/zotero"]
-    record(os.path.exists(decoy) and name_of("zotero", zold) in snaps("backups/zotero")
-           and "not a snapshot of backups/zotero" in (s.get("pruneError") or ""),
+    s = res["status"]["roots"][NESTED]
+    record(os.path.exists(decoy) and name_of("nested", zold) in snaps(NESTED)
+           and f"not a snapshot of {NESTED}" in (s.get("pruneError") or ""),
            "btrbk plans to delete a foreign snapshot by name; the runner refuses and deletes nothing",
            s.get("pruneError"))
     sh(f"btrfs -q subvolume delete '{decoy}'")
     rc, logs, res = step("cycle", ts("2026-12-02 08:00:10"))
-    s = res["status"]["roots"]["backups/zotero"]
-    record(name_of("zotero", zold) not in snaps("backups/zotero") and "pruneError" not in s,
+    s = res["status"]["roots"][NESTED]
+    record(name_of("nested", zold) not in snaps(NESTED) and "pruneError" not in s,
            "with the foreign snapshot gone, pruning resumes")
 
     # --- Retention against dated fixtures ---------------------------------------
     N = ts("2027-01-01 00:20:00")
     plans_fixtures = {
-        "archive/active-research": hours("2026-12-29 00:00:00", "2027-01-01 00:15:00", 900),
         "archive": hours("2026-12-28 00:00:00", "2027-01-01 00:00:00")
                    + hours("2024-11-01 00:00:00", "2026-12-27 00:00:00", 86400),
-        "archive/completed-projects": hours("2024-11-01 00:00:00", "2027-01-01 00:00:00", 86400),
-        "backups/google": hours("2020-11-01 00:00:00", "2027-01-01 00:00:00", 86400),
+        "backups/emilie/google": hours("2020-11-01 00:00:00", "2027-01-01 00:00:00", 86400),
     }
     for path, times in plans_fixtures.items():
         fixture_snapshots(path, times)
@@ -517,27 +521,21 @@ def scenarios(G, by_path):
                f" exactly the policy's points ({len(got)} of {len(plan)})",
                f"extra {sorted(got - want)[:4]} missing {sorted(want - got)[:4]}")
     p = res["plans"]
-    record(not p["archive"][name_of("archive", ts("2026-12-31 23:00:00"))]
-           and not p["archive"][name_of("archive", ts("2027-01-01 00:00:00"))]
-           and not p["archive"][name_of("archive", ts("2026-12-06 00:00:00"))]
-           and not p["archive"][name_of("archive", ts("2025-02-02 00:00:00"))]
-           and p["archive"][name_of("archive", ts("2025-02-01 00:00:00"))]
-           and p["archive"][name_of("archive", ts("2024-12-01 00:00:00"))],
-           "month and year boundaries: the last hour of 2026 and 1 January stay; a month's point"
-           " is its first Sunday (6 December, 2 February 2025); December 2024 is past 24 months")
-    ar = p["archive/active-research"]
-    record(all(not ar[name_of("active-research", t)]
-               for t in plans_fixtures["archive/active-research"] if t >= N - 86400)
-           and all(ar[name_of("active-research", t)]
-                   for t in plans_fixtures["archive/active-research"]
-                   if t < N - 90000 and datetime.datetime.fromtimestamp(t, UTC).minute != 0),
-           "active: every 15-minute point for at least 24 hours, then only the first of each hour")
-    gp = p["backups/google"]
-    record(not gp[name_of("google", ts("2023-01-01 00:00:00"))]
-           and gp[name_of("google", ts("2021-06-06 00:00:00"))]
-           and not gp[name_of("google", ts("2026-02-01 00:00:00"))]
-           and gp[name_of("google", ts("2026-01-01 00:00:00"))],
-           "exports: yearly points (each year's first Sunday) for 5 years, monthly for 12")
+    a = lambda t: p["archive"][name_of("archive", ts(t))]
+    record(not a("2026-12-31 23:00:00") and not a("2027-01-01 00:00:00")
+           and not a("2026-10-03 00:00:00") and a("2026-10-02 00:00:00")
+           and not a("2026-12-06 00:00:00") and not a("2025-01-05 00:00:00")
+           and a("2025-02-01 00:00:00") and a("2024-12-01 00:00:00"),
+           "default: hourly for 72h, daily for 90 days, then a month's point (its first Sunday:"
+           " 6 December, 5 January 2025) for 24 months; December 2024 is past 24 months")
+    record(a("2026-07-12 00:00:00") and a("2026-08-16 00:00:00") and not a("2026-07-05 00:00:00"),
+           "default: no weekly tier, so later Sundays of a month go after 90 days")
+    g = lambda t: p["backups/emilie/google"][name_of("google", ts(t))]
+    record(not g("2026-12-19 00:00:00") and g("2026-12-17 00:00:00")
+           and not g("2026-02-01 00:00:00") and g("2026-01-01 00:00:00")
+           and not g("2023-01-01 00:00:00") and not g("2022-01-02 00:00:00")
+           and g("2021-06-06 00:00:00") and g("2021-01-03 00:00:00"),
+           "backups: daily for 14 days, monthly for 12, yearly (each year's first Sunday) for 5")
     record(all(len(plan) >= 1 and not plan[sorted(plan)[-1]] for plan in p.values()
                if "refused" not in plan),
            "every root keeps its newest point")
