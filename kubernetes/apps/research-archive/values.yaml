@@ -1,8 +1,14 @@
 # Emilie's research archive: one encrypted 4 TB Btrfs drive per site, each
 # mounted by Talos at /var/mnt/archive (talos/patches/nodes/{gmktec,research}.yaml).
 # This chart exposes each drive as retained, node-pinned volumes and ships the
-# guard every consumer runs. Syncthing, snapshots, Samba and monitoring build
-# on it. See README.md.
+# guard every consumer runs. Syncthing and snapshots run on it; Samba and
+# monitoring build on it. See README.md.
+
+# The snapshot runner alone adds CAP_SYS_ADMIN, which Btrfs requires to
+# delete and list subvolumes and to scrub, and which the baseline standard
+# forbids. Every other pod here keeps its restricted securityContext.
+podSecurity:
+  enforce: privileged
 
 # Activation gate. The ApplicationSet syncs this app as soon as this file
 # exists, so each site renders nothing until it is enabled, and an enabled
@@ -61,7 +67,10 @@ directories:
   # Application state: never synchronized, snapshotted or shared.
   - { path: state/syncthing }
 
-# Snapshot schedules, by name. Read by the snapshot scheduler.
+# Snapshot schedules, by name, for the directories that name them. `interval`
+# is how often a root is captured; `keep` is btrbk retention tiers (hourly,
+# daily, weekly, monthly, yearly points, by calendar); `keepAll` keeps every
+# point that young before the tiers apply. The newest point always stays.
 policies:
   default: { interval: 1h, keep: "72h 90d 52w 24m" }
   active: { interval: 15m, keepAll: 24h, keep: "72h 90d 52w 24m" }
@@ -125,6 +134,24 @@ syncthing:
     # Seconds between scans of send-receive folders for conflict copies.
     conflictScanInterval: 3600
 
+# Snapshots: one runner per site captures each policy root on its schedule,
+# prunes it by its policy and scrubs the drive. See README.md ("Snapshots").
+snapshots:
+  sites:
+    home:
+      # Renders this site's runner; its archive site must be enabled too.
+      enabled: true
+    university:
+      enabled: true
+  scrub:
+    # Scrub the whole filesystem when the last complete scrub is this old.
+    interval: 30d
+    # After a failed scrub, wait this long before starting another.
+    retry: 1d
+  image:
+    repository: ghcr.io/bafulton/btrbk
+    tag: "1.0.0"
+
 # The guard (in every consumer pod) and the initializer record each site's
 # state in the guard ConfigMap through the API server.
 network-access:
@@ -155,6 +182,13 @@ network-access:
           ports: [6443]
         - to: [syncthing-home]
           ports: [22000]
+    # The runner needs nothing on the network; its guard reaches the API.
+    snapshots:
+      selector:
+        app.kubernetes.io/name: research-archive-snapshots
+      egress:
+        - to: [kube-apiserver]
+          ports: [6443]
     guard-test:
       selector:
         app.kubernetes.io/name: research-archive-guard-test
