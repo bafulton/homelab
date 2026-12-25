@@ -98,3 +98,12 @@ tofu init -backend=false && tofu test
 checks that revoking the last researcher removes every login and key.
 `python3 -m unittest discover -s kubernetes/infra/opentofu/files` tests
 `people_sync.py`.
+
+## Public PR plans
+
+The branch planner posts this workspace's PR plans as comments on the public
+repository. Mark any new value that shouldn't be public `sensitive`, and check
+the provider schema: plans print every attribute it doesn't mark sensitive.
+
+The Secret data is wrapped in `sensitive()`, because the kubernetes provider
+doesn't mark it sensitive.

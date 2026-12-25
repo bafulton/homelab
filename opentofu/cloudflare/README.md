@@ -157,3 +157,12 @@ To expose a specific subdomain on `catfish-mountain.com` (or any private domain)
   - Game servers (`game_direct`): one record per game in the forwarder's `var.games`, plus a wildcard such as `*.minecraft` for a game routed by hostname. Game traffic is plain TCP and UDP, which the tunnel can't carry
 - Private domain TLS (*.catfish-mountain.com) is handled by Let's Encrypt in the cluster
 - The tunnel always routes to `traefik-apps.traefik-apps.svc.cluster.local:80` - Traefik handles routing to services
+
+## Public PR plans
+
+The branch planner posts this workspace's PR plans as comments on the public
+repository. Mark any new value that shouldn't be public `sensitive`, and check
+the provider schema: plans print every attribute it doesn't mark sensitive.
+
+The tunnel is looked up rather than managed for this reason (see
+[The tunnel](#the-tunnel)).
