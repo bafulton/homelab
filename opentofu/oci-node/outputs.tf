@@ -10,23 +10,29 @@ output "workers" {
       tailnet_hostname    = "${name}.catfish-mountain.ts.net"
     }
   }
+  sensitive = true
 }
 
-# ocifree's values under the original single-worker output names.
+# ocifree's values under the original single-worker output names. Addresses
+# and instance IDs are sensitive so public PR plans omit them; `tofu output
+# -raw` still prints them.
 
 output "instance_id" {
   description = "OCID of the ocifree instance."
   value       = module.worker["ocifree"].instance_id
+  sensitive   = true
 }
 
 output "public_ip" {
   description = "ocifree's public IP (Tailscale direct path)."
   value       = module.worker["ocifree"].public_ip
+  sensitive   = true
 }
 
 output "private_ip" {
   description = "ocifree's OCI VCN private IP. Not the Kubernetes node IP - that's the Tailscale address."
   value       = module.worker["ocifree"].private_ip
+  sensitive   = true
 }
 
 output "availability_domain" {
