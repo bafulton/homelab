@@ -156,7 +156,7 @@ snapshots:
     retry: 1d
   image:
     repository: ghcr.io/bafulton/btrbk
-    tag: "1.0.0"
+    tag: "1.0.1"
 
 # The guard (in every consumer pod) and the initializer record each site's
 # state in the guard ConfigMap through the API server.
