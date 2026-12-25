@@ -86,6 +86,10 @@ directory paths, as in .Values.directories, that the pod mounts).
     - { name: ARCHIVE_GUARD_CONFIGMAP, value: {{ include "research-archive.latchConfigMap" $root }} }
     - name: ARCHIVE_NAMESPACE
       valueFrom: { fieldRef: { fieldPath: metadata.namespace } }
+    - name: ARCHIVE_POD_NAME
+      valueFrom: { fieldRef: { fieldPath: metadata.name } }
+    - name: ARCHIVE_POD_UID
+      valueFrom: { fieldRef: { fieldPath: metadata.uid } }
     - { name: ARCHIVE_INTERVAL, value: {{ $root.Values.guard.interval | quote }} }
     - { name: PYTHONDONTWRITEBYTECODE, value: "1" }
   startupProbe:

@@ -8,7 +8,9 @@ data:
   archive_guard.py: |
 {{ .Files.Get "files/archive_guard.py" | indent 4 }}
 ---
-# Guard sidecars read their site's latch and record a trip. The latch
+# Guard sidecars read their site's latch, record a trip, and then delete
+# their own pod (by UID). Pod deletion cannot be limited by name, so this
+# allows deleting any pod in the namespace: disruptive, never data-changing. The latch
 # ConfigMap is runtime state: the initializer creates it and only an operator
 # re-enables a tripped site, so it is deliberately not part of this chart.
 apiVersion: v1
@@ -25,6 +27,9 @@ rules:
     resources: [configmaps]
     resourceNames: [{{ include "research-archive.latchConfigMap" . }}]
     verbs: [get, patch]
+  - apiGroups: [""]
+    resources: [pods]
+    verbs: [delete]
 ---
 apiVersion: rbac.authorization.k8s.io/v1
 kind: RoleBinding
