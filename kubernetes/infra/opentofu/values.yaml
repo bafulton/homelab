@@ -393,7 +393,8 @@ bitwarden-secret:
 # series per Terraform and GitRepository object, labeled with its Ready status.
 # The controller's runs are minutes apart, so a single failed run fires: a
 # failed plan or apply is worth hearing about even if the retry succeeds.
-# Branch planner objects are left out; a PR's failing plan shows on the PR.
+# Branch planner objects are left out: PR plans never apply, and a failed one
+# shows as a missing plan comment (see README.md).
 # So is DependencyNotReady: a workspace reports Ready=False while a workspace
 # it depends on (cloudflare on oci-forwarder) is mid-run, which happens on
 # every new revision. A dependency that is really failing fires on its own.
