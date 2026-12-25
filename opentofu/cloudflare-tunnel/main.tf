@@ -29,12 +29,6 @@ resource "cloudflare_zero_trust_tunnel_cloudflared" "homelab" {
   }
 }
 
-# Adopts the tunnel created before this workspace existed.
-import {
-  to = cloudflare_zero_trust_tunnel_cloudflared.homelab
-  id = "${data.cloudflare_accounts.main.result[0].id}/d596f315-99b2-41b0-aa79-087762e212f8"
-}
-
 # Read by the cloudflare workspace for its DNS records and ingress rules.
 output "tunnel_id" {
   value = cloudflare_zero_trust_tunnel_cloudflared.homelab.id
