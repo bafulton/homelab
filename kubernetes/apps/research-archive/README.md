@@ -26,8 +26,11 @@ File sharing and monitoring build on it.
   Each entry gets a folder marker. An entry with a `policy` is its own Btrfs
   subvolume, which makes it a snapshot root (nested where its path says).
   `sync` and `writer` describe the Syncthing folder. Sync roots and snapshot
-  overrides are independent: `archive` is one sync root holding three
-  snapshot roots.
+  roots are independent: a directory with a `policy` inside a sync root
+  would be a nested snapshot root in the same Syncthing folder.
+- **Drive claim users:** the guard (read-only), the initializer, the
+  snapshot runner (writable, the only one), and history readers such as
+  Samba (read-only, `subPath: snapshots/<path>`).
 - **Snapshot policies:** `policies` in values.yaml, by name. Each snapshot
   root's history is `snapshots/<path>/` on its drive (see "Snapshots").
 - **PodSecurity:** the namespace enforces `privileged`, for the snapshot
@@ -39,21 +42,18 @@ File sharing and monitoring build on it.
 /var/mnt/archive/                Btrfs top level (subvolid 5): drive claim
 ├── .archive-identity            site=<site>, filesystem=<uuid>; read-only
 ├── data/                        subvolume: data claim
-│   ├── archive/                 subvolume (policy default), sync root
-│   │   ├── .archive-folder      path=archive
-│   │   ├── active-research/     subvolume (policy active)
-│   │   └── completed-projects/  subvolume (policy cold)
-│   ├── backups/
-│   │   ├── clusters/            subvolume, written by the university
-│   │   └── google/ ...          one subvolume per service source
+│   ├── archive/                 subvolume (policy default), sync root, both sites write
+│   │   └── .archive-folder      path=archive
+│   ├── clusters/                subvolume (policy default), sync root, both sites write
+│   │   └── <cluster>/ ...       plain directories, made by collectors or by hand
+│   ├── backups/<user>/          plain directory per user
+│   │   └── <service>/           subvolume (policy backups), one writer site
 │   └── state/syncthing/         Syncthing identity, index, API key; never shared
 ├── snapshots/                   history, root:3000 0750 (the archive group reads it)
 │   ├── .incoming/               captures in progress; root only, never shared
-│   ├── archive/
-│   │   ├── archive.20261225T150000+0000         read-only snapshots of data/archive
-│   │   ├── active-research/active-research.<time>
-│   │   └── completed-projects/completed-projects.<time>
-│   └── backups/clusters/clusters.<time>, backups/google/google.<time> ...
+│   ├── archive/archive.20261225T150000+0000     read-only snapshots of data/archive
+│   ├── clusters/clusters.<time>
+│   └── backups/<user>/<service>/<service>.<time>
 └── maintenance/                 the snapshot runner's status and scrub progress; root only
 ```
 
@@ -138,17 +138,16 @@ stable as long as the path does.
 | Folder ID | Path | home | university |
 |--|--|--|--|
 | `archive` | `archive` | send and receive | send and receive |
-| `backups-clusters` | `backups/clusters` | receive only | send only |
-| `backups-google` | `backups/google` | send only | receive only |
-| `backups-overleaf` | `backups/overleaf` | send only | receive only |
-| `backups-zotero` | `backups/zotero` | send only | receive only |
-| `backups-github` | `backups/github` | send only | receive only |
-| `backups-bitwarden` | `backups/bitwarden` | send only | receive only |
+| `clusters` | `clusters` | send and receive | send and receive |
+| `backups-<user>-<service>` | `backups/<user>/<service>` | send only | receive only |
 
-`backups/clusters` is one folder for every cluster (`wfu/`, `personal/`, made
-by their collectors inside it). Folders never nest: the chart refuses a sync
-root inside another. Nested policy roots, such as `archive/active-research`,
-stay inside their folder.
+The service folders today are `backups/emilie/{google,overleaf,zotero,github}`
+and `backups/ben/{google,overleaf,github}`, all written at home.
+
+`clusters` is one folder for every cluster (`wfu/`, `personal/`, made by
+their collectors or by hand inside it, with no values entry). Folders never
+nest: the chart refuses a sync root inside another. A nested policy root
+would stay inside its folder.
 
 Every folder:
 
@@ -274,11 +273,15 @@ own history:
 | Root | Policy | History |
 |--|--|--|
 | `archive` | default | `snapshots/archive/archive.<time>` |
-| `archive/active-research` | active | `snapshots/archive/active-research/active-research.<time>` |
-| `archive/completed-projects` | cold | `snapshots/archive/completed-projects/completed-projects.<time>` |
-| `backups/clusters` | default | `snapshots/backups/clusters/clusters.<time>` |
-| `backups/google` | exports | `snapshots/backups/google/google.<time>` |
-| `backups/{overleaf,zotero,github,bitwarden}` | default | `snapshots/backups/<source>/<source>.<time>` |
+| `clusters` | default | `snapshots/clusters/clusters.<time>` |
+| `backups/<user>/<service>` | backups | `snapshots/backups/<user>/<service>/<service>.<time>` |
+
+The two policies:
+
+| Policy | Capture | Keeps |
+|--|--|--|
+| `default` | hourly | every hour for 3 days, one per day for 90 days, one per month for 2 years (`72h 90d 24m`) |
+| `backups` | daily | one per day for 14 days, one per month for 12 months, one per year for 5 years (`14d 12m 5y`) |
 
 `<time>` is the capture's UTC time, `YYYYMMDDTHHMMSS+0000`, unique per root.
 Every point is a read-only subvolume: no user, owner or root can write,
@@ -287,12 +290,25 @@ delete or rename inside it. Files keep their owner (`3000:3000`) and modes.
 `snapshots/.incoming` and `maintenance/` are root-only.
 
 To serve history (Samba, Nextcloud), mount the drive claim read-only with
-`subPath: snapshots`, and hide `.incoming` as well. Never mount it writable.
+`subPath: snapshots/<path>` (or `snapshots`), and hide `.incoming`. Never
+mount it writable. Only names matching `<leaf>.<time>+0000` are points; a
+subdirectory beside them is a nested root's history. Nothing else appears
+under `snapshots/`: btrbk only plans and writes no lock or temporary files.
+If the runner stops between renaming a finished capture into place and
+sealing it, that complete point is writable until the next start seals it;
+a read-only mount covers it.
+
+A reader never blocks retention. Deleting a snapshot that a client has open,
+uses as its working directory or bind-mounts succeeds; the open files stay
+readable until closed, and the point leaves the listing. Only a snapshot
+that is itself a mount point refuses deletion, which a subPath at
+`snapshots/<path>` never makes it. A refused deletion becomes the root's
+`pruneError` and is retried after its next capture.
 
 ### Schedule
 
-A root is captured once per interval slot, aligned to UTC (every 15 minutes,
-on the hour, or at midnight UTC). A slot missed while the runner was down
+A root is captured once per interval slot, aligned to UTC (on the hour for
+`default`, at midnight UTC for `backups`). A slot missed while the runner was down
 gets one catch-up capture when it returns, and no backfill. A failed capture
 is retried after 5 minutes. Captures, prunes and scrubs never overlap: a
 running scrub is paused (its progress saved) while a root is captured and
@@ -310,11 +326,13 @@ policy"):
 - an hourly point is the first of its hour, a daily point the first of its
   UTC day, a weekly point the first daily of its week (from Sunday), a monthly
   point the first weekly of its month (so the month's first Sunday), and a
-  yearly point the first monthly of its year.
+  yearly point the first monthly of its year. These definitions hold
+  whether or not a policy keeps weekly points.
 - a tier `n<unit>` keeps those points for the current period and the `n`
   before it: `24m` keeps this month's point and the previous 24 months'.
-- `keepAll: 24h` keeps every point since the start of the hour 24 hours
-  back, then the tiers apply. Otherwise the newest point is the minimum kept
+- a policy may set `keepAll` (for example `24h`) to keep every point since
+  the start of the hour that far back before the tiers apply. Otherwise,
+  as for both current policies, the newest point is the minimum kept
   (`snapshot_preserve_min latest`): a root never loses its last point.
 
 The runner, not btrbk, deletes. btrbk matches snapshots by name within a
@@ -566,17 +584,16 @@ drive; re-enabling resumes with one catch-up capture per root.
 python3 fixtures/snapshots/drive.py
 ```
 
-builds `images/btrbk`, renders the chart, and runs its runner, `btrbk.conf`
-and guard against a loop-mounted Btrfs laid out by the initializer, in a
-container with no network, as root in group 3000 with only the runner's
-three capabilities. It checks scheduling, catch-up and unique names,
-staging removal, overwrite and delete recovery, nested roots, interrupted
-captures, a failed capture suppressing its prune, refusal of a foreign
-snapshot, retention against dated points across month and year boundaries
-for every policy, read-only access, scrub pause, resume and restart, the
-lock against a second runner, and SIGTERM. It needs Docker with privileged
-containers, Helm and PyYAML, and takes about two minutes. Run it after
-changing the snapshot templates, values, runner or image.
+runs the runner's regression checks, which CI also runs: it builds
+`images/btrbk`, renders the chart, and runs the runner, `btrbk.conf` and
+guard against a Btrfs on a loop device, with no network and only the
+runner's three capabilities. Each check guards a key risk: staging never
+reaches history and its removal never touches live data; a failed capture
+prunes nothing; a foreign snapshot under a root's name stops the prune;
+history stays read-only to the archive user; and btrbk's retention matches
+its documented semantics for each policy across month and year boundaries,
+with the prune deleting exactly the verified plan. It needs Docker with
+privileged containers, Helm and PyYAML, and takes under two minutes.
 
 ### Validate Syncthing off the cluster
 
