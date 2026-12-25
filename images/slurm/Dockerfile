@@ -1,12 +1,12 @@
 # Build both roles from the same recipe, keeping Slinky's entrypoints and MPI.
 ARG ROLE=login
 FROM ghcr.io/astral-sh/uv:0.14.0 AS uv
-FROM ghcr.io/slinkyproject/login:26.05-ubuntu26.04 AS login
+FROM ghcr.io/slinkyproject/login:26.11-ubuntu26.04 AS login
 # Local accounts are maintained by apply-accounts.sh. Unconfigured sssd
 # would otherwise fail repeatedly under supervisord.
 RUN rm /etc/supervisor/conf.d/sssd.conf
 
-FROM ghcr.io/slinkyproject/slurmd:26.05-ubuntu26.04 AS worker
+FROM ghcr.io/slinkyproject/slurmd:26.11-ubuntu26.04 AS worker
 
 FROM ${ROLE}
 RUN apt-get update \
