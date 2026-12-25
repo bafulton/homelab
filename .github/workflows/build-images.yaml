@@ -18,6 +18,7 @@ on:
         type: choice
         options:
           - homelab-toolbox
+          - btrbk
           - mdns-advertiser
           - geyser-standalone
           - game-ports
@@ -66,7 +67,7 @@ jobs:
           fi
 
           selected=()
-          for image in homelab-toolbox mdns-advertiser geyser-standalone game-ports route-mtu slurm; do
+          for image in homelab-toolbox btrbk mdns-advertiser geyser-standalone game-ports route-mtu slurm; do
             if [ -z "$(git diff --name-only "$BASE" "$HEAD_SHA" -- "images/$image/")" ]; then
               continue
             fi
