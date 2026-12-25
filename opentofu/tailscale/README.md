@@ -42,7 +42,7 @@ reach network policy.
 | `group:role-household` | `tag:k8s-apps` | TCP 80 |
 | `group:role-household`, cluster nodes | CoreDNS's existing `tag:k8s` | TCP/UDP 53 |
 | `group:role-researchers` | `tag:k8s-research` (Slurm login proxy) | TCP 22 |
-| `group:role-household`, `group:role-researchers` | `tag:k8s-research-dns` | TCP/UDP 53 |
+| `group:role-researchers` | `tag:k8s-research-dns` | TCP/UDP 53 |
 | `tag:edge` | `tag:k8s-apps` | TCP 8443 |
 | `tag:edge` | `tag:k8s-games` | the forwarded game ports |
 
@@ -80,7 +80,9 @@ traffic inside the cluster is a network-policy concern.
   `research-dns.catfish-mountain.ts.net` device, a resolver that answers for
   that one name and refuses everything else (see
   [research-dns](../../kubernetes/infra/research-dns/README.md)). Researchers
-  get port 53 to that resolver only, never to the shared `cluster-dns`. The
+  get port 53 to that resolver only, never to the shared `cluster-dns`, and
+  nobody else but administrators can query it. Split DNS applies tailnet-wide,
+  so on anyone else's device the name simply goes unanswered. The
   plan fails unless that device is authorized, tagged `tag:k8s-research-dns`
   and has one tailnet IPv4 address.
 - **SSH alias.** Works without DNS, for SSH, scp and rsync:

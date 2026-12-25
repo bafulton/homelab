@@ -67,11 +67,12 @@
       "dst": ["tag:k8s-research"],
       "ip": ["tcp:22"],
     },
-    // slurm.fultonhuffman.com split DNS. Split DNS applies tailnet-wide, so
-    // everyone who may use the name can query its resolver, which answers for
-    // that one name only (kubernetes/infra/research-dns).
+    // slurm.fultonhuffman.com split DNS: only the people who may use Slurm
+    // can query its resolver, which answers for that one name only
+    // (kubernetes/infra/research-dns). Administrators reach it through their
+    // operations grant.
     {
-      "src": ["group:role-household", "group:role-researchers"],
+      "src": ["group:role-researchers"],
       "dst": ["tag:k8s-research-dns"],
       "ip": ["udp:53", "tcp:53"],
     },
@@ -145,17 +146,18 @@
   // The generated tests at the end test each synced person as themselves,
   // with their real tailnet role.
   "tests": [
-    // Household: apps, both split-DNS resolvers and one another's devices. No
-    // dashboards, node or Talos APIs, operator, edge, game servers or Slurm.
+    // Household: apps, the cluster resolver and one another's devices. No
+    // dashboards, node or Talos APIs, operator, edge, game servers or Slurm,
+    // including Slurm's resolver.
     {
       "src": "group:role-household",
       "accept": [
         "tag:k8s-apps:80",
         "tag:k8s:53",
-        "tag:k8s-research-dns:53",
         "group:role-household:22",
       ],
       "deny": [
+        "tag:k8s-research-dns:53",
         "tag:k8s-admin:443",
         "tag:k8s-node:22",
         "tag:k8s-node:6443",

@@ -113,8 +113,7 @@ locals {
         src = email
         accept = concat(
           contains(local.household, email) ? ["tag:k8s-apps:80", "tag:k8s:53"] : [],
-          contains(local.researchers, email) ? ["tag:k8s-research:22"] : [],
-          ["tag:k8s-research-dns:53"],
+          contains(local.researchers, email) ? ["tag:k8s-research:22", "tag:k8s-research-dns:53"] : [],
         )
         deny = concat(
           [
@@ -132,7 +131,7 @@ locals {
             "tag:k8s-research-dns:22",
           ],
           contains(local.household, email) ? [] : ["tag:k8s-apps:80", "tag:k8s:53"],
-          contains(local.researchers, email) ? [] : ["tag:k8s-research:22"],
+          contains(local.researchers, email) ? [] : ["tag:k8s-research:22", "tag:k8s-research-dns:53"],
         )
       }
     ],
