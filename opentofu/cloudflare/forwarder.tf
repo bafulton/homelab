@@ -1,12 +1,19 @@
 # The controller renders spec.values as text. Take the IP and the size of
 # the typed list there, and read the actual list as lossless JSON via varsFrom.
 # An absent list must never turn into a request to delete all game records.
+# tunnel_id comes from the cloudflare-tunnel workspace's outputs.
 variable "values" {
   type = object({
     public_ip  = string
     game_count = number
+    tunnel_id  = string
   })
   nullable = false
+
+  validation {
+    condition     = can(regex("^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$", var.values.tunnel_id))
+    error_message = "The cloudflare-tunnel workspace must supply a tunnel UUID."
+  }
 
   validation {
     condition     = try(cidrhost("${var.values.public_ip}/32", 0) == var.values.public_ip && can(cidrnetmask("${var.values.public_ip}/32")), false)

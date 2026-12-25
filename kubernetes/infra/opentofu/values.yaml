@@ -20,16 +20,32 @@ workspaces:
     spec:
       dependsOn:
         - name: oci-forwarder
+        - name: cloudflare-tunnel
       readInputsFromSecrets:
         - name: oci-forwarder-outputs
           as: edge
+        - name: cloudflare-tunnel-outputs
+          as: tunnel
       values:
         public_ip: '${{ .edge.public_ip }}'
         game_count: '${{ len .edge.game_subdomains }}'
+        tunnel_id: '${{ .tunnel.tunnel_id }}'
       varsFrom:
         - kind: Secret
           name: oci-forwarder-outputs
           varsKeys: ["game_subdomains:game_subdomains_json"]
+      runnerPodTemplate:
+        spec:
+          envFrom:
+            - secretRef:
+                name: cloudflare-credentials
+  # Private: the tunnel's plans would print its connectors' origin addresses.
+  - name: cloudflare-tunnel
+    path: ./opentofu/cloudflare-tunnel
+    spec:
+      writeOutputsToSecret:
+        name: cloudflare-tunnel-outputs
+        outputs: [tunnel_id]
       runnerPodTemplate:
         spec:
           envFrom:

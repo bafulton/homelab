@@ -1,7 +1,7 @@
 # Tunnel ingress configuration - only allow public domains
 resource "cloudflare_zero_trust_tunnel_cloudflared_config" "homelab" {
   account_id = data.cloudflare_accounts.main.result[0].id
-  tunnel_id  = var.tunnel_id
+  tunnel_id  = var.values.tunnel_id
 
   config = {
     ingress = concat(
