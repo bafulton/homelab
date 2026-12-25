@@ -6,7 +6,7 @@ This OpenTofu configuration manages the Cloudflare Tunnel's ingress rules and th
 
 ## What It Manages
 
-- **Cloudflare Tunnel**: Checks that the "homelab" tunnel (`tunnel_id`), which connects Cloudflare to the Traefik ingress in the Kubernetes cluster, exists. The tunnel itself is created once outside OpenTofu (see [The tunnel](#the-tunnel))
+- **Cloudflare Tunnel routing**: Points DNS and ingress rules at the "homelab" tunnel, which connects Cloudflare to the Traefik ingress in the Kubernetes cluster. The tunnel itself belongs to the private [`cloudflare-tunnel`](../cloudflare-tunnel/) workspace (see [The tunnel](#the-tunnel))
 - **DNS Records**: Configures wildcard and specific subdomain records that route to the tunnel
 - **Tunnel Configuration**: Defines ingress rules that control which hostnames are allowed through the tunnel
 
@@ -15,39 +15,31 @@ This OpenTofu configuration manages the Cloudflare Tunnel's ingress rules and th
 tofu-controller reads the Cloudflare API token from Bitwarden through
 `cloudflare-credentials`. This is the Homelab Terraform token, distinct from
 cert-manager's DNS-only token. The workspace depends on `oci-forwarder` and
-receives only the published IP and game labels. `readInputsFromSecrets` parses
+receives only the published IP and game labels, and on `cloudflare-tunnel`
+for `tunnel_id`. `readInputsFromSecrets` parses
 the list with its type metadata. The controller's `values` template renders
 text, so we take the typed count there and pass the list through `varsFrom`
 as JSON. The count and input validation keep a missing or corrupt list from
 removing DNS records. Run `./test-inputs.sh` to test this without credentials.
 
 For a workstation plan, [suspend reconciliation](../recovery.md), source
-`./env.sh`, and supply both inputs. This example uses documentation addresses.
-Substitute the verified current forwarder outputs, including any wildcard names.
+`./env.sh`, and supply both inputs. This example uses documentation values.
+Substitute the verified current forwarder and tunnel outputs, including any
+wildcard names.
 
 ```bash
-export TF_VAR_values='{"public_ip":"192.0.2.1","game_count":2}'
+export TF_VAR_values='{"public_ip":"192.0.2.1","game_count":2,"tunnel_id":"00000000-0000-4000-8000-000000000001"}'
 export TF_VAR_game_subdomains_json='["minecraft","*.minecraft"]'
 ../workspace cloudflare --cluster homelab -- plan
 ```
 
 ## The tunnel
 
-The tunnel is looked up, not managed: a managed tunnel resource carries its
-connectors' origin addresses (the home WAN address) and would print them in
-any PR plan that touched it. The lookup is never rendered. DNS records and the
-ingress config use `tunnel_id` directly, and the lookup fails the plan if that
-tunnel is missing or deleted.
-
-To create the tunnel on a fresh account:
-
-1. In Cloudflare Zero Trust, create a cloudflared tunnel named `homelab`.
-   Cloudflare generates its secret.
-2. Copy the tunnel's token into the Bitwarden secret that
-   `kubernetes/infra/cloudflared` reads (`tunnel-credentials`).
-3. Set `tunnel_id` in `variables.tf` to the new tunnel's ID and merge.
-
-The tunnel ID is not a credential; running a connector takes the token.
+The private [`cloudflare-tunnel`](../cloudflare-tunnel/) workspace owns the
+tunnel and publishes its ID to the `cloudflare-tunnel-outputs` Secret, which
+this workspace reads as `values.tunnel_id`. The tunnel lives apart because it
+carries its connectors' origin addresses (the home WAN address), which any
+plan touching it would print, and this workspace's plans are public.
 
 ## Domain Configuration
 
@@ -141,8 +133,9 @@ To expose a specific subdomain on `catfish-mountain.com` (or any private domain)
 
 ## Files
 
-- `main.tf` - Provider configuration and tunnel lookup
+- `main.tf` - Provider configuration and account lookup
 - `variables.tf` - Domain configuration (single source of truth)
+- `forwarder.tf` - Controller inputs: the forwarder's IP and game labels, and the tunnel ID
 - `zones.tf` - Zone data lookups
 - `dns.tf` - DNS record creation (wildcard and specific subdomains)
 - `tunnel_config.tf` - Tunnel ingress rules (what traffic is allowed)
@@ -164,5 +157,5 @@ The branch planner posts this workspace's PR plans as comments on the public
 repository. Mark any new value that shouldn't be public `sensitive`, and check
 the provider schema: plans print every attribute it doesn't mark sensitive.
 
-The tunnel is looked up rather than managed for this reason (see
+The tunnel lives in a private workspace for this reason (see
 [The tunnel](#the-tunnel)).

@@ -54,14 +54,3 @@ locals {
     }
   ]...)
 }
-
-variable "tunnel_id" {
-  description = "The homelab tunnel's ID. It is not a credential: running a connector takes the tunnel token in Bitwarden."
-  type        = string
-  default     = "d596f315-99b2-41b0-aa79-087762e212f8"
-
-  validation {
-    condition     = can(regex("^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$", var.tunnel_id))
-    error_message = "tunnel_id must be a tunnel UUID."
-  }
-}

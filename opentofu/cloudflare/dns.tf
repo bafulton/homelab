@@ -5,7 +5,7 @@ resource "cloudflare_dns_record" "wildcard" {
   zone_id = data.cloudflare_zone.zones[each.key].id
   name    = "*"
   type    = "CNAME"
-  content = "${var.tunnel_id}.cfargotunnel.com"
+  content = "${var.values.tunnel_id}.cfargotunnel.com"
   proxied = true
   ttl     = 1
 }
@@ -17,7 +17,7 @@ resource "cloudflare_dns_record" "root" {
   zone_id = data.cloudflare_zone.zones[each.key].id
   name    = "@"
   type    = "CNAME"
-  content = "${var.tunnel_id}.cfargotunnel.com"
+  content = "${var.values.tunnel_id}.cfargotunnel.com"
   proxied = true
   ttl     = 1
 }
@@ -34,7 +34,7 @@ resource "cloudflare_dns_record" "public_subdomains" {
 
   name    = each.value.subdomain
   type    = "CNAME"
-  content = "${var.tunnel_id}.cfargotunnel.com"
+  content = "${var.values.tunnel_id}.cfargotunnel.com"
   proxied = true
   ttl     = 1
 }
