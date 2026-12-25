@@ -9,7 +9,7 @@ in which pending pods are scheduled, and which pods the scheduler may evict
 | `system-node-critical`, `system-cluster-critical` | 2000001000, 2000000000 | Built in: Cilium, metrics-server, tuppr, the NVIDIA device plugin |
 | `longhorn-critical` | 1000000000 | Longhorn's own components (created by the Longhorn chart) |
 | `node-agent` | 1000000 | Per-node agents: node-exporter, smartctl-exporter, goldpinger, node-health, the SigNoz agent |
-| `node-bound` | 500000 | Workloads that can run only on one node's hardware: the research archive's drive consumers ([apps/family-storage](../../apps/family-storage/README.md)) |
+| `node-bound` | 500000 | Workloads that can run only on one node's hardware: family storage's drive consumers and each site's tailnet file-sharing proxy, which serves from that node ([apps/family-storage](../../apps/family-storage/README.md)) |
 | `research-compute` | 100000 | The Slurm cluster ([apps/slurm](../../apps/slurm/README.md)) |
 | (none) | 0 | Everything else |
 

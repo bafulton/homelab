@@ -1,9 +1,12 @@
 apiVersion: v2
 name: family-storage
-description: Two-site replicated, versioned family file store - drives, guard, sync and history
+description: Two-site replicated, versioned family file store - drives, guard, sync, history and file sharing
 type: application
 version: 1.0.0
 dependencies:
+  - name: bitwarden-secret
+    version: 1.0.0
+    repository: file://../../../charts/bitwarden-secret
   - name: network-access
     version: 1.0.0
     repository: file://../../../charts/network-access
