@@ -75,6 +75,8 @@ class Config:
         self.configmap = env.get("ARCHIVE_GUARD_CONFIGMAP", "")
         self.namespace = env.get("ARCHIVE_NAMESPACE", "")
         self.interval = float(env.get("ARCHIVE_INTERVAL", "10"))
+        self.pod_name = env.get("ARCHIVE_POD_NAME", "")
+        self.pod_uid = env.get("ARCHIVE_POD_UID", "")
         self.mountinfo = env.get("ARCHIVE_MOUNTINFO", "/proc/self/mountinfo")
         self.sysfs = env.get("ARCHIVE_SYSFS", "/sys/fs/btrfs")
         self.directories = json.loads(env.get("ARCHIVE_DIRECTORIES", "[]"))
@@ -242,6 +244,19 @@ class Cluster:
         with urllib.request.urlopen(req, context=ctx, timeout=10) as resp:
             return json.load(resp)
 
+    def delete_pod(self, name, uid):
+        """Delete this pod, and only this instance of it (UID precondition).
+        Returns once it is deleted or already gone."""
+        url = self.url.split("/configmaps/")[0] + f"/pods/{name}"
+        body = {"apiVersion": "v1", "kind": "DeleteOptions", "gracePeriodSeconds": 5,
+                "preconditions": {"uid": uid}}
+        try:
+            self._request("DELETE", body, "application/json", url=url)
+        except urllib.error.HTTPError as e:
+            # 404: already gone; 409: the name now belongs to another pod.
+            if e.code not in (404, 409):
+                raise
+
     def state(self):
         """The site's latch value; None when the ConfigMap or key is missing."""
         try:
@@ -335,9 +350,16 @@ class Guard:
         log("TRIPPED: consumers frozen", site=self.cfg.site, problems=problems)
 
     def enforce(self, rounds=None):
-        """Keep consumers frozen and publish the trip, forever (or `rounds`)."""
+        """Keep consumers frozen, publish the trip, then delete this pod.
+
+        Freezing alone leaves a gap: a consumer container that exits anyway
+        (a crash loop, a failing init container) is restarted by kubelet and
+        runs until the next freeze round. A terminating pod restarts nothing,
+        and its replacement is held at startup by the latch, so once the trip
+        is recorded the pod deletes itself. Until then (during a partition)
+        it keeps freezing, forever or for `rounds`."""
         reason = read_text(self.tripped).strip()
-        published = False
+        published = deleted = False
         while rounds is None or rounds > 0:
             freeze(self.pids())
             if not published:
@@ -348,6 +370,15 @@ class Guard:
                     log("trip recorded in the guard ConfigMap", site=self.cfg.site)
                 except Exception as e:  # noqa: BLE001 - retried on the next round
                     log("cannot record the trip yet", site=self.cfg.site, error=str(e))
+            # Only after the latch says tripped, so the replacement is held.
+            if published and not deleted and self.cfg.pod_name and self.cfg.pod_uid:
+                try:
+                    self.cluster.delete_pod(self.cfg.pod_name, self.cfg.pod_uid)
+                    deleted = True
+                    log("pod deleted; its replacement is held by the latch",
+                        site=self.cfg.site, pod=self.cfg.pod_name)
+                except Exception as e:  # noqa: BLE001 - retried on the next round
+                    log("cannot delete the pod yet", site=self.cfg.site, error=str(e))
             if rounds is not None:
                 rounds -= 1
             self.sleep(0.2)
@@ -367,6 +398,8 @@ class Guard:
         os.makedirs(self.cfg.state_dir, exist_ok=True)
         if self.startup() and self.monitor() is not False:
             return
+        # Keep freezing through the pod's termination, until SIGKILL.
+        signal.signal(signal.SIGTERM, signal.SIG_IGN)
         self.enforce()
 
 

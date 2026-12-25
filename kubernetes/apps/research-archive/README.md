@@ -89,9 +89,17 @@ mismatch or a missing marker) it **trips**:
 2. It records `tripped <time>: <reason>` under the site's key in the
    `research-archive-guard` ConfigMap. It retries until the API server is
    reachable, so a trip during a partition is recorded on reconnection.
+3. Once the trip is recorded, it deletes its own pod (only that instance, by
+   UID), keeping consumers frozen until they are killed. Freezing alone would
+   let a consumer that exits anyway, such as a crash-looping or failing init
+   container, be restarted and run until the next freeze. A terminating pod
+   restarts nothing, and the controller's replacement is held at startup by
+   the latch. During a partition the pod stays, frozen, until the trip can
+   be recorded.
 
 A tripped site stays stopped until an operator re-enables it. New pods are
-held at startup, even if the drive looks healthy again. The guard never
+held at startup, even if the drive looks healthy again, and start on their
+own once the site is re-enabled. The guard never
 recreates markers or directories.
 
 A guard container that restarts inside a running pod re-verifies the drive
@@ -341,8 +349,12 @@ drive is right:
 ```bash
 kubectl -n research-archive patch configmap research-archive-guard \
   --type merge -p '{"data":{"<site>":"enabled"}}'
-kubectl -n research-archive rollout restart deployment   # pods that tripped
 ```
+
+The held replacement pods start within one `guard.interval`. A pod that
+tripped during a partition and could not delete itself is still frozen:
+delete it (`kubectl -n research-archive delete pod <pod>`) so its controller
+starts a fresh one.
 
 Error counters stay nonzero until reset (`btrfs device stats -z`, from a
 privileged maintenance pod). The guard refuses a drive with recorded errors.
