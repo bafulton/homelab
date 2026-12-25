@@ -104,6 +104,19 @@ bitwarden-secret:
 # coredns-spread) work only through the API server. etcd-backup takes its
 # snapshot through the Talos API on the control-plane node and uploads it to
 # Garage. fstrim works on host paths and needs no rules.
+# Hourly check that the hand-kept split DNS zones still point at the gateways'
+# current tailnet addresses. See templates/split-dns-check-cronjob.yaml.
+splitDnsCheck:
+  enabled: true
+  schedule: "23 * * * *"
+  zones:
+    - namespace: coredns
+      configMap: coredns
+      key: catfish-mountain.com.db
+    - namespace: research-dns
+      configMap: research-dns-coredns
+      key: slurm.fultonhuffman.com.db
+
 network-access:
   workloads:
     jobs:
@@ -126,3 +139,16 @@ network-access:
                   app.kubernetes.io/name: garage
                   app.kubernetes.io/component: garage
           ports: [3900]
+
+signoz-alerts:
+  alerts:
+    - name: Split DNS Zone Stale
+      description: A split DNS record (catfish-mountain.com or slurm.fultonhuffman.com) no longer points at a current Tailscale gateway address, or the hourly check has not succeeded in 2 hours. See cluster-maintenance splitDnsCheck.
+      severity: warning
+      type: promql
+      query: 'time() - (max(kube_cronjob_status_last_successful_time{namespace="kube-system",cronjob="split-dns-check"}) or vector(0))'
+      op: ">"
+      threshold: 7200
+      # While the metric is missing, `or vector(0)` reads as never succeeded;
+      # the hold-down rides out scrape gaps.
+      for: 30m0s

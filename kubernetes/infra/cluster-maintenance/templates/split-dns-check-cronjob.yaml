@@ -1,0 +1,100 @@
+{{- if .Values.splitDnsCheck.enabled }}
+# The split DNS zones (kubernetes/infra/coredns, kubernetes/infra/research-dns)
+# name gateway tailnet addresses by hand. Those stay put across restarts but
+# change if a Tailscale proxy is recreated, so this fails when any A record no
+# longer points at a current Tailscale LoadBalancer address, and the Split DNS
+# Zone Stale alert fires. Fix with scripts/update-ingress-dns.py (coredns) or
+# by editing the research-dns zone.
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: split-dns-check
+rules:
+  - apiGroups: [""]
+    resources: ["services"]
+    verbs: ["list"]
+  - apiGroups: [""]
+    resources: ["configmaps"]
+    resourceNames:
+      {{- range .Values.splitDnsCheck.zones }}
+      - {{ .configMap | quote }}
+      {{- end }}
+    verbs: ["get"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata:
+  name: split-dns-check
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: ClusterRole
+  name: split-dns-check
+subjects:
+  - kind: ServiceAccount
+    name: cluster-maintenance
+    namespace: {{ .Release.Namespace }}
+---
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: split-dns-check
+  namespace: {{ .Release.Namespace }}
+spec:
+  schedule: {{ .Values.splitDnsCheck.schedule | quote }}
+  concurrencyPolicy: Forbid
+  successfulJobsHistoryLimit: 1
+  failedJobsHistoryLimit: 1
+  jobTemplate:
+    spec:
+      backoffLimit: 0
+      ttlSecondsAfterFinished: 86400
+      template:
+        metadata:
+          labels:
+            app.kubernetes.io/name: cluster-maintenance
+        spec:
+          serviceAccountName: cluster-maintenance
+          restartPolicy: Never
+          containers:
+            - name: check
+              image: "{{ .Values.image.repository }}:{{ .Values.image.tag }}"
+              imagePullPolicy: {{ .Values.image.pullPolicy }}
+              command:
+                - /bin/sh
+                - -c
+                - |
+                  set -eu
+                  current=$(kubectl get services -A -o json | jq -c '[.items[] |
+                    select(.spec.loadBalancerClass == "tailscale") |
+                    .status.loadBalancer.ingress[]?.ip // empty]')
+                  echo "current Tailscale LoadBalancer addresses: $current"
+                  stale=0
+                  {{- range .Values.splitDnsCheck.zones }}
+                  zone=$(kubectl -n {{ .namespace }} get configmap {{ .configMap }} -o json |
+                    jq -er --arg key {{ .key | quote }} '.data[$key]')
+                  records=$(printf '%s\n' "$zone" | awk '$3 == "IN" && $4 == "A" { print $1, $5 }')
+                  [ -n "$records" ] || { echo "{{ .key }}: no A records"; stale=1; }
+                  while read -r name address; do
+                    [ -n "$name" ] || continue
+                    if printf '%s' "$current" | jq -e --arg a "$address" 'index($a) != null' >/dev/null; then
+                      echo "ok    {{ .key }} $name $address"
+                    else
+                      echo "STALE {{ .key }} $name $address"
+                      stale=1
+                    fi
+                  done <<RECORDS
+                  $records
+                  RECORDS
+                  {{- end }}
+                  exit "$stale"
+              securityContext:
+                allowPrivilegeEscalation: false
+                readOnlyRootFilesystem: true
+                runAsNonRoot: true
+                runAsUser: 1001
+                capabilities:
+                  drop: ["ALL"]
+          securityContext:
+            seccompProfile:
+              type: RuntimeDefault
+{{- end }}
