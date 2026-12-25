@@ -1,6 +1,8 @@
 variable "compartment_ocid" {
   description = "Compartment for every resource here: the root compartment, which is the tenancy. The runner gets it from oci-credentials; env.sh exports it from ~/.oci/config."
   type        = string
+  # The tenancy OCID: kept out of public PR plans.
+  sensitive = true
 }
 
 variable "workers" {
