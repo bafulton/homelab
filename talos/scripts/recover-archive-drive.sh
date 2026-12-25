@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-# Recover a research-archive drive that was unplugged and plugged back in.
+# Recover a family-storage drive that was unplugged and plugged back in.
 # Usage: ./recover-archive-drive.sh <site>      (home or university)
 #
 # Talos never notices a vanished drive: its volume stays "ready" on the dead
@@ -28,9 +28,9 @@ fi
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 TALOS_DIR="$SCRIPT_DIR/.."
-VALUES="$SCRIPT_DIR/../../kubernetes/apps/research-archive/values.yaml"
-NS=research-archive
-LATCH=research-archive-guard
+VALUES="$SCRIPT_DIR/../../kubernetes/apps/family-storage/values.yaml"
+NS=family-storage
+LATCH=family-storage-guard
 LABEL=archive.homelab.io/drive
 VOLUME=u-archive
 TIMEOUT=180
@@ -60,7 +60,7 @@ case "$STATE" in
   enabled) echo "Latch: enabled (no guarded consumer was running)" ;;
   "tripped "*"lost its backing device"*|"tripped "*"has no backing device"*)
     echo "Latch: tripped by the lost drive" ;;
-  *) fail "site $SITE is '$STATE'; only a lost drive is recovered automatically. Inspect it (kubernetes/apps/research-archive/README.md)" ;;
+  *) fail "site $SITE is '$STATE'; only a lost drive is recovered automatically. Inspect it (kubernetes/apps/family-storage/README.md)" ;;
 esac
 
 DISK_ID=$(talos get disks -o json | jq -rs --arg d "$DISK" \
@@ -90,7 +90,7 @@ fi
 step "Releasing the dead mount"
 kube label node "$NODE" "$LABEL-" >/dev/null 2>&1 || true
 site_pods() {
-  kube -n "$NS" get pods -o json | jq -r --arg n "$NODE" --arg s "research-archive-$SITE-" '
+  kube -n "$NS" get pods -o json | jq -r --arg n "$NODE" --arg s "family-storage-$SITE-" '
     .items[] | select(.spec.nodeName == $n)
     | select(any(.spec.volumes[]?; (.persistentVolumeClaim.claimName // "") | startswith($s)))
     | .metadata.name'
@@ -123,7 +123,7 @@ LOCATION=$(talos get volumestatus "$VOLUME" -o jsonpath='{.spec.location}')
 echo "Mounted /var/mnt/archive from $LOCATION"
 
 step "Verifying it is the same, undamaged drive"
-CHECK=research-archive-recover-check-$SITE
+CHECK=family-storage-recover-check-$SITE
 kube -n "$NS" delete pod "$CHECK" --ignore-not-found >/dev/null
 kube -n "$NS" apply -f - >/dev/null 2>&1 <<EOF
 apiVersion: v1
@@ -155,9 +155,9 @@ spec:
         - { name: drive, mountPath: /archive/drive, readOnly: true }
   volumes:
     - name: script
-      configMap: { name: research-archive-guard-script }
+      configMap: { name: family-storage-guard-script }
     - name: drive
-      persistentVolumeClaim: { claimName: research-archive-$SITE-drive, readOnly: true }
+      persistentVolumeClaim: { claimName: family-storage-$SITE-drive, readOnly: true }
 EOF
 SECONDS=0
 until PHASE=$(kube -n "$NS" get pod "$CHECK" -o jsonpath='{.status.phase}') && [[ "$PHASE" =~ ^(Succeeded|Failed)$ ]]; do

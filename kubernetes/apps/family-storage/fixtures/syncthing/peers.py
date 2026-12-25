@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Isolated two-site Syncthing fixtures for the research-archive chart.
+"""Isolated two-site Syncthing fixtures for the family-storage chart.
 
 Runs the chart's own rendered Syncthing configuration, setup script, container
 commands and reporter as two Docker peers ("home" and "university") on a
@@ -111,16 +111,16 @@ class Peers:
         for site in SITES:
             sets += [f"syncthing.sites.{site}.enabled=true",
                      f"syncthing.sites.{site}.deviceID={ids.get(site, '')}"]
-        out = run("helm", "template", "research-archive", CHART, "-n", "research-archive",
+        out = run("helm", "template", "family-storage", CHART, "-n", "family-storage",
                   "--include-crds", *sum((["--set", s] for s in sets), [])).stdout
         docs = [d for d in yaml.safe_load_all(out) if d]
         for site in SITES:
             config = next(d for d in docs if d["kind"] == "ConfigMap"
-                          and d["metadata"]["name"] == f"research-archive-syncthing-{site}")
+                          and d["metadata"]["name"] == f"family-storage-syncthing-{site}")
             deploy = next(d for d in docs if d["kind"] == "Deployment"
-                          and d["metadata"]["name"] == f"research-archive-syncthing-{site}")
+                          and d["metadata"]["name"] == f"family-storage-syncthing-{site}")
             service = next(d for d in docs if d["kind"] == "Service"
-                           and d["metadata"]["name"] == f"research-archive-syncthing-{site}")
+                           and d["metadata"]["name"] == f"family-storage-syncthing-{site}")
             confdir = os.path.join(self.tmp, site, "config")
             os.makedirs(confdir, exist_ok=True)
             for key, text in config["data"].items():

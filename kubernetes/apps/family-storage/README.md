@@ -1,7 +1,9 @@
-# Research archive
+# Family storage
 
-Emilie's research archive: one encrypted 4 TB Btrfs drive at each site, home
-(`gmktec`) and university (`research`), holding the same current files. This
+The household's replicated, versioned file store: one encrypted 4 TB Btrfs
+drive at each site, home (`gmktec`) and university (`research`), holding the
+same current files. Its first contents are Emilie's research archive and
+clusters, and the household's service backups. This
 chart exposes each drive as retained, node-pinned volumes, ships the guard
 that every consumer of a drive runs, synchronizes the drives with Syncthing,
 and keeps each drive's own read-only history with scheduled Btrfs snapshots.
@@ -14,13 +16,13 @@ File sharing and monitoring build on it.
 | Node (`nodeSelector` `kubernetes.io/hostname`) | `gmktec` | `research` |
 | Talos volume | `archive` (`u-archive`) | `archive` (`u-archive`) |
 | Mount path on the node | `/var/mnt/archive` | `/var/mnt/archive` |
-| Drive claim (top level) | `research-archive-home-drive` | `research-archive-university-drive` |
-| Data claim (`data/` subvolume) | `research-archive-home-data` | `research-archive-university-data` |
+| Drive claim (top level) | `family-storage-home-drive` | `family-storage-university-drive` |
+| Data claim (`data/` subvolume) | `family-storage-home-data` | `family-storage-university-data` |
 | History (drive claim, read-only) | `snapshots/` | `snapshots/` |
 
 - **Ownership:** everything under `data/` belongs to uid `3000`, gid `3000`
   (`owner` in values.yaml) on both drives. Consumers run as that user.
-- **Namespace:** `research-archive`. The claims are namespaced, so consumers
+- **Namespace:** `family-storage`. The claims are namespaced, so consumers
   live in this chart.
 - **Directories:** `directories` in values.yaml is the layout under `data/`.
   Each entry gets a folder marker. An entry with a `policy` is its own Btrfs
@@ -62,14 +64,14 @@ File sharing and monitoring build on it.
 A consumer of a drive must not write, serve, prune or sync unless the drive
 is the right one, mounted and healthy. Every consumer pod:
 
-1. sets `shareProcessNamespace: true` and `serviceAccountName: research-archive-guard`,
+1. sets `shareProcessNamespace: true` and `serviceAccountName: family-storage-guard`,
 2. adds the guard as its first init container:
-   `{{ include "research-archive.guard" (dict "root" $ "site" "<site>" "folders" (list "<path>" ...)) }}`,
-3. adds `{{ include "research-archive.guardVolumes" "<site>" }}` to its volumes,
+   `{{ include "family-storage.guard" (dict "root" $ "site" "<site>" "folders" (list "<path>" ...)) }}`,
+3. adds `{{ include "family-storage.guardVolumes" "<site>" }}` to its volumes,
 4. mounts the data claim only through a `subPath` for each folder it listed,
 5. defines no liveness probe (readiness probes are fine), so kubelet never
    replaces a frozen process with a fresh one, and
-6. is pinned (by node and by the drive-ready label) with `{{ include "research-archive.placement" (dict "root" $ "site" "<site>") }}`
+6. is pinned (by node and by the drive-ready label) with `{{ include "family-storage.placement" (dict "root" $ "site" "<site>") }}`
    and declares its network path to `kube-apiserver` on 6443.
 
 `templates/guard-test.yaml` is the reference consumer. The snapshot runner
@@ -86,7 +88,7 @@ verified all of the following:
   (`/sys/fs/btrfs/<uuid>`).
 - `.archive-identity` names this site and filesystem.
 - Each listed folder carries a matching `.archive-folder` marker.
-- The site's key in the `research-archive-guard` ConfigMap is `enabled`.
+- The site's key in the `family-storage-guard` ConfigMap is `enabled`.
 
 All of this works with no privileges. The drive is mounted read-only into the
 guard, and no consumer gets raw device access.
@@ -102,7 +104,7 @@ mismatch or a missing marker) it **trips**:
    guard keeps freezing any process that appears in it, including a
    `kubectl exec` session (use a maintenance pod to inspect).
 2. It records `tripped <time>: <reason>` under the site's key in the
-   `research-archive-guard` ConfigMap. It retries until the API server is
+   `family-storage-guard` ConfigMap. It retries until the API server is
    reachable, so a trip during a partition is recorded on reconnection.
 3. Once the trip is recorded, it deletes its own pod (only that instance, by
    UID), keeping consumers frozen until they are killed. Freezing alone would
@@ -125,7 +127,7 @@ without it.
 ## Synchronization
 
 Syncthing keeps the current files of both drives in step. Each site runs one
-Syncthing device (`research-archive-syncthing-<site>`), paired only with the
+Syncthing device (`family-storage-syncthing-<site>`), paired only with the
 other. History is not Syncthing's job: its versioning is off, and each drive's
 snapshots keep earlier versions.
 
@@ -216,8 +218,8 @@ The REST API and GUI listen on `127.0.0.1:8384` inside the pod, so only an
 administrator who can port-forward or exec in this namespace reaches them:
 
 ```bash
-kubectl -n research-archive exec deploy/research-archive-syncthing-<site> -c syncthing -- cat /state/home/apikey
-kubectl -n research-archive port-forward deploy/research-archive-syncthing-<site> 8384
+kubectl -n family-storage exec deploy/family-storage-syncthing-<site> -c syncthing -- cat /state/home/apikey
+kubectl -n family-storage port-forward deploy/family-storage-syncthing-<site> 8384
 ```
 
 The configuration is rendered by the chart and installed on every start, so
@@ -254,7 +256,7 @@ which the reporter reads.
 
 ## Snapshots
 
-Each site's `research-archive-snapshots-<site>` runner keeps that drive's
+Each site's `family-storage-snapshots-<site>` runner keeps that drive's
 history: it captures each snapshot root on its policy's schedule, prunes the
 root's points by its policy, and scrubs the filesystem monthly. It is a
 guarded consumer, so it stops with the guard, and it needs no API server,
@@ -415,7 +417,7 @@ After Talos has formatted and mounted a new drive:
    and use the `uuid` of the `dm-*` volume whose parent is the archive
    partition. Set `sites.<site>.filesystemUUID`.
 2. Set `sites.<site>.enabled: true` and `sites.<site>.initialize: <new token>`, then sync.
-3. The `research-archive-init-<site>-<token>` Job refuses a drive that is not
+3. The `family-storage-init-<site>-<token>` Job refuses a drive that is not
    mounted, not the expected filesystem, or not empty. Otherwise it creates
    `data/`, the directories, the folder markers and their ownership, then
    writes `.archive-identity` and enables the site in the latch. Check its
@@ -506,7 +508,7 @@ the unplug are lost: the Btrfs commit window plus the time to trip.
 
 ### Re-enable a tripped site
 
-Read the reason with `kubectl -n research-archive get configmap research-archive-guard -o yaml`.
+Read the reason with `kubectl -n family-storage get configmap family-storage-guard -o yaml`.
 Inspect the drive and its node before doing anything else. For a pulled or
 replaced drive, read the Talos volume status. For I/O or checksum errors,
 read the kernel log and `btrfs device stats`. A replacement drive is a new
@@ -514,13 +516,13 @@ drive: format it and initialize it, and never copy markers onto it. When the
 drive is right:
 
 ```bash
-kubectl -n research-archive patch configmap research-archive-guard \
+kubectl -n family-storage patch configmap family-storage-guard \
   --type merge -p '{"data":{"<site>":"enabled"}}'
 ```
 
 The held replacement pods start within one `guard.interval`. A pod that
 tripped during a partition and could not delete itself is still frozen:
-delete it (`kubectl -n research-archive delete pod <pod>`) so its controller
+delete it (`kubectl -n family-storage delete pod <pod>`) so its controller
 starts a fresh one.
 
 Error counters stay nonzero until reset (`btrfs device stats -z`, from a
@@ -535,9 +537,9 @@ the pod not-ready. Turn it off afterwards.
 ### Inspect snapshots
 
 ```bash
-kubectl -n research-archive exec deploy/research-archive-snapshots-<site> -c snapshots -- \
+kubectl -n family-storage exec deploy/family-storage-snapshots-<site> -c snapshots -- \
   python3 /snapshots/archive_snapshots.py plan      # every root: keep/delete/refused
-kubectl -n research-archive exec deploy/research-archive-snapshots-<site> -c snapshots -- \
+kubectl -n family-storage exec deploy/family-storage-snapshots-<site> -c snapshots -- \
   python3 /snapshots/archive_snapshots.py status    # maintenance/snapshots.json
 ```
 
@@ -553,10 +555,10 @@ other edit. History is read-only, so nothing is ever restored in place.
 
 Edit `policies` or a directory's `policy`, and preview the new retention
 before syncing, because the next capture prunes by it. Render the chart and
-copy the `btrbk.conf` from the `research-archive-snapshots` ConfigMap, then:
+copy the `btrbk.conf` from the `family-storage-snapshots` ConfigMap, then:
 
 ```bash
-kubectl -n research-archive exec -i deploy/research-archive-snapshots-<site> -c snapshots -- \
+kubectl -n family-storage exec -i deploy/family-storage-snapshots-<site> -c snapshots -- \
   sh -c 'cat > /tmp/new.conf && SNAPSHOT_BTRBK_CONFIG=/tmp/new.conf python3 /snapshots/archive_snapshots.py plan' \
   < btrbk.conf
 ```

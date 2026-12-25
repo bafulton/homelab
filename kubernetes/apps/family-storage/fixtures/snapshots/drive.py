@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Regression checks for the research-archive snapshot runner's key risks.
+"""Regression checks for the family-storage snapshot runner's key risks.
 
 Each check guards a safety boundary (live data and history are never
 deleted, history stays read-only) or an external contract (btrbk's retention
@@ -64,17 +64,17 @@ def host():
         with open(os.path.join(tmp, "fixture-values.yaml"), "w") as f:
             yaml.safe_dump({"directories": values["directories"],
                             "snapshots": {"sites": {"home": {"enabled": True}}}}, f)
-        out = subprocess.run(["helm", "template", "research-archive", CHART, "-n", "research-archive",
+        out = subprocess.run(["helm", "template", "family-storage", CHART, "-n", "family-storage",
                               "-f", os.path.join(tmp, "fixture-values.yaml")],
                              check=True, capture_output=True, text=True).stdout
         docs = [d for d in yaml.safe_load_all(out) if d]
         cm = {d["metadata"]["name"]: d for d in docs if d["kind"] == "ConfigMap"}
-        snap = cm["research-archive-snapshots"]["data"]
+        snap = cm["family-storage-snapshots"]["data"]
         for key in ("archive_snapshots.py", "btrbk.conf", "roots.json"):
             with open(os.path.join(tmp, key), "w") as f:
                 f.write(snap[key])
         with open(os.path.join(tmp, "archive_guard.py"), "w") as f:
-            f.write(cm["research-archive-guard-script"]["data"]["archive_guard.py"])
+            f.write(cm["family-storage-guard-script"]["data"]["archive_guard.py"])
         with open(os.path.join(tmp, "directories.json"), "w") as f:
             json.dump(values["directories"], f)
         shutil.copy(os.path.abspath(__file__), os.path.join(tmp, "drive.py"))

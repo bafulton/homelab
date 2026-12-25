@@ -1,4 +1,4 @@
-# Emilie's research archive: one encrypted 4 TB Btrfs drive per site, each
+# Family storage: one encrypted 4 TB Btrfs drive per site, each
 # mounted by Talos at /var/mnt/archive (talos/patches/nodes/{gmktec,research}.yaml).
 # This chart exposes each drive as retained, node-pinned volumes and ships the
 # guard every consumer runs. Syncthing and snapshots run on it; Samba and
@@ -26,7 +26,7 @@ sites:
     # Add directories newly listed below to this initialized drive: set to a
     # new token to run it once, then remove. It refuses a populated path
     # without its folder marker.
-    extend: "layout-1225"
+    extend: ""
     # A small guarded writer for validating the guard on this site.
     guardTest: false
   university:
@@ -34,7 +34,7 @@ sites:
     node: research
     filesystemUUID: 1c6a7c10-6fb9-4dbf-b76d-ddcf846b05f8
     initialize: ""
-    extend: "layout-1225"
+    extend: ""
     guardTest: false
 
 # Where Talos mounts each site's drive: UserVolumeConfig "archive" in
@@ -104,7 +104,7 @@ syncthing:
   sites:
     home:
       # Renders this site's Syncthing; its archive site must be enabled too.
-      enabled: false
+      enabled: true
       # This site's device ID. Leave empty on first start: the pod creates the
       # identity on the drive, logs the ID and stops; record it here. Once
       # set, a pod whose identity differs refuses to start.
@@ -113,7 +113,7 @@ syncthing:
       # Service range (10.96.0.0/24).
       address: 10.96.0.220
     university:
-      enabled: false
+      enabled: true
       deviceID: CAQ2DFZ-MC56I6S-JFEHHSO-QGYEBF6-GPXEA63-XALQGVP-DEODLI7-KNDMIQU
       address: 10.96.0.221
   # The one site that dials its peer; the other only listens. When both
@@ -146,9 +146,9 @@ snapshots:
   sites:
     home:
       # Renders this site's runner; its archive site must be enabled too.
-      enabled: false
+      enabled: true
     university:
-      enabled: false
+      enabled: true
   scrub:
     # Scrub the whole filesystem when the last complete scrub is this old.
     interval: 30d
@@ -166,7 +166,7 @@ network-access:
     # sites.
     syncthing-home:
       selector:
-        app.kubernetes.io/name: research-archive-syncthing
+        app.kubernetes.io/name: family-storage-syncthing
         archive.homelab.io/site: home
       ingress:
         - from: [syncthing-university]
@@ -178,7 +178,7 @@ network-access:
           ports: [22000]
     syncthing-university:
       selector:
-        app.kubernetes.io/name: research-archive-syncthing
+        app.kubernetes.io/name: family-storage-syncthing
         archive.homelab.io/site: university
       ingress:
         - from: [syncthing-home]
@@ -191,19 +191,19 @@ network-access:
     # The runner needs nothing on the network; its guard reaches the API.
     snapshots:
       selector:
-        app.kubernetes.io/name: research-archive-snapshots
+        app.kubernetes.io/name: family-storage-snapshots
       egress:
         - to: [kube-apiserver]
           ports: [6443]
     guard-test:
       selector:
-        app.kubernetes.io/name: research-archive-guard-test
+        app.kubernetes.io/name: family-storage-guard-test
       egress:
         - to: [kube-apiserver]
           ports: [6443]
     initializer:
       selector:
-        app.kubernetes.io/name: research-archive-initializer
+        app.kubernetes.io/name: family-storage-initializer
       egress:
         - to: [kube-apiserver]
           ports: [6443]

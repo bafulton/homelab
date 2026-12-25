@@ -124,7 +124,7 @@ filesystem:
   type: xfs
 ---
 # Archive drive: Emilie's research archive, university copy (the 4 TB USB
-# Seagate; kubernetes/apps/research-archive). Selected by its by-id path from
+# Seagate; kubernetes/apps/family-storage). Selected by its by-id path from
 # .env, never by size or order. Btrfs on LUKS2:
 #   slot 0 unlocks it at boot with no network or TPM: derived from this node
 #     and locked to its STATE partition, so the drive alone opens nothing.

@@ -3,14 +3,14 @@ A minimal guarded consumer for validating a site: it appends a timestamp to
 archive/.guard-test/<site> every few seconds, so a trip shows as the writer
 being stopped and held. Enable with sites.<site>.guardTest.
 */ -}}
-{{- range $name := include "research-archive.enabledSites" . | fromJsonArray }}
+{{- range $name := include "family-storage.enabledSites" . | fromJsonArray }}
 {{- $site := index $.Values.sites $name }}
 {{- if $site.guardTest }}
 ---
 apiVersion: apps/v1
 kind: Deployment
 metadata:
-  name: research-archive-guard-test-{{ $name }}
+  name: family-storage-guard-test-{{ $name }}
   labels:
     archive.homelab.io/site: {{ $name }}
 spec:
@@ -19,19 +19,19 @@ spec:
     type: Recreate
   selector:
     matchLabels:
-      app.kubernetes.io/name: research-archive-guard-test
+      app.kubernetes.io/name: family-storage-guard-test
       archive.homelab.io/site: {{ $name }}
   template:
     metadata:
       labels:
-        app.kubernetes.io/name: research-archive-guard-test
+        app.kubernetes.io/name: family-storage-guard-test
         archive.homelab.io/site: {{ $name }}
     spec:
-      serviceAccountName: research-archive-guard
+      serviceAccountName: family-storage-guard
       shareProcessNamespace: true
-      {{- include "research-archive.placement" (dict "root" $ "site" $name) | nindent 6 }}
+      {{- include "family-storage.placement" (dict "root" $ "site" $name) | nindent 6 }}
       initContainers:
-        {{- include "research-archive.guard" (dict "root" $ "site" $name "folders" (list "archive")) | nindent 8 }}
+        {{- include "family-storage.guard" (dict "root" $ "site" $name "folders" (list "archive")) | nindent 8 }}
       containers:
         - name: writer
           image: "{{ $.Values.guardTestImage.repository }}:{{ $.Values.guardTestImage.tag }}"
@@ -60,9 +60,9 @@ spec:
               mountPath: /data/archive
               subPath: archive
       volumes:
-        {{- include "research-archive.guardVolumes" $name | nindent 8 }}
+        {{- include "family-storage.guardVolumes" $name | nindent 8 }}
         - name: archive-data
           persistentVolumeClaim:
-            claimName: {{ include "research-archive.dataClaim" $name }}
+            claimName: {{ include "family-storage.dataClaim" $name }}
 {{- end }}
 {{- end }}

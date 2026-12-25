@@ -2,12 +2,12 @@
 Two retained, node-pinned volumes per enabled site, after
 charts/local-storage/templates/pv.yaml:
 
-  research-archive-<site>-drive  the drive's top level (/var/mnt/archive):
+  family-storage-<site>-drive  the drive's top level (/var/mnt/archive):
                                  identity marker, data/ and snapshots. For the
                                  guard (read-only), the initializer, local
                                  maintenance (the snapshot runner) and history
                                  readers (read-only, subPath snapshots/<path>).
-  research-archive-<site>-data   data/, the subvolume consumers use, always
+  family-storage-<site>-data   data/, the subvolume consumers use, always
                                  through a subPath per folder.
 
 hostPath type Directory, never DirectoryOrCreate. data/ exists only on an
@@ -16,10 +16,10 @@ mount point; the drive volume's path can exist unmounted, which is why only
 the guard and the initializer mount it and both verify the mount first. Each
 volume is pre-bound to its claim, and deleting the claim or the app keeps it.
 */ -}}
-{{- range $name := include "research-archive.enabledSites" . | fromJsonArray }}
+{{- range $name := include "family-storage.enabledSites" . | fromJsonArray }}
 {{- $site := index $.Values.sites $name }}
-{{- range $kind, $path := dict "drive" (include "research-archive.mountPath" $) "data" (printf "%s/data" (include "research-archive.mountPath" $)) }}
-{{- $claim := printf "research-archive-%s-%s" $name $kind }}
+{{- range $kind, $path := dict "drive" (include "family-storage.mountPath" $) "data" (printf "%s/data" (include "family-storage.mountPath" $)) }}
+{{- $claim := printf "family-storage-%s-%s" $name $kind }}
 ---
 apiVersion: v1
 kind: PersistentVolume

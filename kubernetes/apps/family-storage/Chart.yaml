@@ -1,6 +1,6 @@
 apiVersion: v2
-name: research-archive
-description: Emilie's two-site research archive - drive storage and the mount guard
+name: family-storage
+description: Two-site replicated, versioned family file store - drives, guard, sync and history
 type: application
 version: 1.0.0
 dependencies:
