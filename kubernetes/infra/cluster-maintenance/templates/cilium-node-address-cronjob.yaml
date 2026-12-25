@@ -1,0 +1,101 @@
+{{- if .Values.ciliumNodeAddress.enabled }}
+# A node's Cilium agent records the node's InternalIP in its CiliumNode only
+# at startup. After a new DHCP lease (or beelink's move to a static address)
+# the Node shows the new address within seconds, but every other agent keeps
+# the old one as that node's remote-node address until the agent restarts, so
+# policies admitting nodes stop matching its traffic. This restarts the agent
+# on any node whose CiliumNode InternalIP differs from its Node's.
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: cilium-node-address
+rules:
+  - apiGroups: ["cilium.io"]
+    resources: ["ciliumnodes"]
+    verbs: ["list"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata:
+  name: cilium-node-address
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: ClusterRole
+  name: cilium-node-address
+subjects:
+  - kind: ServiceAccount
+    name: cluster-maintenance
+    namespace: {{ .Release.Namespace }}
+---
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: cilium-node-address
+  namespace: {{ .Release.Namespace }}
+spec:
+  schedule: {{ .Values.ciliumNodeAddress.schedule | quote }}
+  concurrencyPolicy: Forbid
+  successfulJobsHistoryLimit: 1
+  failedJobsHistoryLimit: 1
+  jobTemplate:
+    spec:
+      backoffLimit: 0
+      ttlSecondsAfterFinished: 3600
+      template:
+        metadata:
+          labels:
+            app.kubernetes.io/name: cluster-maintenance
+        spec:
+          serviceAccountName: cluster-maintenance
+          restartPolicy: Never
+          containers:
+            - name: sync
+              image: "{{ .Values.image.repository }}:{{ .Values.image.tag }}"
+              imagePullPolicy: {{ .Values.image.pullPolicy }}
+              command:
+                - /bin/sh
+                - -c
+                - |
+                  set -eu
+                  nodes=$(kubectl get nodes -o json)
+                  ciliumnodes=$(kubectl get ciliumnodes -o json)
+                  # "name node-address cilium-address" for each node whose two
+                  # InternalIPs are both known and differ.
+                  stale=$(jq -rn --argjson n "$nodes" --argjson c "$ciliumnodes" '
+                    def ip($list): [$list[]? | select(.type == "InternalIP") |
+                                    (.address // .ip)] | first // "";
+                    ($c.items | map({key: .metadata.name, value: ip(.spec.addresses)}) |
+                      from_entries) as $recorded |
+                    $n.items[] | .metadata.name as $name | ip(.status.addresses) as $want |
+                    ($recorded[$name] // "") as $have |
+                    select($want != "" and $have != "" and $want != $have) |
+                    "\($name) \($want) \($have)"')
+                  [ -n "$stale" ] || { echo "every CiliumNode matches its Node"; exit 0; }
+                  printf '%s\n' "$stale" | while read -r name want have; do
+                    # The agent's name and age in seconds (0 if not started).
+                    pod=$(kubectl -n kube-system get pods -l k8s-app=cilium \
+                      --field-selector "spec.nodeName=$name" -o json |
+                      jq -er '.items[0] | "\(.metadata.name) \(
+                        if .status.startTime then now - (.status.startTime | fromdateiso8601) | floor
+                        else 0 end)"') || { echo "$name: no Cilium agent found"; continue; }
+                    set -- $pod
+                    # A just-restarted agent may still be publishing; give it a
+                    # few minutes before restarting it again.
+                    if [ "$2" -lt {{ .Values.ciliumNodeAddress.minAgentAgeSeconds }} ]; then
+                      echo "$name: Node $want, CiliumNode $have; agent $1 started recently, waiting"
+                      continue
+                    fi
+                    echo "$name: Node $want, CiliumNode $have; restarting agent $1"
+                    kubectl -n kube-system delete pod "$1" --wait=false
+                  done
+              securityContext:
+                allowPrivilegeEscalation: false
+                readOnlyRootFilesystem: true
+                runAsNonRoot: true
+                runAsUser: 1001
+                capabilities:
+                  drop: ["ALL"]
+          securityContext:
+            seccompProfile:
+              type: RuntimeDefault
+{{- end }}

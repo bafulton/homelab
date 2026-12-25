@@ -104,6 +104,14 @@ bitwarden-secret:
 # coredns-spread) work only through the API server. etcd-backup takes its
 # snapshot through the Talos API on the control-plane node and uploads it to
 # Garage. fstrim works on host paths and needs no rules.
+# Restart a node's Cilium agent when its CiliumNode still records an old
+# InternalIP after the node's address changed. See
+# templates/cilium-node-address-cronjob.yaml.
+ciliumNodeAddress:
+  enabled: true
+  schedule: "*/2 * * * *"
+  minAgentAgeSeconds: 300
+
 # Hourly check that the hand-kept split DNS zones still point at the gateways'
 # current tailnet addresses. See templates/split-dns-check-cronjob.yaml.
 splitDnsCheck:
