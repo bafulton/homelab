@@ -75,8 +75,7 @@ linkSettleSeconds: "2"
 
 # Keep each node's pod CIDR (from its Node) and, on local nodes, its current
 # LAN addresses (/32s) advertised as Tailscale subnet routes, so remote nodes
-# reach them across a new DHCP lease or pod CIDR, and reach the API virtual IP
-# on whichever node holds it. TS_EXTRA_ARGS advertises nothing; this loop sets
+# reach them across a new DHCP lease or pod CIDR. TS_EXTRA_ARGS advertises nothing; this loop sets
 # the routes through tailscaled's LocalAPI and puts them back within one
 # interval after a Tailscale restart clears them. The tailnet policy
 # auto-approves pod CIDRs and /32s inside localLanCIDR. Every node runs the

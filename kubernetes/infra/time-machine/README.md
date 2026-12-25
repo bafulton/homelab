@@ -145,6 +145,6 @@ fruit:time machine max size = 900G
 1. Check pod logs: `kubectl logs -n time-machine -l app.kubernetes.io/name=time-machine`
 2. Verify storage: `kubectl get pvc -n time-machine` (bound to the
    `time-machine-data` PV), and that the drive is mounted:
-   `talosctl -n 192.168.1.86 get mountstatus | grep /var/mnt/tm`. The PV is
+   `talosctl -n 192.168.1.50 get mountstatus | grep /var/mnt/tm`. The PV is
    `hostPath.type: Directory`, so the pod fails to start rather than writing
    to `/var` if the drive is missing.

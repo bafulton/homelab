@@ -71,20 +71,20 @@ The media library lives at `/var/mnt/usb/jellyfin-media` on `beelink`. To restor
 Plug in the drive, then list disks on beelink:
 
 ```bash
-talosctl get disks -n 192.168.1.86
+talosctl get disks -n 192.168.1.50
 ```
 
 Look for the newly appeared USB device (e.g. `sdj`). Confirm its partition:
 
 ```bash
-talosctl read /proc/partitions -n 192.168.1.86 | grep sdj
+talosctl read /proc/partitions -n 192.168.1.50 | grep sdj
 # e.g. sdj1
 ```
 
 Cross-check which device is already mounted (so you don't confuse source/dest):
 
 ```bash
-talosctl read /proc/mounts -n 192.168.1.86 | grep '/dev/sd'
+talosctl read /proc/mounts -n 192.168.1.50 | grep '/dev/sd'
 # /dev/sda1 /var/mnt/usb xfs ... ← that's the jellyfin-media drive; source is the other one
 ```
 

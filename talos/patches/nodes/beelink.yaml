@@ -26,6 +26,21 @@ machine:
       partitions:
         - mountpoint: /var/mnt/tm
 
+  # A static LAN address rather than DHCP: the API server advertises its
+  # node's address, and every pod reaches the API through it (the kubernetes
+  # Service). It sits below the router's DHCP pool (.64-.199); .1-.63 is for
+  # addresses the repo claims. The other home nodes use DHCP. DNS servers come
+  # from all.yaml.
+  network:
+    interfaces:
+      - interface: enp1s0
+        dhcp: false
+        addresses:
+          - 192.168.1.50/24
+        routes:
+          - network: 0.0.0.0/0
+            gateway: 192.168.1.254
+
   kubelet:
     # Kubelet extraMounts so pods can reach the data drives
     extraMounts:
@@ -77,18 +92,6 @@ provisioning:
   grow: true
 filesystem:
   type: xfs
----
-# The API virtual IP: a fixed LAN address for the Kubernetes API, for clients
-# outside the cluster. The API server doesn't advertise it; see
-# patches/controlplane.yaml.
-# Control-plane nodes elect its holder through etcd, and the holder announces
-# it on the LAN with gratuitous ARP. It must stay outside the router's DHCP
-# pool (.64-.253). subnet-route-steering advertises it over Tailscale from the
-# holder, with the node's own LAN address.
-apiVersion: v1alpha1
-kind: Layer2VIPConfig
-name: 192.168.1.50
-link: enp1s0
 ---
 apiVersion: v1alpha1
 kind: HostnameConfig

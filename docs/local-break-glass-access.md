@@ -16,11 +16,11 @@ outage or recovery from a failed control plane.
 - Existing certificate-based Kubernetes administrator credentials and cluster
   CA in `~/.kube/config` (or `KUBECONFIG` / `--kubeconfig`), with the homelab
   context selected. An OIDC-only kubeconfig is not sufficient for this path.
-- LAN connectivity to beelink, `192.168.1.86`, on TCP 50000 (Talos) and 6443
-  (Kubernetes). The Pi's Talos API is also at `192.168.1.84:50000`.
-  The nodes take these addresses from DHCP, so they can move. With the
-  tailnet and the API down, find the current ones in the router's DHCP client
-  list, or scan for the Talos port: `nmap -p 50000 --open 192.168.1.0/24`.
+- LAN connectivity to beelink, `192.168.1.50` (static), on TCP 50000 (Talos)
+  and 6443 (Kubernetes). The Pi's Talos API is also on port 50000, at an
+  address from DHCP (`192.168.1.84` at the time of writing). With the tailnet
+  and the API down, find it in the router's DHCP client list, or scan for the
+  Talos port: `nmap -p 50000 --open 192.168.1.0/24`.
 
 Keep credential files private and securely backed up outside Git. Client
 certificates expire: check Talos validity with `talosctl config info`, and
@@ -38,10 +38,10 @@ These overrides affect only the command being run; they do not change the
 normal Tailscale endpoints in your configuration.
 
 ```sh
-talosctl -e 192.168.1.86 -n 192.168.1.86 version
+talosctl -e 192.168.1.50 -n 192.168.1.50 version
 
 kubectl \
-  --server=https://192.168.1.86:6443 \
+  --server=https://192.168.1.50:6443 \
   --tls-server-name=beelink.catfish-mountain.ts.net \
   get nodes
 ```
@@ -64,11 +64,11 @@ fresh one to a new private file, without replacing the normal configuration:
 
 ```sh
 umask 077
-talosctl -e 192.168.1.86 -n 192.168.1.86 \
+talosctl -e 192.168.1.50 -n 192.168.1.50 \
   kubeconfig --merge=false "$HOME/.kube/homelab-break-glass"
 
 kubectl --kubeconfig="$HOME/.kube/homelab-break-glass" \
-  --server=https://192.168.1.86:6443 \
+  --server=https://192.168.1.50:6443 \
   --tls-server-name=beelink.catfish-mountain.ts.net \
   get nodes
 ```
