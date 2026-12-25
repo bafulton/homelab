@@ -569,11 +569,11 @@ talosctl logs ext-tailscale  # Tailscale extension service
 
 Apply over the node's LAN IP rather than its Tailscale hostname, so the
 Tailscale extension restarting mid-apply can't cut the connection. Home
-nodes take their addresses from DHCP; `kubectl get nodes -o wide` shows the
-current ones:
+workers take their addresses from DHCP (beelink is static, `192.168.1.50`);
+`kubectl get nodes -o wide` shows the current ones:
 
 ```bash
-talosctl -n <node-lan-ip> -e <beelink-lan-ip> apply-config -f clusterconfig/homelab-<node>.yaml
+talosctl -n <node-lan-ip> -e 192.168.1.50 apply-config -f clusterconfig/homelab-<node>.yaml
 ```
 
 ### Upgrade Talos
@@ -587,7 +587,7 @@ Longhorn volumes to detach) - and upgrade it over its LAN IP, so the Tailscale e
 mid-upgrade can't cut the connection:
 
 ```bash
-talosctl -n <node-lan-ip> -e <beelink-lan-ip> upgrade --drain=false \
+talosctl -n <node-lan-ip> -e 192.168.1.50 upgrade --drain=false \
   --image factory.talos.dev/installer/<schematic-id>:vX.Y.Z
 kubectl wait --for=condition=Ready node/<node> --timeout=900s
 kubectl uncordon <node>
@@ -615,7 +615,7 @@ talosctl -n 192.168.1.84 -e 192.168.1.84 cp /var/mnt/usb/etcd-backups/<file> .
 
 # 2. Once beelink is back in maintenance/booting with etcd waiting for
 #    bootstrap, recover from it instead of a plain bootstrap
-talosctl -n 192.168.1.86 -e 192.168.1.86 bootstrap --recover-from=./<file>
+talosctl -n 192.168.1.50 -e 192.168.1.50 bootstrap --recover-from=./<file>
 ```
 
 Longhorn volumes, PV bindings and every other live object come back as they

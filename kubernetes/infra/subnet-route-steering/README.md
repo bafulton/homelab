@@ -57,7 +57,7 @@ ride Tailscale.
 
 ### Node IPs, not just pod CIDRs
 
-The home nodes also advertise their own **node `/32`** (e.g. `192.168.1.86/32`)
+The home nodes also advertise their own **node `/32`** (e.g. `192.168.1.84/32`)
 as a subnet route, so the remote node can reach the apiserver — the `kubernetes`
 ClusterIP (`10.96.0.1`) DNATs to a control-plane node's LAN IP — and any other
 node-IP-backed service. Without it, every pod on the remote node fails to reach
@@ -70,9 +70,7 @@ tailscaled's LocalAPI (the extension's socket, mounted from `/run/tailscale`)
 and advertises the Node's `.spec.podCIDR`, recorded each tick by the main
 loop, then, on local nodes only, a `/32` for each of the node's addresses
 inside `localLanCIDR`, read from the host. Any other route inside the pod
-network is dropped as stale; everything else passes through. The control-plane
-node holding the API virtual IP (`192.168.1.50`) has it on its LAN link too, so
-the virtual IP's `/32` is advertised by whichever node holds it.
+network is dropped as stale; everything else passes through.
 `TS_EXTRA_ARGS` keeps an empty `--advertise-routes=`, so a Tailscale restart
 clears the list and the loop puts it back within one interval. The flag stays
 on purpose: `tailscale up` fails on a pref that was set before and is no
@@ -91,7 +89,7 @@ pair. With `peerRoutes.enabled: true`, each home node installs the route
 itself, through the peer's LAN InternalIP on the connected LAN interface:
 
     10.244.1.0/24 via 192.168.1.84 dev enp1s0 proto 242   # on beelink
-    10.244.0.0/24 via 192.168.1.86 dev end0   proto 242   # on rpi5
+    10.244.0.0/24 via 192.168.1.50 dev end0   proto 242   # on rpi5
 
 Remote pod CIDRs still get no route in `main`; they stay in table 52. The
 node's own pod CIDR is never routed.

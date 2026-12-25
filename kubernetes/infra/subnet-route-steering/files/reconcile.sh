@@ -296,8 +296,7 @@ wait_for_change() {
 }
 
 # This node's addresses inside the LAN as a JSON array, read from the host:
-# the Tailscale route loop must work while the API is down. A control-plane
-# node holding the API virtual IP has it here next to its DHCP address.
+# the Tailscale route loop must work while the API is down.
 own_lan_ips() {
   dev=$(lan_device) || return 1
   [ -n "$dev" ] || return 1

@@ -30,19 +30,11 @@ cluster:
     disabled: true
 
   apiServer:
-    # API server certificate SANs for Tailscale access, plus the API virtual IP
+    # API server certificate SANs for Tailscale access
     certSANs:
       - beelink.catfish-mountain.ts.net
       - beelink
       - 127.0.0.1
-      - 192.168.1.50
-    # The API server advertises its node's own LAN address, not the API
-    # virtual IP (Layer2VIPConfig in the control-plane node patches). Cilium
-    # gives the kube-apiserver identity only to the kubernetes Service's
-    # endpoint addresses, while the API server's own calls to webhooks and
-    # aggregated APIs leave from the node address. Advertising the virtual IP
-    # moved the identity off the node address, and every webhook policy that
-    # admits kube-apiserver dropped those calls.
     # kube-apiserver has no memory limit, so nothing bounds Go's GC from
     # holding onto its high-water mark. GOMEMLIMIT is a soft target — unlike
     # a hard k8s limit, exceeding it triggers more GC, not an OOMKill, so
