@@ -55,9 +55,11 @@ them reaches a pod on ocifree or research, its traffic crosses Tailscale from
 its tailnet address, which Cilium does not know as a node, so it arrives as
 `world` instead of `host`, `remote-node` or `kube-apiserver`. The API server
 runs on beelink, so its calls to webhooks and aggregated APIs on a remote
-node arrive this way too. The `home-node-tailnet` CIDR group lists those
-addresses (`homeNodeTailnet` in `values.yaml`). The health and kube-dns rules
-admit it. A policy that admits nodes or the API server, such as a webhook's,
+node arrive this way too. Each home node's `subnet-route-steering` pod
+publishes its current tailnet address as a CiliumCIDRGroup,
+`home-node-tailnet-<node>`, owned by the Node and labelled
+`homelab.io/cidr-group: home-node-tailnet`. The health and kube-dns rules
+admit every group with that label. A policy that admits nodes or the API server, such as a webhook's,
 names network-access's `home-node-tailnet` peer beside them:
 
 ```yaml
