@@ -222,6 +222,75 @@ snapshots:
     repository: ghcr.io/bafulton/btrbk
     tag: "1.0.1"
 
+# File sharing: one Samba server per site, reached only over the tailnet
+# (archive-<site>.catfish-mountain.ts.net) and at its fixed ClusterIP. Each
+# share is one drive in Finder. Its root is generated and read-only, its
+# folders are mounted into it at their display names, and their snapshots
+# under "Earlier Versions". See README.md ("File sharing").
+samba:
+  sites:
+    home:
+      # Renders this site's Samba; its archive site must be enabled too.
+      enabled: false
+      # The fixed ClusterIP, from the static band of the Service range
+      # (10.96.0.0/24), for in-cluster clients such as Nextcloud.
+      address: 10.96.0.222
+      tailscale:
+        enabled: true
+        hostname: archive-home
+    university:
+      enabled: false
+      address: 10.96.0.223
+      tailscale:
+        enabled: true
+        hostname: archive-university
+  # The tag opentofu/tailscale/policy.hujson.tftpl grants TCP 445 on, to
+  # group:role-household.
+  tailscaleTags: tag:k8s-archive
+  # One account per person, the same at both sites. Each signs in as
+  # themselves; every share then acts as the archive owner (owner.uid).
+  # Passwords come from the Secret below, one key per account.
+  users:
+    emilie: { uid: 3001 }
+    ben: { uid: 3002 }
+  accountsSecret: family-storage-samba-accounts
+  # Each share's snapshot history, mounted read-only inside it. Drives with
+  # policy none have no history mount.
+  earlierVersions:
+    enabled: true
+    name: Earlier Versions
+  # Presentation only. Each user sees their own granted drives.
+  shares:
+    Archive:
+      - { drive: archive, as: Files }
+    Clusters:
+      - { drive: hpc-wfu }
+      - { drive: hpc-personal }
+    Backups:
+      - { drive: backups-emilie-github }
+      - { drive: backups-emilie-google }
+      - { drive: backups-emilie-overleaf }
+      - { drive: backups-emilie-zotero }
+      - { drive: backups-ben-github }
+      - { drive: backups-ben-google }
+      - { drive: backups-ben-overleaf }
+  # Renovate reads a repository/tag pair only under a key ending in "image".
+  image:
+    repository: ghcr.io/bafulton/samba
+    tag: "1.0.0"
+
+# Each person's Samba password, one Bitwarden secret per account. The keys
+# must match samba.users. Reloader restarts Samba when one changes.
+bitwarden-secret:
+  secrets: []
+  #  - name: family-storage-samba-accounts
+  #    target:
+  #      annotations:
+  #        reloader.stakater.com/match: "true"
+  #    data:
+  #      emilie: "<Bitwarden secret ID>"
+  #      ben: "<Bitwarden secret ID>"
+
 # The guard (in every consumer pod) and the initializer record each site's
 # state in the guard ConfigMap through the API server.
 network-access:
@@ -268,6 +337,40 @@ network-access:
     initializer:
       selector:
         app.kubernetes.io/name: family-storage-initializer
+      egress:
+        - to: [kube-apiserver]
+          ports: [6443]
+    # Each site's Samba admits only its own tailnet proxy, on 445. It
+    # makes no connections of its own; its guard reaches the API.
+    samba-home:
+      selector:
+        app.kubernetes.io/name: family-storage-samba
+        archive.homelab.io/site: home
+      ingress:
+        - from:
+            - pods:
+                namespace: tailscale
+                selector:
+                  tailscale.com/parent-resource: family-storage-samba-home-tailscale
+                  tailscale.com/parent-resource-ns: family-storage
+                  tailscale.com/parent-resource-type: svc
+          ports: [445]
+      egress:
+        - to: [kube-apiserver]
+          ports: [6443]
+    samba-university:
+      selector:
+        app.kubernetes.io/name: family-storage-samba
+        archive.homelab.io/site: university
+      ingress:
+        - from:
+            - pods:
+                namespace: tailscale
+                selector:
+                  tailscale.com/parent-resource: family-storage-samba-university-tailscale
+                  tailscale.com/parent-resource-ns: family-storage
+                  tailscale.com/parent-resource-type: svc
+          ports: [445]
       egress:
         - to: [kube-apiserver]
           ports: [6443]

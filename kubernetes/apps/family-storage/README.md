@@ -6,8 +6,8 @@ same current files. Its first contents are Emilie's research archive and
 clusters, and the household's service backups. This
 chart exposes each drive as retained, node-pinned volumes, ships the guard
 that every consumer of a drive runs, synchronizes the drives with Syncthing,
-and keeps each drive's own read-only history with scheduled Btrfs snapshots.
-File sharing and monitoring build on it.
+keeps each drive's own read-only history with scheduled Btrfs snapshots, and
+shares both with Macs over SMB. Monitoring builds on it.
 
 ## Logical drives
 
@@ -44,10 +44,9 @@ this entry after the service access controls are in place.
   implicit access. Only explicit grants to users or site-specific service
   accounts authorize access. Omitted grants mean no access. A single-writer
   drive allows human readers only and service writes only at its writer site.
-- **Enforcement status.** Grants describe intended access. This chart does
-  not yet provision SMB accounts or application mounts from them. CAT-152
-  must enforce human grants in Samba for both live files and history.
-  CAT-170 must independently authorize service requests at deployment and
+- **Enforcement status.** When Samba is enabled, its per-account views
+  enforce human grants. Application mounts still require CAT-170 to
+  independently authorize service requests at deployment and
   runtime. A ServiceAccount name or Helm request alone cannot authorize a
   mount. Never give untrusted jobs the disk, the shared data claim, guard
   credentials, or the ability to create pods in trusted consumer namespaces.
@@ -84,7 +83,8 @@ this entry after the service access controls are in place.
 - **Snapshot policies:** `policies` in values.yaml, by name. Each snapshot
   root's history is `snapshots/<path>/` on its drive (see "Snapshots").
 - **PodSecurity:** the namespace enforces `privileged`, for the snapshot
-  runner alone. No other pod adds capabilities beyond the guard's `KILL`.
+  runner alone. Besides the runner, only Samba adds capabilities beyond the
+  guard's `KILL`: `SETUID`, `SETGID` and `NET_BIND_SERVICE`.
 
 ### Drive layout
 
@@ -449,6 +449,126 @@ refused`, `archive snapshots pruned`, `archive scrub started`/`finished`/
 `maintenance/snapshots.json` on the drive, so outcomes during a partition
 are reported once the site reconnects.
 
+## File sharing
+
+Each site runs one Samba server, `family-storage-samba-<site>`, a guarded
+consumer of its drive. A Mac connects to its own site's tailnet endpoint and
+sees each share as one drive in Finder. The two sites serve the same shares
+and accounts, each from its own drive, so the university keeps serving while
+it is cut off from home.
+
+### Shares
+
+`samba.shares` maps Finder names to lists of logical drive IDs. Each
+entry can override the folder label with `as`. Account access always
+comes from the corresponding drive's `users` map. A person's view
+contains only mounts for their grants, including history. Use the exact
+lowercase account name when connecting. Samba substitutes the session
+username (`%U`) into the share path. Only configured local logins are
+accepted. Do not introduce guest access, alias mapping or external
+authentication that could decouple the login from the account.
+
+Emilie mounts three shares. Ben can open only Backups, where he has
+his own GitHub, Google and Overleaf mounts.
+
+```text
+Archive/
+├── Files/
+└── Earlier Versions/Files/
+
+Clusters/
+├── WFU/
+├── Personal/
+└── Earlier Versions/{WFU,Personal}/
+
+Backups/
+├── GitHub/
+├── Google/
+├── Overleaf/
+├── Zotero/
+└── Earlier Versions/{GitHub,Google,Overleaf,Zotero}/
+```
+
+Cross-share copies may travel through the Mac. Copy first and verify
+the destination before removing originals. No HPC connector is active.
+
+- **Share roots:** each share's root is a generated skeleton of root-owned
+  directories. Every share acts as the archive owner (`owner.uid`), who
+  cannot write to them, so nothing can be saved, renamed or deleted beside
+  the folders. Folders cannot be renamed or removed either: each is a mount.
+- **Writable shares:** writable mounts are limited to drives that synchronize
+  both ways (no `writer`). A write to a receive-only copy would
+  stay at that site.
+- **Read-only shares:** a read-only share is read-only in Samba and in every
+  mount, and Finder shows it read-only.
+- **History:** every `Earlier Versions` folder is a read-only mount of
+  `snapshots/<path>`, whose points are read-only subvolumes. Within a
+  writable share, Samba cannot mark one folder read-only, so Finder shows
+  the old files as writable and refuses each write, rename or delete with a
+  permission error. Restoring is a copy out of `Earlier Versions`, under a
+  new name or over the current file.
+- **Never shown:** folder markers, `.stignore`, Syncthing's in-flight
+  `.syncthing.*.tmp` files, `.staging`, `.guard-test` and `.incoming`, at
+  any depth. `state/`, `maintenance/` and the drive's top level are never
+  mounted. A symlink resolves only inside its own share (`wide links = no`),
+  so one pointing elsewhere on the drive or the server does not appear.
+- **Mac content:** Finder metadata and tags are kept as `user.*` extended
+  attributes, and resource forks in `._<name>` files beside each file
+  (`fruit:resource = file`). Syncthing carries both between sites. Packages
+  such as apps and `.rtfd` documents copy whole, and a signed app copied
+  back to a local disk still verifies. Characters a Mac allows but Linux
+  does not (`:`, `?`, `*`) are stored mapped and shown unchanged.
+
+Samba starts only when every history directory it shares already exists, so
+the kubelet never creates one on the drive. Drives with `policy: none` get no history mount.
+
+### Accounts
+
+One account per person, the same at both sites: `samba.users`, with each
+password a key of the `family-storage-samba-accounts` Secret, from
+Bitwarden (`bitwarden-secret` in values.yaml). Each person signs in as
+themselves, and the share then acts as the archive owner, so files keep one
+owner whoever wrote them. Accounts are rebuilt in memory from the Secret on
+every start, so a site authenticates with no API server or network beyond
+its own tailnet proxy. There are no guests, no anonymous access and no SMB1.
+The Mac keeps the password in Keychain, one entry per endpoint.
+
+To authorize another reader, add the local account and secret at both sites,
+then grant `ro` on just the selected drive. Inspect the enabled render for
+both live and history mounts, and verify access after rollout. To revoke,
+remove the drive grant and verify the old server sessions have ended on
+**both** sites. During a partition, an isolated site may keep its old grants
+until it receives the update. Remove network access separately when needed.
+
+Do not enroll a non-household researcher in the household role for SMB.
+That role also grants access to household devices. Review a separate
+tailnet grant limited to the file endpoints on TCP 445 first. Add the SMB
+account only for the needed drives. The external HPC connector has its own
+identity and permissions independent of a person's SMB account.
+
+### Endpoints
+
+| | home | university |
+|--|--|--|
+| Tailnet name (TCP 445) | `archive-home.catfish-mountain.ts.net` | `archive-university.catfish-mountain.ts.net` |
+| In-cluster Service | `family-storage-samba-home` | `family-storage-samba-university` |
+| Fixed ClusterIP | `10.96.0.222` | `10.96.0.223` |
+
+The tailnet Services are tagged `tag:k8s-archive`. The
+[tailnet policy](../../../opentofu/tailscale/README.md) gives TCP 445 on that
+tag to `group:role-household`, and Samba's
+accounts decide which share each person opens. Each endpoint's proxy is
+pinned by a ProxyClass (`family-storage-<site>`) to its site's node, with
+the archive's outage tolerations and `node-bound` priority, so a site's
+endpoint runs on the same node as its Samba and drive. Samba admits only its
+own proxy (`network-access` in values.yaml). Nothing listens on the LAN or
+the internet.
+
+Home is the everyday endpoint. The university is a separate one, used when
+home is unreachable: a Mac never moves an open connection between them, so
+switching means disconnecting and connecting to the other. Both show the
+same current files once Syncthing has caught up.
+
 ## Operations
 
 ### Initialize a blank drive (once per drive)
@@ -531,6 +651,31 @@ the identity, index and data stay on the drive, and re-enabling resumes with
 the same identity. The other site keeps working and catches the site up when
 it returns.
 
+### Start Samba at a site
+
+1. Create one Bitwarden secret per account holding its password, and list
+   them under `bitwarden-secret` as `family-storage-samba-accounts`, one
+   key per `samba.users` name.
+2. Make sure every shared folder and its history directory exist at the
+   site (the snapshot runner creates `snapshots/<path>/` with the first
+   capture).
+3. Set `samba.sites.<site>.enabled: true` and sync. The `setup` init
+   container logs `samba: ready for site <site>`; it stops with the missing
+   path or account otherwise.
+
+### Add a folder to a share
+
+Add the directory first ("Add a directory or a writer") with its own policy,
+wait for its first snapshot, then add `{ path, name }` to the share's
+`folders`. In a writable share the directory must be `sync: bidirectional`.
+Samba restarts with the new mount; open connections reconnect.
+
+### Change a password
+
+Update the person's Bitwarden secret. Within a minute the Secret refreshes
+and Reloader restarts Samba at both sites; open connections drop and ask for
+the new password, which the Mac then keeps in Keychain.
+
 ### Recover a replugged drive
 
 When a drive was unplugged and is plugged back into the same node, run:
@@ -598,7 +743,9 @@ kubectl -n family-storage exec deploy/family-storage-snapshots-<site> -c snapsho
 
 Copy it out of `snapshots/<root>/<point>/` under a new name, check it, then
 replace the live file if appropriate. The replacement synchronizes like any
-other edit. History is read-only, so nothing is ever restored in place.
+other edit. History is read-only, so nothing is ever restored in place. On a
+Mac, the same history is the share's `Earlier Versions` folder ("File
+sharing"): drag the old file into `Archive` or `Clusters`.
 
 ### Change a policy
 

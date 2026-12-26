@@ -120,6 +120,9 @@ directory paths, as initialized on disk, that the pod mounts).
       drop: [ALL]
       add: [KILL]
   volumeMounts:
+    {{- if .projectGuardToken }}
+    - { name: guard-api, mountPath: /var/run/secrets/kubernetes.io/serviceaccount, readOnly: true }
+    {{- end }}
     - { name: archive-guard-script, mountPath: /guard, readOnly: true }
     - { name: archive-guard-state, mountPath: /run/archive-guard }
     - { name: archive-drive, mountPath: /archive/drive, readOnly: true }
