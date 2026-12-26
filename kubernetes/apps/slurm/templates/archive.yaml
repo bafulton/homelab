@@ -1,0 +1,59 @@
+# Prebound static SMB share. The CSI node plugin, outside the login and job
+# pods, authenticates to the university copy on the same research machine.
+apiVersion: v1
+kind: PersistentVolume
+metadata:
+  name: slurm-archive
+spec:
+  capacity:
+    storage: 3600Gi # binding metadata only, the disk's free space is shared
+  accessModes: [ReadWriteOnce]
+  storageClassName: ""
+  persistentVolumeReclaimPolicy: Retain
+  claimRef:
+    namespace: {{ .Release.Namespace }}
+    name: slurm-archive
+  nodeAffinity:
+    required:
+      nodeSelectorTerms:
+        - matchExpressions:
+            - key: kubernetes.io/hostname
+              operator: In
+              values: [research]
+  mountOptions:
+    - vers=3.1.1
+    - seal
+    - nounix
+    - uid=0
+    - forceuid
+    - gid=2000
+    - forcegid
+    - dir_mode=0770
+    - file_mode=0660
+    - nosuid
+    - nodev
+    - noexec
+  csi:
+    driver: smb.csi.k8s.io
+    volumeHandle: slurm-archive-university
+    volumeAttributes:
+      # Fixed ClusterIP for family-storage-samba-university. Avoid a DNS
+      # dependency when the research node is disconnected from home.
+      source: "//10.96.0.223/svc-slurmarchive"
+    nodeStageSecretRef:
+      name: family-storage-smb-slurmarchive
+      namespace: family-storage
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: slurm-archive
+  annotations:
+    helm.sh/resource-policy: keep
+spec:
+  storageClassName: ""
+  volumeName: slurm-archive
+  accessModes: [ReadWriteOnce]
+  resources:
+    requests:
+      storage: 3600Gi

@@ -206,9 +206,25 @@ Paths are the same in the login and compute pods:
 | Path | Volume | Backed up |
 |---|---|---|
 | `/home/<username>` | `research` volume, `home/` | not yet |
+| `/research/archive` | University SMB Archive, shared by all researchers | Syncthing and local snapshots |
 | `/research/results` | `research` volume, `results/`, shared by `role-researchers` | not yet |
 | `/scratch` | NVMe scratch, `slurm/` | no |
 | slurmctld state, MariaDB dump, SSH host keys | `slurm-state` volume | daily, to Garage |
+
+**Archive access.** All Slurm researchers (GID 2000), including new members,
+can read, change and delete files in Emilie's Archive. Review that grant
+before onboarding another person. The same path is mounted on login and
+in every GPU worker. It corresponds to Finder's `Archive/Files`. Use scratch
+for high-IO jobs and copy finished datasets to the archive. Deletions
+replicate. The two Samba servers do not coordinate file locks.
+
+The research-only SMB CSI plugin mounts the fixed university Service using
+a dedicated account. Jobs get neither the SMB password nor the backing
+disk. Home is never a fallback. New pods wait if the mount is unavailable.
+For mount failures inspect `kubectl describe pod -n slurm`, the research
+SMB node plugin and the university Samba deployment. To detach, finish
+jobs and remove the archive volume and mount from both pod templates.
+The retained claim and PV do not own the files.
 
 `/research/results` is group-writable with the setgid bit, so everything in it
 belongs to `role-researchers`, and researchers' umask is 002 (set in

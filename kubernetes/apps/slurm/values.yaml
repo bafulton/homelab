@@ -2,7 +2,7 @@
 # ordinary OpenSSH at slurm.fultonhuffman.com. See README.md.
 
 # slurmd runs privileged (Slinky's design: it manages job cgroups and
-# devices), and the volumes below are hostPaths.
+# devices), and local disks use hostPaths.
 podSecurity:
   enforce: privileged
 
@@ -454,6 +454,8 @@ slurm:
           limits:
             memory: 3Gi
         volumeMounts:
+          - name: archive
+            mountPath: /research/archive
           - name: research
             mountPath: /home
             subPath: home
@@ -492,6 +494,9 @@ slurm:
         nodeSelector: *research-node
         tolerations: *research-pinned-tolerations
         volumes:
+          - name: archive
+            persistentVolumeClaim:
+              claimName: slurm-archive
           - name: research
             persistentVolumeClaim:
               claimName: slurm-research
@@ -549,6 +554,8 @@ slurm:
           - name: POD_MEMORY
             value: "26112"
         volumeMounts:
+          - name: archive
+            mountPath: /research/archive
           - name: research
             mountPath: /home
             subPath: home
@@ -575,6 +582,9 @@ slurm:
         nodeSelector: *research-node
         tolerations: *research-pinned-tolerations
         volumes:
+          - name: archive
+            persistentVolumeClaim:
+              claimName: slurm-archive
           - name: research
             persistentVolumeClaim:
               claimName: slurm-research
