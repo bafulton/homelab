@@ -18,7 +18,7 @@ locals {
   # Pocket ID groups whose members become tailnet groups of the same name.
   # Nothing else in Pocket ID reaches network policy: administrators are
   # autogroup:admin, and app-* groups never grant network access.
-  synced_groups = ["role-household", "role-researchers"]
+  synced_groups = ["role-household", "role-researchers", "role-storage"]
   # Read for the identity tests only (see policy.hujson.tftpl). It grants
   # nothing: every Pocket ID administrator must already be a tailnet admin.
   test_groups = ["role-admins"]
@@ -74,6 +74,7 @@ locals {
 
   household   = toset(local.members["role-household"])
   researchers = toset(local.members["role-researchers"])
+  storage     = toset(local.members["role-storage"])
   admins      = toset(local.members["role-admins"])
 
   policy = templatefile("${path.module}/policy.hujson.tftpl", {
@@ -104,21 +105,21 @@ locals {
             "tag:k8s-research-dns:53",
           ],
           contains(local.household, email) ? ["tag:k8s-apps:80"] : [],
-          contains(local.household, email) || contains(local.researchers, email) ? ["tag:k8s-archive:445"] : [],
+          contains(local.storage, email) ? ["tag:k8s-archive:445"] : [],
         )
         deny = concat(
           ["tag:k8s-admin:80", "tag:k8s-admin:8080", "tag:k8s-admin:8443", "tag:k8s-apps:443", "tag:k8s-archive:139"],
-          contains(local.household, email) || contains(local.researchers, email) ? [] : ["tag:k8s-archive:445"],
+          contains(local.storage, email) ? [] : ["tag:k8s-archive:445"],
         )
       }
     ],
     [
-      for email in sort(setsubtract(setunion(local.household, local.researchers), local.admins)) : {
+      for email in sort(setsubtract(setunion(local.household, local.researchers, local.storage), local.admins)) : {
         src = email
         accept = concat(
           contains(local.household, email) ? ["tag:k8s-apps:80", "tag:k8s:53"] : [],
           contains(local.researchers, email) ? ["tag:k8s-research:22", "tag:k8s-research-dns:53"] : [],
-          ["tag:k8s-archive:445"],
+          contains(local.storage, email) ? ["tag:k8s-archive:445"] : [],
         )
         deny = concat(
           [
@@ -137,6 +138,7 @@ locals {
             "tag:k8s-archive:139",
             "tag:k8s-archive:22",
           ],
+          contains(local.storage, email) ? [] : ["tag:k8s-archive:445"],
           contains(local.household, email) ? [] : ["tag:k8s-apps:80", "tag:k8s:53"],
           contains(local.researchers, email) ? [] : ["tag:k8s-research:22", "tag:k8s-research-dns:53"],
         )
@@ -146,7 +148,7 @@ locals {
   identity_ssh_tests = concat(
     [for email in local.admins : { src = email, dst = ["tag:k8s-node", "tag:edge"], accept = ["root"] }],
     [
-      for email in sort(setsubtract(setunion(local.household, local.researchers), local.admins)) :
+      for email in sort(setsubtract(setunion(local.household, local.researchers, local.storage), local.admins)) :
       { src = email, dst = ["tag:k8s-node", "tag:edge"], deny = ["root"] }
     ],
   )

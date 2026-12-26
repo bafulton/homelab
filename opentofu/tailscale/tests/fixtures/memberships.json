@@ -13,6 +13,10 @@
       "admin@example.test",
       "member@example.test",
       "researcher@example.test"
+    ],
+    "role-storage": [
+      "member@example.test",
+      "storage@example.test"
     ]
   }
 }

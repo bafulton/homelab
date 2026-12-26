@@ -13,7 +13,7 @@ variable "bootstrap" {
 variable "memberships_file" {
   description = <<-EOT
     The people-sync output: {"version": 1, "generated_at": ..., "groups":
-    {"role-admins": [...], "role-household": [...], "role-researchers": [...]}}.
+    {"role-admins": [...], "role-household": [...], "role-researchers": [...], "role-storage": [...]}}.
     The runner's init container writes it; a workstation run writes it with
     the same script (see README.md). Required unless bootstrap.
   EOT

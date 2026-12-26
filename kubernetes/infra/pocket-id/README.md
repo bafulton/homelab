@@ -40,7 +40,7 @@ Two kinds of group, told apart by their name:
 
 - **`role-*`: who someone is.** A role can grant access in several systems,
   but only where those permissions always go together. `role-household` and
-  `role-researchers` each have a tailnet group with the same name, whose
+  `role-researchers` and `role-storage` each have a tailnet group with the same name, whose
   members are synced from the group's enabled members (see
   [opentofu/tailscale](../../../opentofu/tailscale/README.md)). No other group
   reaches the tailnet: tailnet administrators are Tailscale's own admins, and
@@ -56,6 +56,7 @@ Two kinds of group, told apart by their name:
 | --- | --- |
 | `role-admins` | Argo CD admin; must match the tailnet's admins, who reach admin interfaces and nodes |
 | `role-household` | `group:role-household` (household apps and devices) |
+| `role-storage` | `group:role-storage` (family storage SMB) |
 | `role-researchers` | `group:role-researchers` (Slurm SSH) |
 | `app-betrayal` | Betrayal at House on the Hill (`betrayal.fultonhuffman.com`) |
 | `app-bottleship` | BottleShip (`games.*`) |

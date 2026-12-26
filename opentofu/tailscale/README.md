@@ -24,6 +24,7 @@ member in no group reaches only their own devices.
 | --- | --- | --- |
 | `autogroup:admin` | the tailnet's admins and Owner | Operate the cluster |
 | `group:role-household` | Pocket ID `role-household` | Household apps and one another's devices |
+| `group:role-storage` | Pocket ID `role-storage` | SMB to family storage |
 | `group:role-researchers` | Pocket ID `role-researchers` | SSH to the Slurm login node |
 
 Administrators are Tailscale's own admin role, never a synced group, so admin
@@ -42,7 +43,7 @@ reach network policy.
 | `group:role-household` | `tag:k8s-apps` | TCP 80 |
 | `group:role-household`, cluster nodes | CoreDNS's existing `tag:k8s` | TCP/UDP 53 |
 | `group:role-researchers` | `tag:k8s-research` (Slurm login proxy) | TCP 22 |
-| `group:role-researchers`, `group:role-household` | `tag:k8s-archive` (family storage file servers) | TCP 445 |
+| `group:role-storage` | `tag:k8s-archive` (family storage file servers) | TCP 445 |
 | `group:role-researchers` | `tag:k8s-research-dns` | TCP/UDP 53 |
 | `tag:edge` | `tag:k8s-apps` | TCP 8443 |
 | `tag:edge` | `tag:k8s-games` | the forwarded game ports |
@@ -103,9 +104,11 @@ The family storage file servers are two tailnet endpoints, one per site:
 `archive-university.catfish-mountain.ts.net`, both `tag:k8s-archive`, SMB on
 TCP 445 only (see
 [family-storage](../../kubernetes/apps/family-storage/README.md#file-sharing)).
-Researchers and the household reach them. Which share each person opens
-(Research or Backups) is decided by Samba's own per-person accounts, not by
-the tailnet. Neither endpoint is a LAN or public listener, and the archive tag
+Only explicit members of Pocket ID's `role-storage` can connect. The cluster
+permits this role to be empty, including before first enrollment. Create
+the group and review membership before enabling access. Being a researcher,
+household member or administrator alone grants no SMB access. Samba checks
+per-person drive grants separately. Neither endpoint is a LAN or public listener, and the archive tag
 reaches nothing itself. The tests also check that no other proxy tag can
 reach the archive, so a Service given the wrong tag gains no access to it.
 
@@ -116,7 +119,7 @@ Before every run, the runner pod's `people-sync` init container
 signs in as Pocket ID's People Sync client (client credentials, `users:read`),
 reads every user and writes `/people/memberships.json` to a memory-backed
 volume: the email addresses of enabled members of `role-admins`,
-`role-household` and `role-researchers`, and nothing else. Raw user records,
+`role-household`, `role-researchers` and `role-storage`, and nothing else. Raw user records,
 claims and tokens never leave the container, and nothing from Pocket ID is
 kept in state except the members written into the policy.
 
@@ -200,7 +203,7 @@ private directory:
 umask 077
 POCKET_ID_CLIENT_ID=79405ae8-1ff4-41ee-86b2-dddf676760fb \
 POCKET_ID_CLIENT_SECRET=... \
-PEOPLE_SYNC_GROUPS=role-admins,role-household,role-researchers \
+PEOPLE_SYNC_GROUPS=role-admins,role-household,role-researchers,role-storage \
 PEOPLE_SYNC_OUTPUT="$recovery/memberships.json" \
   python3 -I ../kubernetes/infra/opentofu/files/people_sync.py
 ./workspace tailscale --offline "$recovery" -- plan -var memberships_file="$recovery/memberships.json"

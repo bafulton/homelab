@@ -9,6 +9,9 @@
       "admin@example.test",
       "member@example.test"
     ],
-    "role-researchers": []
+    "role-researchers": [],
+    "role-storage": [
+      "admin@example.test"
+    ]
   }
 }
