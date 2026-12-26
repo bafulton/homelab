@@ -78,9 +78,9 @@
     },
     // The family storage file servers, one endpoint per site
     // (kubernetes/apps/family-storage, "File sharing"): SMB on TCP 445 only.
-    // Only storage members can connect. Samba checks drive grants separately.
+    // Only household members can connect. Samba checks drive grants separately.
     {
-      "src": ["group:role-storage"],
+      "src": ["group:role-household"],
       "dst": ["tag:k8s-archive"],
       "ip": ["tcp:445"],
     },
@@ -154,7 +154,7 @@
   // The generated tests at the end test each synced person as themselves,
   // with their real tailnet role.
   "tests": [
-    // Household: apps, the cluster resolver and one another's
+    // Household: apps, SMB, the cluster resolver and one another's
     // devices. No dashboards, node or Talos APIs, operator, edge, game servers
     // or Slurm, including Slurm's resolver.
     {
@@ -162,6 +162,7 @@
       "accept": [
         "tag:k8s-apps:80",
         "tag:k8s:53",
+        "tag:k8s-archive:445",
         "group:role-household:22",
       ],
       "deny": [
@@ -186,6 +187,7 @@
       "src": "group:role-researchers",
       "accept": ["tag:k8s-research:22", "tag:k8s-research-dns:53"],
       "deny": [
+        "tag:k8s-archive:445",
         "tag:k8s-archive:139",
         "tag:k8s-archive:22",
         "tag:k8s-admin:443",
@@ -216,11 +218,6 @@
     {
       "src": "tag:k8s-node",
       "deny": ["tag:k8s-admin:443", "tag:k8s-research:22", "tag:k8s-archive:445"],
-    },
-    {
-      "src": "group:role-storage",
-      "accept": ["tag:k8s-archive:445"],
-      "deny": ["tag:k8s-archive:139", "tag:k8s-archive:80", "tag:k8s-archive:22"],
     },
     // The archive proxies reach nothing, and no other proxy tag reaches them:
     // a Service given the wrong tag gains no path to the archive, and the

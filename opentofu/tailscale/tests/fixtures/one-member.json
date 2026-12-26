@@ -10,9 +10,6 @@
     ],
     "role-researchers": [
       "admin@example.test"
-    ],
-    "role-storage": [
-      "admin@example.test"
     ]
   }
 }

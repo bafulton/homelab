@@ -174,9 +174,6 @@ workspaces:
       vars:
         - name: memberships_file
           value: /people/memberships.json
-        # No SMB access before enrollment or after the last opt-out.
-        - name: allowed_empty_groups
-          value: [role-storage]
       runnerPodTemplate:
         spec:
           envFrom:
@@ -198,7 +195,7 @@ workspaces:
                       name: people-sync-credentials
                       key: POCKET_ID_CLIENT_SECRET
                 - name: PEOPLE_SYNC_GROUPS
-                  value: role-admins,role-household,role-researchers,role-storage
+                  value: role-admins,role-household,role-researchers
                 - name: PEOPLE_SYNC_OUTPUT
                   value: /people/memberships.json
               securityContext:
