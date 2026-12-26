@@ -276,13 +276,13 @@ setup.sh: |
 {{/* Samba's container security context: root with only what smbd needs. */}}
 {{- define "family-storage.sambaSecurityContext" -}}
 runAsUser: 0
-runAsGroup: 0
+runAsGroup: {{ .gid }}
 runAsNonRoot: false
 allowPrivilegeEscalation: false
 readOnlyRootFilesystem: true
 capabilities:
   drop: [ALL]
-{{- with . }}
+{{- with .caps }}
   add: {{ toJson . }}
 {{- end }}
 {{- end -}}
