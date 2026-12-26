@@ -29,7 +29,7 @@
           "type": "builder_query",
           "spec": {
             "name": "A",
-            "stepInterval": 300,
+            "stepInterval": 60,
             "signal": "metrics",
             "source": "",
             "aggregations": [
@@ -70,6 +70,8 @@
       "queryType": "builder"
     },
     "selectedQueryName": "A",
+    "requireMinPoints": true,
+    "requiredNumPoints": 10,
     "thresholds": {
       "kind": "basic",
       "spec": [

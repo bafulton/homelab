@@ -312,8 +312,17 @@ rejected by `/api/v2/rules`.
    Required by the schema. Re-notification is deliberately off everywhere here:
    the first email is the to-do item and a 4h reminder is just noise. (v1
    re-notified every 4h implicitly, so this is a change from the old behaviour.)
-7. Save to `alerts/<name>.json`
-8. Commit and push - the PostSync Job will load it
+7. For an `all_the_times` rule on series that can end, like a disk that
+   gets a new device name after a reboot, add
+   `"requireMinPoints": true, "requiredNumPoints": <n>` to `condition`.
+   A series that ends leaves its last points in the window by themselves, and
+   if they happen to breach the threshold, the rule fires on them. With a
+   minimum, SigNoz skips the series once too few points remain. Use a 60s
+   `stepInterval` so a 15m window holds about 15 points, then require 10.
+   The SMART rules (`disk-smart-failing.json`, `nvme-spare-critical.json`)
+   do this, because the exporter reports one `0` sample as a node shuts down.
+8. Save to `alerts/<name>.json`
+9. Commit and push - the PostSync Job will load it
 
 ### Removing an Alert
 
