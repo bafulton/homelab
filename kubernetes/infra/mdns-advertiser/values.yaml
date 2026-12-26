@@ -9,7 +9,7 @@ image:
   # Deps are resolved at build time, so a base-image bump fails CI instead of
   # OOM-looping the advertiser and taking every .local record down with it.
   repository: ghcr.io/bafulton/mdns-advertiser
-  tag: 2.0.2
+  tag: 2.1.0
   pullPolicy: IfNotPresent
 
 # Records come from annotations on the objects being advertised: Services
