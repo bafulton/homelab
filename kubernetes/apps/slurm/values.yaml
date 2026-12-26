@@ -79,8 +79,16 @@ network-access:
         # sacct and sacctmgr ask slurmdbd.
         - to: [accounting]
           ports: [6819]
+        # Researchers reach whatever public services their work needs (git
+        # over SSH, package indexes, data sources), so login and compute
+        # allow every public port. The internet peer still keeps LAN,
+        # cluster and tailnet addresses out, and 53 belongs to the baseline.
         - to: [internet]
-          ports: [80, 443]
+          ports: &public-ports
+            - "1-52"
+            - "54-65535"
+            - "1-52/UDP"
+            - "54-65535/UDP"
     controller:
       selector:
         app.kubernetes.io/name: slurmctld
@@ -120,7 +128,7 @@ network-access:
         - to: [login]
           ports: ["60001-60100"]
         - to: [internet]
-          ports: [80, 443]
+          ports: *public-ports
     accounting:
       selector:
         app.kubernetes.io/name: slurmdbd
