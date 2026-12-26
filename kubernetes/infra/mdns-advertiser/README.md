@@ -21,6 +21,11 @@ The advertiser lists both every 30 seconds and publishes the result over mDNS
 on the host network. A record is removed when its object is, and a failed list
 changes nothing.
 
+The responder binds to each of the host's addresses. On each pass it also
+checks those addresses, and when they change, as with a new DHCP lease, it
+rebinds and announces every record again, so a node's address change needs
+no restart.
+
 ```mermaid
 flowchart LR
     tm[time-machine Service] --> adv[mdns-advertiser]

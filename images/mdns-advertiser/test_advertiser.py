@@ -41,11 +41,18 @@ class FakeZeroconf:
         self.calls.append(("unregister", info))
         self.active.remove(info)
 
+    def update_interfaces(self):
+        self.calls.append(("update_interfaces",))
+        if self.fail_on == "update_interfaces":
+            self.fail_on = None
+            raise RuntimeError("rebind failed")
+
 
 def load_advertiser():
     kubernetes = types.ModuleType("kubernetes")
     kubernetes.client = types.SimpleNamespace()
     kubernetes.config = types.SimpleNamespace()
+    ifaddr = types.ModuleType("ifaddr")
     zeroconf = types.ModuleType("zeroconf")
     zeroconf.ServiceInfo = FakeServiceInfo
     zeroconf.Zeroconf = FakeZeroconf
@@ -53,7 +60,8 @@ def load_advertiser():
     spec = importlib.util.spec_from_file_location("advertiser", path)
     module = importlib.util.module_from_spec(spec)
     with patch.dict(sys.modules, {
-        "kubernetes": kubernetes, "zeroconf": zeroconf, "advertiser": module
+        "ifaddr": ifaddr, "kubernetes": kubernetes, "zeroconf": zeroconf,
+        "advertiser": module
     }):
         spec.loader.exec_module(module)
     return module
@@ -306,6 +314,23 @@ class AdvertiserTests(unittest.TestCase):
         with self.assertRaisesRegex(RuntimeError, "API unavailable"):
             self.advertiser.sync_services()
         self.assertEqual(self.advertiser.zc.active, original)
+
+    def test_a_host_address_change_rebinds_and_a_failed_rebind_retries(self):
+        addresses = ["192.168.1.84"]
+        self.advertiser.current_host_addresses = lambda: list(addresses)
+        rebinds = lambda: self.advertiser.zc.calls.count(("update_interfaces",))
+
+        self.advertiser.follow_host_addresses()  # the addresses bound at start
+        self.advertiser.follow_host_addresses()
+        self.assertEqual(rebinds(), 0)
+
+        addresses[0] = "192.168.1.85"
+        self.advertiser.zc.fail_on = "update_interfaces"
+        with self.assertRaisesRegex(RuntimeError, "rebind failed"):
+            self.advertiser.follow_host_addresses()
+        self.advertiser.follow_host_addresses()
+        self.advertiser.follow_host_addresses()
+        self.assertEqual(rebinds(), 2)
 
 
 if __name__ == "__main__":

@@ -19,6 +19,10 @@ On Services and HTTPRoutes, these annotations describe the records:
                                  or the route's Gateway listener)
   mdns.homelab.io/ip             address override, eg to publish a name at
                                  another Service's address
+
+The responder binds a socket to each of the host's addresses. When those
+change, as when the node gets a new DHCP lease, it rebinds and announces every
+record again.
 """
 
 import json
@@ -28,6 +32,7 @@ import sys
 import time
 from dataclasses import dataclass
 
+import ifaddr
 from kubernetes import client, config
 from zeroconf import ServiceInfo, Zeroconf
 
@@ -40,6 +45,7 @@ v1 = None
 custom = None
 zc = None
 registered_services = {}  # source key -> Registration
+host_addresses = None  # IPv4 addresses the responder's sockets are bound to
 
 
 @dataclass
@@ -245,6 +251,29 @@ def sync_services():
     return changed
 
 
+def current_host_addresses():
+    return sorted(ip.ip for adapter in ifaddr.get_adapters()
+                  for ip in adapter.ips if ip.is_IPv4)
+
+
+def follow_host_addresses():
+    """Rebind the responder when the host's addresses change.
+
+    Zeroconf binds a responder socket to each address it finds at start. A
+    socket on an address the host no longer has can't send, so every record
+    would go quiet until a restart.
+    """
+    global host_addresses
+    addresses = current_host_addresses()
+    if addresses == host_addresses:
+        return
+    if host_addresses is not None:
+        print(f"Host addresses changed from {host_addresses} to {addresses}; rebinding")
+        zc.update_interfaces()
+    # Recorded only after a successful rebind, so a failed one is retried.
+    host_addresses = addresses
+
+
 def main():
     global v1, custom, zc
     config.load_incluster_config()
@@ -255,6 +284,10 @@ def main():
     signal.signal(signal.SIGINT, shutdown)
 
     while True:
+        try:
+            follow_host_addresses()
+        except Exception as e:
+            print(f"Error rebinding to the host's addresses: {e}")
         try:
             if sync_services():
                 print(f"mDNS advertisements active ({len(registered_services)} services)")
