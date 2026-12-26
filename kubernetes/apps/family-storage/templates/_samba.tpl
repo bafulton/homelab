@@ -183,6 +183,8 @@ smb.conf: |
   {{- end }}
   force user = archive
   force group = archive
+  # Filter Finder's volume picker with the same valid users list.
+  access based share enum = yes
   browseable = yes
   {{- end }}
 passwd: |
