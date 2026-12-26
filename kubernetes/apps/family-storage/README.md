@@ -12,6 +12,9 @@ guide](../../../docs/family-storage-recovery.md). A copy is stored as
 `RECOVERY.md` on each encrypted disk outside the shares. Refresh those copies
 when changing the recovery procedure.
 
+The [family storage map](../../../docs/family-storage-map.md) shows the
+disks, drives, Finder shares, grants, history and data flows at a glance.
+
 ## Logical drives
 
 `diskGroup` names the collection of physical disks backing this installation.
