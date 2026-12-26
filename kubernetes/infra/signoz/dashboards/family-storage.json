@@ -29,7 +29,7 @@
                 "$ref": "#/spec/panels/age"
               },
               "height": 6,
-              "width": 12,
+              "width": 6,
               "x": 0,
               "y": 0
             },
@@ -38,8 +38,8 @@
                 "$ref": "#/spec/panels/peers_connected"
               },
               "height": 6,
-              "width": 12,
-              "x": 12,
+              "width": 6,
+              "x": 6,
               "y": 0
             }
           ]
@@ -60,7 +60,7 @@
                 "$ref": "#/spec/panels/pending_items"
               },
               "height": 6,
-              "width": 12,
+              "width": 6,
               "x": 0,
               "y": 0
             },
@@ -69,8 +69,8 @@
                 "$ref": "#/spec/panels/pending_bytes"
               },
               "height": 6,
-              "width": 12,
-              "x": 12,
+              "width": 6,
+              "x": 6,
               "y": 0
             },
             {
@@ -78,7 +78,7 @@
                 "$ref": "#/spec/panels/sync_busy"
               },
               "height": 6,
-              "width": 12,
+              "width": 6,
               "x": 0,
               "y": 6
             },
@@ -87,8 +87,8 @@
                 "$ref": "#/spec/panels/sync_problem"
               },
               "height": 6,
-              "width": 12,
-              "x": 12,
+              "width": 6,
+              "x": 6,
               "y": 6
             }
           ]
@@ -109,7 +109,7 @@
                 "$ref": "#/spec/panels/conflicts"
               },
               "height": 6,
-              "width": 12,
+              "width": 6,
               "x": 0,
               "y": 0
             },
@@ -118,8 +118,8 @@
                 "$ref": "#/spec/panels/conflict_scan_seconds"
               },
               "height": 6,
-              "width": 12,
-              "x": 12,
+              "width": 6,
+              "x": 6,
               "y": 0
             }
           ]
