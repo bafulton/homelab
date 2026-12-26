@@ -1,0 +1,18 @@
+# The node plugin mounts CIFS in the host namespace for kubelet.
+podSecurity:
+  enforce: privileged
+
+csi-driver-smb:
+  # Only static, pre-bound volumes. No provisioner or inline pod mounts.
+  controller:
+    replicas: 0
+  rbac:
+    create: false
+  feature:
+    enableInlineVolume: false
+  windows:
+    enabled: false
+  node:
+    nodeSelector:
+      kubernetes.io/hostname: research
+    logLevel: 2
