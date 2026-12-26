@@ -105,11 +105,13 @@ done
 grep -q '^UMASK[[:space:]]' /etc/login.defs || printf 'UMASK\t\t002\n' >>/etc/login.defs
 
 # A home directory for each account, created once and never changed after,
-# so a researcher's own files and keys are left alone.
+# so a researcher's own files and keys are left alone. It starts from the
+# image's /etc/skel, whose .profile loads .bashrc for SSH login shells.
 printf '%s\n' "$passwd" | while IFS=: read -r name _ uid gid _ home _; do
   [ -n "$name" ] && [ ! -e "$home" ] || continue
   mkdir -m 700 "$home"
-  mkdir -m 700 "$home/.ssh"
+  cp -R /etc/skel/. "$home/"
+  mkdir -p -m 700 "$home/.ssh"
   chown -R "$uid:$gid" "$home"
   echo "homelab-accounts: created $home"
 done
