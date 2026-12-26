@@ -111,7 +111,8 @@ ciliumNodeAddress:
   enabled: true
   schedule: "*/2 * * * *"
   minAgentAgeSeconds: 300
-  # Pods that read status.hostIP into an environment variable at start.
+  # Pods that take their node's address once, at start, and need a restart
+  # to pick up a new one.
   hostIPPods:
     # Scrapes the kubelet at ${K8S_HOST_IP}:10250.
     - namespace: signoz
@@ -121,6 +122,14 @@ ciliumNodeAddress:
     # the node's L2 services, rewriting their ServiceL2Status in a loop.
     - namespace: metallb
       selector: app.kubernetes.io/name=metallb,app.kubernetes.io/component=speaker
+    # Detects its network adapters at start, and its zeroconf and HomeKit
+    # Bridge announcements advertise that address.
+    - namespace: home-assistant
+      selector: app.kubernetes.io/name=home-assistant
+    # AirConnect binds to the host's address at start and advertises its
+    # AirPlay speakers there.
+    - namespace: home-assistant
+      selector: app.kubernetes.io/name=aircast
 
 # Hourly check that the hand-kept split DNS zones still point at the gateways'
 # current tailnet addresses. See templates/split-dns-check-cronjob.yaml.
