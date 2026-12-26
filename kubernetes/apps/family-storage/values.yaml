@@ -231,7 +231,7 @@ samba:
   sites:
     home:
       # Renders this site's Samba; its archive site must be enabled too.
-      enabled: false
+      enabled: true
       # The fixed ClusterIP, from the static band of the Service range
       # (10.96.0.0/24), for in-cluster clients such as Nextcloud.
       address: 10.96.0.222
@@ -282,14 +282,14 @@ samba:
 # Each person's Samba password, one Bitwarden secret per account. The keys
 # must match samba.users. Reloader restarts Samba when one changes.
 bitwarden-secret:
-  secrets: []
-  #  - name: family-storage-samba-accounts
-  #    target:
-  #      annotations:
-  #        reloader.stakater.com/match: "true"
-  #    data:
-  #      emilie: "<Bitwarden secret ID>"
-  #      ben: "<Bitwarden secret ID>"
+  secrets:
+    - name: family-storage-samba-accounts
+      target:
+        annotations:
+          reloader.stakater.com/match: "true"
+      data:
+        emilie: "59a0c9e4-b741-4cef-ae67-b52c00d7a8fb"
+        ben: "c51b7229-da78-4df9-bc92-b52c00d78f90"
 
 # The guard (in every consumer pod) and the initializer record each site's
 # state in the guard ConfigMap through the API server.
