@@ -1,5 +1,5 @@
 # samba: the research archive's file server. The chart supplies smb.conf,
-# the account files and the startup script (kubernetes/apps/research-archive/),
+# the account files and the startup script (kubernetes/apps/family-storage/),
 # so this image only has to carry Samba with the macOS (fruit) and stream
 # modules. Baking them in keeps a site serving during a partition from home,
 # when nothing can be fetched at start (images/README.md).
