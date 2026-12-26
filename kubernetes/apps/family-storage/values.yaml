@@ -222,9 +222,9 @@ snapshots:
     repository: ghcr.io/bafulton/btrbk
     tag: "1.0.1"
 
-# File sharing: one Samba server per site, reached only over the tailnet
-# (archive-<site>.catfish-mountain.ts.net) and at its fixed ClusterIP. Each
-# share is one drive in Finder. Its root is generated and read-only, its
+# Finder uses storage.catfish-mountain.com or storage-<site>.catfish-mountain.com.
+# The hostnames below identify operator proxies. Each site also has a fixed
+# ClusterIP. Each share is one drive in Finder. Its root is generated and read-only, its
 # folders are mounted into it at their display names, and their snapshots
 # under "Earlier Versions". See README.md ("File sharing").
 samba:

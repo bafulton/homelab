@@ -570,7 +570,6 @@ identity and permissions independent of a person's SMB account.
 | | home | university |
 |--|--|--|
 | Private DNS (TCP 445) | `storage-home.catfish-mountain.com` | `storage-university.catfish-mountain.com` |
-| Tailnet name (TCP 445) | `archive-home.catfish-mountain.ts.net` | `archive-university.catfish-mountain.ts.net` |
 | In-cluster Service | `family-storage-samba-home` | `family-storage-samba-university` |
 | Fixed ClusterIP | `10.96.0.222` | `10.96.0.223` |
 
@@ -587,8 +586,7 @@ the internet.
 In Finder, use `smb://storage.catfish-mountain.com` everywhere. Add a
 share name such as `/Backups` to skip the picker. The [private DNS
 zone](../../infra/coredns/README.md) points the default at home. Site names
-select a replica deliberately. Use one name per session. The original
-tailnet names also work when the shared resolver is unreachable.
+select a replica deliberately. Use one name per session.
 
 Applications select the default or an explicit site through configuration
 and use the corresponding in-cluster SMB Service. For example, a Slurm

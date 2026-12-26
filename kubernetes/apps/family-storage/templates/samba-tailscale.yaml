@@ -1,6 +1,6 @@
 {{- /*
-Each site's tailnet endpoint: archive-<site>.catfish-mountain.ts.net on TCP
-445, tagged for opentofu/tailscale/policy.hujson.tftpl's archive grant. The
+Private DNS points storage-<site>.catfish-mountain.com at this site's proxy
+on TCP 445 under the tailnet policy's archive grant. The
 operator would schedule a proxy on any node, so a ProxyClass pins it beside
 its site's Samba, with the same outage tolerations and priority: a site's
 endpoint then keeps serving from that node alone while the node is cut off

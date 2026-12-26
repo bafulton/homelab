@@ -98,11 +98,11 @@ Cloudflare, which proxies only HTTP(S), so the public name never reaches SSH.
 
 ## Family storage access
 
-The family storage file servers are two tailnet endpoints, one per site:
-`archive-home.catfish-mountain.ts.net` and
-`archive-university.catfish-mountain.ts.net`, both `tag:k8s-archive`, SMB on
-TCP 445 only (see
-[family-storage](../../kubernetes/apps/family-storage/README.md#file-sharing)).
+Use `smb://storage.catfish-mountain.com` for everyday access. Private DNS
+selects home by default. To choose a site explicitly, use
+`storage-home.catfish-mountain.com` or `storage-university.catfish-mountain.com`.
+Both [family storage proxies](../../kubernetes/apps/family-storage/README.md#endpoints)
+use `tag:k8s-archive` and accept SMB on TCP 445 only.
 Only members of Pocket ID's `role-household` can connect. Researcher or
 admin membership alone gives no SMB access. Samba checks individual
 accounts and logical drive grants separately. Neither endpoint is a LAN or public listener, and the archive tag
