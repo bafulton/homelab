@@ -1,13 +1,10 @@
 # Research node storage
 
-The `research` worker (HP Z4 G4 at the university) keeps its data on two local
-SSDs. One rule decides where everything goes:
+The `research` worker (HP Z4 G4 at the university) has two internal SSDs and
+a separate encrypted 4 TB family storage drive. Use the NVMe for disposable data and
+the 860 EVO for persistent state.
 
-**The NVMe holds only data that can be thrown away. Everything that must
-survive lives on the 860 EVO and is copied off it.**
-
-So a Talos reinstall, reset or repair, which always happens on the system disk
-(the NVMe), can never touch durable data. The volumes are defined in
+A Talos reinstall on the NVMe leaves the other disks intact. The volumes are defined in
 [`talos/patches/nodes/research.yaml`](../talos/patches/nodes/research.yaml).
 
 | Volume | Disk | Size | Mount | Holds | Backed up |
@@ -21,8 +18,15 @@ About 420 GiB of the 860 EVO is unallocated. Volumes can grow but never shrink,
 so `research` grows into that space when it needs to (raise its `minSize` and
 `maxSize`), rather than starting large.
 
-One of the research archive's drives is attached to this node; the other is
-at home.
+## Family Archive
+
+Slurm login and compute mount `/research/archive` over SMB from the university
+Service on this node. It is Emilie's **live** Archive. Every researcher can
+edit and delete its contents. The home copy synchronizes both ways and each
+site keeps separate read-only snapshots. The mount has no fallback to home.
+It does not back up home directories or results. See the
+[storage runbook](../kubernetes/apps/family-storage/README.md) and
+[recovery guide](family-storage-recovery.md).
 
 ## Scratch
 

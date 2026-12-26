@@ -7,7 +7,10 @@ clusters, and the household's service backups. This
 chart exposes each drive as retained, node-pinned volumes, ships the guard
 that every consumer of a drive runs, synchronizes the drives with Syncthing,
 keeps each drive's own read-only history with scheduled Btrfs snapshots, and
-shares both with Macs over SMB. Monitoring builds on it.
+shares both with Macs over SMB. Start with the [Finder and offline recovery
+guide](../../../docs/family-storage-recovery.md). A copy is stored as
+`RECOVERY.md` on each encrypted disk outside the shares. Refresh those copies
+when changing the recovery procedure.
 
 ## Logical drives
 
@@ -447,6 +450,16 @@ API server.
 
 ### Monitoring interfaces
 
+The runner writes counters into a memory volume. Only the metrics sidecar
+serves them on port 9090. It has no disk mount or API token. SigNoz reads
+`family_storage_maintenance_observed_seconds`, free bytes, Btrfs device
+errors, last scrub success and latest snapshot times by site and drive.
+History-disabled drives emit no snapshot series. Investigate any missing
+site after 15 minutes. Keep the absence rules in values.yaml aligned with
+the two site names. Check the guard and Samba readiness on an unavailable
+deployment. A ready TCP socket alone cannot prove remote authentication.
+Compare the actual private addresses from a Mac if Finder fails.
+
 The runner logs one JSON line per root (`"msg": "archive snapshot"`) and one
 for the scrub (`"msg": "archive scrub"`) when a field changes, and at least
 every 5 minutes as the site's snapshot heartbeat.
@@ -655,6 +668,28 @@ writer to a different replica.
 
 ## Operations
 
+### Take a disk offline or replace it
+
+1. Close files and eject Finder shares. Stop publishers, drain any jobs that
+   depend on the site and unstage SMB clients. Compare the two fresh reporter
+   samples and verify the other copy. Save any local-only history you need.
+2. Disable the site's Samba, Syncthing and snapshot workloads in Git while
+   keeping the site and retained volumes declared. Verify the pods are gone.
+   For physical removal, use a controlled node shutdown after draining its
+   workloads and detaching Longhorn volumes. Never unplug a mounted disk.
+3. For a missing disk leave the guard latched. For corruption or scrub errors
+   preserve the media and compare a verified independent copy before repair.
+   A returning healthy original follows the replug procedure below.
+4. For a replacement verify the physical ID and keep the original. Review
+   the exact target before blank-media provisioning. Generate a fresh
+   recovery key, store it offline, update the Talos selector and filesystem
+   UUID, and initialize only the blank disk. Restore the recovery note.
+   Seed live files from a verified source with writers stopped, preserving
+   the new markers. Pair the new device and verify convergence, history and
+   access before resuming clients. Never send an empty replacement as the
+   authority. For a future NAS move, export dated history separately and
+   keep the originals until a restore works on the replacement.
+
 ### Initialize a blank drive (once per drive)
 
 After Talos has formatted and mounted a new drive:
@@ -749,10 +784,10 @@ it returns.
 
 ### Add a folder to a share
 
-Add the directory first ("Add a directory or a writer") with its own policy,
-wait for its first snapshot, then add `{ path, name }` to the share's
-`folders`. In a writable share the directory must be `sync: bidirectional`.
-Samba restarts with the new mount; open connections reconnect.
+Provision the logical drive first. Wait for its first snapshot when history
+is enabled. Add `{drive: <id>, as: <label>}` to the desired `samba.shares`
+list. Check each user's grant. The site rolls Samba to change the mounts,
+so close open files first.
 
 ### Change a password
 
