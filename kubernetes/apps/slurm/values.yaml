@@ -464,7 +464,6 @@ slurm:
         volumeMounts:
           - name: archive
             mountPath: /research/archive
-            subPath: Files
           - name: research
             mountPath: /home
             subPath: home
@@ -505,7 +504,7 @@ slurm:
         volumes:
           - name: archive
             persistentVolumeClaim:
-              claimName: slurm-archive
+              claimName: slurm-archive-files
           - name: research
             persistentVolumeClaim:
               claimName: slurm-research
@@ -565,7 +564,6 @@ slurm:
         volumeMounts:
           - name: archive
             mountPath: /research/archive
-            subPath: Files
           - name: research
             mountPath: /home
             subPath: home
@@ -594,7 +592,7 @@ slurm:
         volumes:
           - name: archive
             persistentVolumeClaim:
-              claimName: slurm-archive
+              claimName: slurm-archive-files
           - name: research
             persistentVolumeClaim:
               claimName: slurm-research

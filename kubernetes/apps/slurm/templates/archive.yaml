@@ -1,9 +1,13 @@
+{{- /* Keep the original Retain binding while job 68 holds its node stage.
+The Files mount needs a fresh CSI handle because the old share root moved. */ -}}
+{{- range $name := list "slurm-archive" "slurm-archive-files" }}
+---
 # Prebound static SMB share. The CSI node plugin, outside the login and job
 # pods, authenticates to the university copy on the same research machine.
 apiVersion: v1
 kind: PersistentVolume
 metadata:
-  name: slurm-archive
+  name: {{ $name }}
 spec:
   capacity:
     storage: 3600Gi # binding metadata only, the disk's free space is shared
@@ -11,8 +15,8 @@ spec:
   storageClassName: ""
   persistentVolumeReclaimPolicy: Retain
   claimRef:
-    namespace: {{ .Release.Namespace }}
-    name: slurm-archive
+    namespace: {{ $.Release.Namespace }}
+    name: {{ $name }}
   nodeAffinity:
     required:
       nodeSelectorTerms:
@@ -23,6 +27,10 @@ spec:
   mountOptions:
     - vers=3.1.1
     - seal
+    {{- if eq $name "slurm-archive-files" }}
+    - prefixpath=Files
+    - nosharesock
+    {{- end }}
     - nounix
     - uid=0
     - forceuid
@@ -35,7 +43,7 @@ spec:
     - noexec
   csi:
     driver: smb.csi.k8s.io
-    volumeHandle: slurm-archive-university
+    volumeHandle: {{ $name }}-university
     volumeAttributes:
       # Fixed ClusterIP for family-storage-samba-university. Avoid a DNS
       # dependency when the research node is disconnected from home.
@@ -47,13 +55,14 @@ spec:
 apiVersion: v1
 kind: PersistentVolumeClaim
 metadata:
-  name: slurm-archive
+  name: {{ $name }}
   annotations:
     helm.sh/resource-policy: keep
 spec:
   storageClassName: ""
-  volumeName: slurm-archive
+  volumeName: {{ $name }}
   accessModes: [ReadWriteOnce]
   resources:
     requests:
       storage: 3600Gi
+{{- end }}
