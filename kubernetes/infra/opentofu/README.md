@@ -133,6 +133,12 @@ App, installed on this repository only, with **Pull requests: read and write**
 literals in `values.yaml`; the private key is the Bitwarden secret
 `opentofu-github-app-private-key`.
 
+A failed PR plan posts no comment. When a PR that changes a public workspace
+has no plan comment, read the copy's status:
+`kubectl -n opentofu get terraform <name>-pr-<number> -o yaml`. PR copies
+take their spec from `main`, so a PR that changes a workspace's inputs in
+`values.yaml` together with its code fails its PR plan until both are merged.
+
 Only branches pushed to this repository are planned. A PR from a fork has no
 branch here, so its code never runs with this cluster's credentials. A plan
 runs the PR's code with the workspace's real credentials, so anyone with write

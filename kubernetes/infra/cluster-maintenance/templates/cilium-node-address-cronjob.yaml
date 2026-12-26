@@ -5,6 +5,13 @@
 # the old one as that node's remote-node address until the agent restarts, so
 # policies admitting nodes stop matching its traffic. This restarts the agent
 # on any node whose CiliumNode InternalIP differs from its Node's.
+#
+# Pods that read the node's address once through the downward API
+# (status.hostIP into an environment variable) keep the old one for good,
+# such as SigNoz's otel agent, which scrapes the kubelet at that address. The
+# job records each node's InternalIP in the node-addresses ConfigMap and, when
+# a node's address differs from the one recorded, restarts the
+# hostIPPods on that node before recording the new one.
 apiVersion: rbac.authorization.k8s.io/v1
 kind: ClusterRole
 metadata:
@@ -21,6 +28,34 @@ metadata:
 roleRef:
   apiGroup: rbac.authorization.k8s.io
   kind: ClusterRole
+  name: cilium-node-address
+subjects:
+  - kind: ServiceAccount
+    name: cluster-maintenance
+    namespace: {{ .Release.Namespace }}
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: cilium-node-address
+  namespace: {{ .Release.Namespace }}
+rules:
+  - apiGroups: [""]
+    resources: ["configmaps"]
+    verbs: ["create"]
+  - apiGroups: [""]
+    resources: ["configmaps"]
+    resourceNames: ["node-addresses"]
+    verbs: ["get", "update"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: cilium-node-address
+  namespace: {{ .Release.Namespace }}
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: Role
   name: cilium-node-address
 subjects:
   - kind: ServiceAccount
@@ -70,8 +105,9 @@ spec:
                     ($recorded[$name] // "") as $have |
                     select($want != "" and $have != "" and $want != $have) |
                     "\($name) \($want) \($have)"')
-                  [ -n "$stale" ] || { echo "every CiliumNode matches its Node"; exit 0; }
+                  [ -n "$stale" ] || echo "every CiliumNode matches its Node"
                   printf '%s\n' "$stale" | while read -r name want have; do
+                    [ -n "$name" ] || continue
                     # The agent's name and age in seconds (0 if not started).
                     pod=$(kubectl -n kube-system get pods -l k8s-app=cilium \
                       --field-selector "spec.nodeName=$name" -o json |
@@ -88,6 +124,41 @@ spec:
                     echo "$name: Node $want, CiliumNode $have; restarting agent $1"
                     kubectl -n kube-system delete pod "$1" --wait=false
                   done
+
+                  # Nodes whose InternalIP differs from the one last recorded,
+                  # as "name address". A node seen for the first time is only
+                  # recorded.
+                  recorded=$(kubectl -n {{ .Release.Namespace }} get configmap node-addresses \
+                    -o json 2>/dev/null || echo '{}')
+                  moved=$(jq -rn --argjson n "$nodes" --argjson r "$recorded" '
+                    $n.items[] | .metadata.name as $name |
+                    ([.status.addresses[]? | select(.type == "InternalIP") | .address] |
+                      first // "") as $want |
+                    ($r.data[$name] // "") as $had |
+                    select($want != "" and $had != "" and $want != $had) |
+                    "\($name) \($want)"')
+                  printf '%s\n' "$moved" | while read -r name want; do
+                    [ -n "$name" ] || continue
+                    {{- range .Values.ciliumNodeAddress.hostIPPods }}
+                    for pod in $(kubectl -n {{ .namespace }} get pods -l {{ .selector | quote }} \
+                        --field-selector "spec.nodeName=$name" -o name); do
+                      echo "$name: address is now $want; restarting {{ .namespace }}/${pod#pod/}"
+                      kubectl -n {{ .namespace }} delete "$pod" --wait=false
+                    done
+                    {{- end }}
+                  done
+
+                  # Record the current addresses once the restarts are done, so
+                  # a failed run retries them on the next.
+                  verb=replace
+                  [ "$recorded" != '{}' ] || verb=create
+                  jq -n --argjson n "$nodes" --argjson r "$recorded" '
+                    {apiVersion: "v1", kind: "ConfigMap",
+                     metadata: {name: "node-addresses", namespace: "{{ .Release.Namespace }}"},
+                     data: (($r.data // {}) + ($n.items | map({key: .metadata.name,
+                       value: ([.status.addresses[]? | select(.type == "InternalIP") | .address] |
+                               first // "")}) | map(select(.value != "")) | from_entries))}
+                    ' | kubectl "$verb" -f -
               securityContext:
                 allowPrivilegeEscalation: false
                 readOnlyRootFilesystem: true

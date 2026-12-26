@@ -25,9 +25,12 @@ temporaryExceptions: {}
 signoz-alerts:
   alerts:
     # Traffic that no policy allows is dropped and counted by Hubble's drop
-    # metric (kubernetes/infra/cilium). Nothing legitimate should be dropped,
-    # so any policy drop means a path a workload needs is not declared, or a
-    # workload is reaching somewhere it should not.
+    # metric (kubernetes/infra/cilium). A path a workload needs but has not
+    # declared keeps dropping as the workload retries, so the alert fires on
+    # drops that recur for 15 minutes: within every 10-minute window across
+    # that time. One-off bursts, such as a short-lived test namespace or
+    # stragglers while a node changes address, stay in the agents' logs and
+    # Hubble without paging.
     - name: Network Policy Drops
       description: "Cilium dropped traffic from $from_namespace to $to_namespace that no network policy allows. Find the path in SigNoz logs (cilium-agent, POLICY_DENIED) or with `hubble observe --verdict DROPPED --from-namespace $from_namespace`, then declare it with network-access, or give the workload a temporary exception while you do (network-baseline README, Recovery)."
       severity: warning
@@ -42,3 +45,4 @@ signoz-alerts:
       query: 'sum by (from_namespace, to_namespace) (label_replace(label_replace(hubble_drop_total{reason="POLICY_DENIED"} - (hubble_drop_total{reason="POLICY_DENIED"} offset 10m or hubble_drop_total{reason="POLICY_DENIED"} * 0), "from_namespace", "$1", "source", "(.*)"), "to_namespace", "$1", "destination", "(.*)"))'
       op: ">"
       threshold: 0
+      for: 15m0s

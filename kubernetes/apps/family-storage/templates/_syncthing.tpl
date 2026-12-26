@@ -29,26 +29,16 @@ its archive site enabled, a fixed address and, when set, a valid device ID.
 
 {{/*
 The Syncthing folders, as a JSON list of {id, path, modes: {site: type}}.
-`sync: bidirectional` is send-receive everywhere; a `writer` sends only and
+No writer means send-receive everywhere; a `writer` sends only and
 every other site receives only. Folders never nest, and every folder is a
-configured directory, so it carries a folder marker the guard and Syncthing
+drive, so it carries a folder marker the guard and Syncthing
 both check.
 */}}
 {{- define "family-storage.syncthingFolders" -}}
 {{- $folders := list -}}
 {{- $siteNames := keys .Values.sites -}}
-{{- range .Values.directories -}}
-{{- $path := trimAll "/" .path -}}
-{{- if and .sync .writer -}}
-{{- fail (printf "family-storage: directory %q sets both sync and writer" $path) -}}
-{{- end -}}
-{{- if and .sync (ne .sync "bidirectional") -}}
-{{- fail (printf "family-storage: directory %q: sync must be bidirectional (use writer for one-way)" $path) -}}
-{{- end -}}
-{{- if and .writer (not (has .writer $siteNames)) -}}
-{{- fail (printf "family-storage: directory %q: writer %q is not a site" $path .writer) -}}
-{{- end -}}
-{{- if or .sync .writer -}}
+{{- range .Values.drives -}}
+{{- $path := .path -}}
 {{- $modes := dict -}}
 {{- range $siteNames -}}
 {{- $_ := set $modes . "sendreceive" -}}
@@ -59,8 +49,7 @@ both check.
 {{- $_ := set $modes . (eq . $writer | ternary "sendonly" "receiveonly") -}}
 {{- end -}}
 {{- end -}}
-{{- $folders = append $folders (dict "id" (replace "/" "-" $path) "path" $path "modes" $modes) -}}
-{{- end -}}
+{{- $folders = append $folders (dict "id" .id "path" $path "modes" $modes) -}}
 {{- end -}}
 {{- range $a := $folders -}}
 {{- range $b := $folders -}}

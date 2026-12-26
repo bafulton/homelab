@@ -308,3 +308,12 @@ The target is now the [apps gateway](../../kubernetes/infra/traefik-apps/README.
 receives a grant to the admin gateway. Retain the per-hostname SNI listeners and
 public exposure canary. Changing `var.upstream` changes `dynamic.yml`, so the
 [config pull](#config-pull) applies it to the running VM without a replacement.
+
+## Public PR plans
+
+The branch planner posts this workspace's PR plans as comments on the public
+repository. Mark any new value that shouldn't be public `sensitive`, and check
+the provider schema: plans print every attribute it doesn't mark sensitive.
+
+The healthchecks ping URL is visible, since it is the check's ID. Anyone
+with it can only send pings; recreate the check to rotate it.

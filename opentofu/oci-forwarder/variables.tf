@@ -1,6 +1,8 @@
 variable "compartment_ocid" {
   description = "Compartment for every resource here. env.sh exports this from ~/.oci/config so the OCID stays out of git."
   type        = string
+  # The tenancy OCID: kept out of public PR plans as well.
+  sensitive = true
 }
 
 variable "name" {

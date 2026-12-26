@@ -17,7 +17,7 @@ image:
   repository: ghcr.io/pocket-id/pocket-id
   # Distroless: no shell, and it never runs as root or changes file ownership.
   # The pod's fsGroup makes the data volume writable instead.
-  tag: "v3.3.0"
+  tag: "v3.4.0"
   pullPolicy: IfNotPresent
 
 appUrl: https://auth.fultonhuffman.com
