@@ -245,7 +245,7 @@ samba:
         enabled: true
         hostname: archive-university
   # The tag opentofu/tailscale/policy.hujson.tftpl grants TCP 445 on, to
-  # group:role-researchers and group:role-household.
+  # group:role-household.
   tailscaleTags: tag:k8s-archive
   # One account per person, the same at both sites. Each signs in as
   # themselves; every share then acts as the archive owner (owner.uid).
@@ -254,34 +254,26 @@ samba:
     emilie: { uid: 3001 }
     ben: { uid: 3002 }
   accountsSecret: family-storage-samba-accounts
-  # Each share's snapshot history, mounted read-only inside it. Every folder
-  # in a share needs its own snapshot policy.
+  # Each share's snapshot history, mounted read-only inside it. Drives with
+  # policy none have no history mount.
   earlierVersions:
     enabled: true
     name: Earlier Versions
-  # A writable share holds only folders that sync both ways. A read-only
-  # share is read-only in Samba as well as in its mounts.
+  # Presentation only. Each user sees their own granted drives.
   shares:
-    research:
-      name: Research
-      writable: true
-      users: [emilie]
-      folders:
-        - { path: archive, name: Archive }
-        - { path: clusters, name: Clusters }
-    backups:
-      name: Backups
-      writable: false
-      users: [emilie, ben]
-      # One per person and service: backups/<user>/<service>.
-      folders:
-        - { path: backups/emilie/github, name: Emilie/GitHub }
-        - { path: backups/emilie/google, name: Emilie/Google }
-        - { path: backups/emilie/overleaf, name: Emilie/Overleaf }
-        - { path: backups/emilie/zotero, name: Emilie/Zotero }
-        - { path: backups/ben/github, name: Ben/GitHub }
-        - { path: backups/ben/google, name: Ben/Google }
-        - { path: backups/ben/overleaf, name: Ben/Overleaf }
+    Archive:
+      - { drive: archive, as: Files }
+    Clusters:
+      - { drive: hpc-wfu }
+      - { drive: hpc-personal }
+    Backups:
+      - { drive: backups-emilie-github }
+      - { drive: backups-emilie-google }
+      - { drive: backups-emilie-overleaf }
+      - { drive: backups-emilie-zotero }
+      - { drive: backups-ben-github }
+      - { drive: backups-ben-google }
+      - { drive: backups-ben-overleaf }
   # Renovate reads a repository/tag pair only under a key ending in "image".
   image:
     repository: ghcr.io/bafulton/samba

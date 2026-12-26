@@ -28,7 +28,7 @@ files keep one owner whoever wrote them.
 {{- $users := list -}}
 {{- $uids := list -}}
 {{- range $name, $u := .Values.samba.users -}}
-{{- if not (regexMatch "^[a-z][a-z0-9]{0,30}$" $name) -}}
+{{- if or (has $name (list "root" "nobody" "archive")) (not (regexMatch "^[a-z][a-z0-9]{0,30}$" $name)) -}}
 {{- fail (printf "family-storage: samba user %q must be a lowercase login name" $name) -}}
 {{- end -}}
 {{- $uid := int $u.uid -}}
@@ -45,82 +45,64 @@ files keep one owner whoever wrote them.
 {{- end -}}
 
 {{/*
-The shares, validated, as a JSON list of {key, name, writable, users,
-folders: [{path, name}], mounts: [{claim, subPath, mountPath, readOnly}]}.
-A share's root is generated and read-only; each folder is mounted into it at
-its display name, and its snapshot history at "Earlier Versions/<name>". A
-writable share holds only folders that synchronize both ways, since a write
-to a receive-only copy would stay at that site.
-Input: dict with root and site.
+Generate one mount tree per authenticated login. A Finder share groups
+drive IDs, never grants access. Users without a grant get no mount for
+that drive. Live data and history always use the same visibility rules.
 */}}
 {{- define "family-storage.sambaShares" -}}
 {{- $root := .root -}}
-{{- $site := .site -}}
 {{- $sv := $root.Values.samba -}}
 {{- $history := $sv.earlierVersions.name -}}
-{{- $userNames := list -}}
-{{- range include "family-storage.sambaUsers" $root | fromJsonArray }}{{ $userNames = append $userNames .name }}{{ end -}}
-{{- $dirs := dict -}}
-{{- range $root.Values.directories }}{{ $_ := set $dirs (trimAll "/" .path) . }}{{ end -}}
+{{- if not (regexMatch "^[A-Za-z0-9][A-Za-z0-9 _'-]*$" $history) -}}
+{{- fail "family-storage: history must be a single folder name" -}}
+{{- end -}}
+{{- $drives := dict -}}
+{{- range $root.Values.drives }}{{ $_ := set $drives .id . }}{{ end -}}
 {{- $shares := list -}}
-{{- $shareNames := list -}}
-{{- range $key, $s := $sv.shares -}}
-{{- if not (regexMatch "^[A-Za-z0-9][A-Za-z0-9 _-]*$" (toString $s.name)) -}}
-{{- fail (printf "family-storage: samba.shares.%s.name must be letters, digits, spaces, _ or -" $key) -}}
+{{- $seen := dict -}}
+{{- $shared := dict -}}
+{{- range $name, $items := $sv.shares -}}
+{{- if or (not (regexMatch "^[A-Za-z][A-Za-z0-9_-]*$" $name)) (hasKey $seen (lower $name)) (has (lower $name) (list "global" "homes" "printers")) -}}
+{{- fail (printf "family-storage: invalid or duplicate SMB share %q" $name) -}}
 {{- end -}}
-{{- if has (lower $s.name) $shareNames -}}
-{{- fail (printf "family-storage: two shares are named %q" $s.name) -}}
-{{- end -}}
-{{- $shareNames = append $shareNames (lower $s.name) -}}
-{{- if not $s.users -}}
-{{- fail (printf "family-storage: samba.shares.%s needs users" $key) -}}
-{{- end -}}
-{{- range $s.users -}}
-{{- if not (has . $userNames) -}}
-{{- fail (printf "family-storage: samba.shares.%s: user %q is not in samba.users" $key .) -}}
-{{- end -}}
-{{- end -}}
+{{- $_ := set $seen (lower $name) true -}}
+{{- $users := dict -}}
+{{- $writers := dict -}}
+{{- $paths := dict -}}
 {{- $folders := list -}}
 {{- $mounts := list -}}
-{{- $names := list -}}
-{{- range $s.folders -}}
-{{- $path := trimAll "/" .path -}}
-{{- $dir := index $dirs $path -}}
-{{- if not $dir -}}
-{{- fail (printf "family-storage: samba.shares.%s: folder %q is not in directories" $key $path) -}}
+{{- range $items -}}
+{{- $d := index $drives .drive -}}
+{{- if or (not $d) (hasKey $shared .drive) -}}
+{{- fail (printf "family-storage: unknown or repeated SMB drive %q" .drive) -}}
 {{- end -}}
-{{- if hasPrefix "state/" (printf "%s/" $path) -}}
-{{- fail (printf "family-storage: samba.shares.%s: application state (%s) is never shared" $key $path) -}}
+{{- $_ := set $shared .drive true -}}
+{{- $label := default $d.name .as -}}
+{{- if or (not (regexMatch "^[A-Za-z0-9][A-Za-z0-9 _'-]*$" $label)) (eq (lower $label) (lower $history)) -}}
+{{- fail (printf "family-storage: invalid SMB folder name %q" $label) -}}
 {{- end -}}
-{{- $name := trimAll "/" (toString .name) -}}
-{{- range splitList "/" $name -}}
-{{- if or (not (regexMatch "^[A-Za-z0-9][A-Za-z0-9 ._()&,'-]*$" .)) (eq . $history) -}}
-{{- fail (printf "family-storage: samba.shares.%s: folder name %q needs letters, digits and simple punctuation in each part, must not start with a dot, and must not be %q" $key $name $history) -}}
+{{- $folders = append $folders (dict "path" $d.path) -}}
+{{- range $user, $mode := $d.users -}}
+{{- if not (hasKey $sv.users $user) -}}
+{{- fail (printf "family-storage: no SMB account for %s" $user) -}}
 {{- end -}}
-{{- end -}}
-{{- range $names -}}
-{{- if or (eq . $name) (hasPrefix (printf "%s/" .) $name) (hasPrefix (printf "%s/" $name) .) -}}
-{{- fail (printf "family-storage: samba.shares.%s: folder names %q and %q overlap" $key . $name) -}}
-{{- end -}}
-{{- end -}}
-{{- $names = append $names $name -}}
-{{- if and $s.writable (ne (toString $dir.sync) "bidirectional") -}}
-{{- fail (printf "family-storage: samba.shares.%s is writable, so %q must sync both ways" $key $path) -}}
-{{- end -}}
-{{- if not $dir.policy -}}
-{{- fail (printf "family-storage: samba.shares.%s: %q needs its own snapshot policy for %s" $key $path $history) -}}
-{{- end -}}
-{{- $folders = append $folders (dict "path" $path "name" $name) -}}
-{{- $mounts = append $mounts (dict "claim" "data" "subPath" $path "mountPath" (printf "/srv/%s/%s" $s.name $name) "readOnly" (not $s.writable)) -}}
-{{- if $sv.earlierVersions.enabled -}}
-{{- $mounts = append $mounts (dict "claim" "drive" "subPath" (printf "snapshots/%s" $path) "mountPath" (printf "/srv/%s/%s/%s" $s.name $history $name) "readOnly" true) -}}
+{{- $base := printf "/srv/%s/%s" $name $user -}}
+{{- $dest := printf "%s/%s" $base $label -}}
+{{- if hasKey $paths (lower $dest) }}{{ fail (printf "family-storage: duplicate SMB mount %s" $dest) }}{{ end -}}
+{{- $_ := set $paths (lower $dest) true -}}
+{{- $_ := set $users $user true -}}
+{{- if eq $mode "rw" }}{{ $_ := set $writers $user true }}{{ end -}}
+{{- $mounts = append $mounts (dict "claim" "data" "subPath" $d.path "mountPath" $dest "readOnly" (ne $mode "rw")) -}}
+{{- if and $sv.earlierVersions.enabled (ne $d.policy "none") -}}
+{{- $mounts = append $mounts (dict "claim" "drive" "subPath" (printf "snapshots/%s" $d.path) "mountPath" (printf "%s/%s/%s" $base $history $label) "readOnly" true) -}}
 {{- end -}}
 {{- end -}}
-{{- if not $folders -}}
-{{- fail (printf "family-storage: samba.shares.%s needs folders" $key) -}}
 {{- end -}}
-{{- $shares = append $shares (dict "key" $key "name" $s.name "writable" (eq (toString $s.writable) "true") "users" $s.users "folders" $folders "mounts" $mounts) -}}
+{{- if $users -}}
+{{- $shares = append $shares (dict "name" $name "users" (keys $users | sortAlpha) "writers" (keys $writers | sortAlpha) "folders" $folders "mounts" $mounts) -}}
 {{- end -}}
+{{- end -}}
+{{- if not $shares }}{{ fail "family-storage: no authorized SMB views" }}{{ end -}}
 {{- toJson $shares -}}
 {{- end -}}
 
@@ -193,9 +175,12 @@ smb.conf: |
   {{- range .shares }}
 
   [{{ .name }}]
-  path = /srv/{{ .name }}
+  path = /srv/{{ .name }}/%U
   valid users = {{ join " " .users }}
-  read only = {{ .writable | ternary "no" "yes" }}
+  read only = yes
+  {{- with .writers }}
+  write list = {{ join " " . }}
+  {{- end }}
   force user = archive
   force group = archive
   browseable = yes

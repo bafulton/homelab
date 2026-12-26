@@ -72,11 +72,11 @@ spec:
       serviceAccountName: family-storage-guard
       shareProcessNamespace: true
       enableServiceLinks: false
-      automountServiceAccountToken: true
+      automountServiceAccountToken: false
       terminationGracePeriodSeconds: 30
       {{- include "family-storage.placement" (dict "root" $ "site" $name) | nindent 6 }}
       initContainers:
-        {{- include "family-storage.guard" (dict "root" $ "site" $name "folders" $folders) | nindent 8 }}
+        {{- include "family-storage.guard" (dict "root" $ "site" $name "folders" $folders "projectGuardToken" true) | nindent 8 }}
         - name: setup
           image: "{{ $sv.image.repository }}:{{ $sv.image.tag }}"
           command: [sh, /config/setup.sh]
@@ -144,6 +144,18 @@ spec:
             {{- end }}
       volumes:
         {{- include "family-storage.guardVolumes" $name | nindent 8 }}
+        # Only the guard needs API credentials. Setup and smbd get no token mount.
+        - name: guard-api
+          projected:
+            defaultMode: 0400
+            sources:
+              - serviceAccountToken:
+                  path: token
+                  expirationSeconds: 3600
+              - configMap:
+                  name: kube-root-ca.crt
+                  items:
+                    - { key: ca.crt, path: ca.crt }
         - name: archive-data
           persistentVolumeClaim:
             claimName: {{ include "family-storage.dataClaim" $name }}

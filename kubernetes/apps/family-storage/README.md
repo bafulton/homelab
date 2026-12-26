@@ -44,10 +44,9 @@ this entry after the service access controls are in place.
   implicit access. Only explicit grants to users or site-specific service
   accounts authorize access. Omitted grants mean no access. A single-writer
   drive allows human readers only and service writes only at its writer site.
-- **Enforcement status.** Grants describe intended access. This chart does
-  not yet provision SMB accounts or application mounts from them. CAT-152
-  must enforce human grants in Samba for both live files and history.
-  CAT-170 must independently authorize service requests at deployment and
+- **Enforcement status.** When Samba is enabled, its per-account views
+  enforce human grants. Application mounts still require CAT-170 to
+  independently authorize service requests at deployment and
   runtime. A ServiceAccount name or Helm request alone cannot authorize a
   mount. Never give untrusted jobs the disk, the shared data claim, guard
   credentials, or the ability to create pods in trusted consumer namespaces.
@@ -460,30 +459,45 @@ it is cut off from home.
 
 ### Shares
 
-`samba.shares` in values.yaml defines each share. Every folder is a configured
-directory, mounted at its display name, with that directory's snapshots under
-`Earlier Versions`:
+`samba.shares` maps Finder names to lists of logical drive IDs. Each
+entry can override the folder label with `as`. Account access always
+comes from the corresponding drive's `users` map. A person's view
+contains only mounts for their grants, including history. Use the exact
+lowercase account name when connecting. Samba substitutes the session
+username (`%U`) into the share path. Only configured local logins are
+accepted. Do not introduce guest access, alias mapping or external
+authentication that could decouple the login from the account.
+
+Emilie mounts three shares. Ben can open only Backups, where he has
+his own GitHub, Google and Overleaf mounts.
 
 ```text
-Research/                  writable; samba.shares.research.users
-├── Archive/               data/archive
-├── Clusters/              data/clusters (one folder per cluster, made freely)
-└── Earlier Versions/      read-only
-    ├── Archive/           snapshots/archive/archive.<time>/
-    └── Clusters/          snapshots/clusters/clusters.<time>/
+Archive/
+├── Files/
+└── Earlier Versions/Files/
 
-Backups/                   read-only; samba.shares.backups.users
-├── <User>/<Service>/      data/backups/<user>/<service>
-└── Earlier Versions/
-    └── <User>/<Service>/  snapshots/backups/<user>/<service>/<service>.<time>/
+Clusters/
+├── WFU/
+├── Personal/
+└── Earlier Versions/{WFU,Personal}/
+
+Backups/
+├── GitHub/
+├── Google/
+├── Overleaf/
+├── Zotero/
+└── Earlier Versions/{GitHub,Google,Overleaf,Zotero}/
 ```
+
+Cross-share copies may travel through the Mac. Copy first and verify
+the destination before removing originals. No HPC connector is active.
 
 - **Share roots:** each share's root is a generated skeleton of root-owned
   directories. Every share acts as the archive owner (`owner.uid`), who
   cannot write to them, so nothing can be saved, renamed or deleted beside
   the folders. Folders cannot be renamed or removed either: each is a mount.
-- **Writable shares:** a writable share holds only folders that synchronize
-  both ways (`sync: bidirectional`). A write to a receive-only copy would
+- **Writable shares:** writable mounts are limited to drives that synchronize
+  both ways (no `writer`). A write to a receive-only copy would
   stay at that site.
 - **Read-only shares:** a read-only share is read-only in Samba and in every
   mount, and Finder shows it read-only.
@@ -506,8 +520,7 @@ Backups/                   read-only; samba.shares.backups.users
   does not (`:`, `?`, `*`) are stored mapped and shown unchanged.
 
 Samba starts only when every history directory it shares already exists, so
-the kubelet never creates one on the drive. A share's folders need their own
-snapshot policy for the same reason.
+the kubelet never creates one on the drive. Drives with `policy: none` get no history mount.
 
 ### Accounts
 
@@ -520,6 +533,19 @@ every start, so a site authenticates with no API server or network beyond
 its own tailnet proxy. There are no guests, no anonymous access and no SMB1.
 The Mac keeps the password in Keychain, one entry per endpoint.
 
+To authorize another reader, add the local account and secret at both sites,
+then grant `ro` on just the selected drive. Inspect the enabled render for
+both live and history mounts, and verify access after rollout. To revoke,
+remove the drive grant and verify the old server sessions have ended on
+**both** sites. During a partition, an isolated site may keep its old grants
+until it receives the update. Remove network access separately when needed.
+
+Do not enroll a non-household researcher in the household role for SMB.
+That role also grants access to household devices. Review a separate
+tailnet grant limited to the file endpoints on TCP 445 first. Add the SMB
+account only for the needed drives. The external HPC connector has its own
+identity and permissions independent of a person's SMB account.
+
 ### Endpoints
 
 | | home | university |
@@ -530,7 +556,7 @@ The Mac keeps the password in Keychain, one entry per endpoint.
 
 The tailnet Services are tagged `tag:k8s-archive`. The
 [tailnet policy](../../../opentofu/tailscale/README.md) gives TCP 445 on that
-tag to `group:role-researchers` and `group:role-household`, and Samba's
+tag to `group:role-household`, and Samba's
 accounts decide which share each person opens. Each endpoint's proxy is
 pinned by a ProxyClass (`family-storage-<site>`) to its site's node, with
 the archive's outage tolerations and `node-bound` priority, so a site's
