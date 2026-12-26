@@ -47,15 +47,18 @@ spec:
         app.kubernetes.io/name: family-storage-snapshots
         archive.homelab.io/site: {{ $name }}
       annotations:
+        prometheus.io/scrape: "true"
+        prometheus.io/port: "9090"
         checksum/config: {{ printf "%s%s" (include "family-storage.btrbkConfig" $roots) ($.Files.Get "files/archive_snapshots.py") | sha256sum }}
     spec:
       serviceAccountName: family-storage-guard
+      automountServiceAccountToken: false
       shareProcessNamespace: true
       # Long enough to pause a running scrub, which saves its progress.
       terminationGracePeriodSeconds: 60
       {{- include "family-storage.placement" (dict "root" $ "site" $name) | nindent 6 }}
       initContainers:
-        {{- include "family-storage.guard" (dict "root" $ "site" $name "folders" $folders) | nindent 8 }}
+        {{- include "family-storage.guard" (dict "root" $ "site" $name "folders" $folders "projectGuardToken" true) | nindent 8 }}
       containers:
         - name: snapshots
           image: "{{ $.Values.snapshots.image.repository }}:{{ $.Values.snapshots.image.tag }}"
@@ -72,6 +75,7 @@ spec:
             - { name: SNAPSHOT_SCRUB_RETRY, value: {{ include "family-storage.seconds" (dict "value" $.Values.snapshots.scrub.retry "what" "snapshots.scrub.retry") | quote }} }
             - { name: SNAPSHOT_HEARTBEAT, value: "300" }
             - { name: TZ, value: UTC }
+            - { name: METRICS_FILE, value: /metrics/metrics }
             - { name: PYTHONDONTWRITEBYTECODE, value: "1" }
           resources:
             requests:
@@ -98,7 +102,35 @@ spec:
             - { name: archive-guard-script, mountPath: /guard, readOnly: true }
             - { name: archive-drive-maintenance, mountPath: /archive/drive }
             - { name: tmp, mountPath: /tmp }
+            - { name: metrics, mountPath: /metrics }
+        - name: metrics
+          image: "{{ $.Values.guard.image.repository }}:{{ $.Values.guard.image.tag }}"
+          command: [python3, -c]
+          args:
+            - |
+              from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
+              class Metrics(SimpleHTTPRequestHandler):
+                  def log_message(self, *args):
+                      pass
+                  def send_head(self):
+                      if self.path != "/metrics":
+                          return self.send_error(404)
+                      return super().send_head()
+                  def guess_type(self, path):
+                      return "text/plain; version=0.0.4"
+              ThreadingHTTPServer(("", 9090), Metrics).serve_forever()
+          workingDir: /metrics
+          resources:
+            requests: { cpu: 5m, memory: 16Mi }
+            limits: { memory: 64Mi }
+          securityContext:
+            {{- include "family-storage.ownerSecurityContext" $ | nindent 12 }}
+          volumeMounts:
+            - { name: metrics, mountPath: /metrics, readOnly: true }
       volumes:
+        {{- include "family-storage.guardToken" . | nindent 8 }}
+        - name: metrics
+          emptyDir: { medium: Memory, sizeLimit: 1Mi }
         {{- include "family-storage.guardVolumes" $name | nindent 8 }}
         # The drive's top level, writable: snapshots/ and maintenance/ are
         # outside data/. Only this container mounts it so.

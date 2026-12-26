@@ -66,7 +66,7 @@ list of {path, policy, interval, group, keep, keepMin}.
 {{- end -}}
 {{- $groups = append $groups $group -}}
 {{- $interval := include "family-storage.seconds" (dict "value" $policy.interval "what" (printf "policies.%s.interval" .policy)) | atoi -}}
-{{- $roots = append $roots (dict "path" .path "policy" .policy "interval" $interval "group" $group "keep" $keep "keepMin" $keepMin) -}}
+{{- $roots = append $roots (dict "id" .id "path" .path "policy" .policy "interval" $interval "group" $group "keep" $keep "keepMin" $keepMin) -}}
 {{- end -}}
 {{- end -}}
 {{- toJson $roots -}}

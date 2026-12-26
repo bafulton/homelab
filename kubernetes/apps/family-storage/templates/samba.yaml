@@ -28,6 +28,8 @@ spec:
 {{- $site := index $sv.sites $name }}
 {{- $shares := include "family-storage.sambaShares" (dict "root" $ "site" $name) | fromJsonArray }}
 {{- $config := include "family-storage.sambaConfig" (dict "root" $ "site" $name "shares" $shares) }}
+{{- $hasService := false }}
+{{- range $shares }}{{ if .service }}{{ $hasService = true }}{{ end }}{{ end }}
 {{- $folders := list }}
 {{- range $shares }}{{ range .folders }}{{ if not (has .path $folders) }}{{ $folders = append $folders .path }}{{ end }}{{ end }}{{ end }}
 ---
@@ -88,6 +90,13 @@ spec:
         checksum/config: {{ $config | sha256sum }}
     spec:
       serviceAccountName: family-storage-guard
+      {{- if $hasService }}
+      # At tree disconnect smbd returns to its initial groups before it
+      # chdirs to the 0750 service root. Give it traversal via the data
+      # group without granting DAC_OVERRIDE or opening the drive to others.
+      securityContext:
+        supplementalGroups: [{{ $.Values.owner.gid }}]
+      {{- end }}
       shareProcessNamespace: true
       enableServiceLinks: false
       automountServiceAccountToken: false
@@ -163,17 +172,7 @@ spec:
       volumes:
         {{- include "family-storage.guardVolumes" $name | nindent 8 }}
         # Only the guard needs API credentials. Setup and smbd get no token mount.
-        - name: guard-api
-          projected:
-            defaultMode: 0400
-            sources:
-              - serviceAccountToken:
-                  path: token
-                  expirationSeconds: 3600
-              - configMap:
-                  name: kube-root-ca.crt
-                  items:
-                    - { key: ca.crt, path: ca.crt }
+        {{- include "family-storage.guardToken" . | nindent 8 }}
         - name: archive-data
           persistentVolumeClaim:
             claimName: {{ include "family-storage.dataClaim" $name }}
@@ -181,8 +180,6 @@ spec:
           configMap:
             name: family-storage-samba-{{ $name }}
         - name: accounts
-          {{- $hasService := false }}
-          {{- range $shares }}{{ if .service }}{{ $hasService = true }}{{ end }}{{ end }}
           {{- if $hasService }}
           projected:
             defaultMode: 0400

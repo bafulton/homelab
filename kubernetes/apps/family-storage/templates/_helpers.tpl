@@ -142,3 +142,17 @@ directory paths, as initialized on disk, that the pod mounts).
     claimName: {{ include "family-storage.driveClaim" . }}
     readOnly: true
 {{- end -}}
+
+{{- define "family-storage.guardToken" -}}
+- name: guard-api
+  projected:
+    defaultMode: 0400
+    sources:
+      - serviceAccountToken:
+          path: token
+          expirationSeconds: 3600
+      - configMap:
+          name: kube-root-ca.crt
+          items:
+            - { key: ca.crt, path: ca.crt }
+{{- end -}}

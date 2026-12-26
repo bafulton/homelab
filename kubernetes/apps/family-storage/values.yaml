@@ -327,10 +327,13 @@ network-access:
           ports: [6443]
         - to: [syncthing-home]
           ports: [22000]
-    # The runner needs nothing on the network; its guard reaches the API.
+    # Only the metrics sidecar listens. The guard reaches the API.
     snapshots:
       selector:
         app.kubernetes.io/name: family-storage-snapshots
+      ingress:
+        - from: [metrics]
+          ports: [9090]
       egress:
         - to: [kube-apiserver]
           ports: [6443]
@@ -398,7 +401,7 @@ signoz-alerts:
       type: promql
       query: 'max by (namespace, deployment) (kube_deployment_status_replicas_available{namespace="family-storage",deployment=~"family-storage-(samba|syncthing|snapshots)-.*"})'
       legend: "{{deployment}}"
-      for: 15m0s
+      evalWindow: 1m0s
       op: "<"
       threshold: 1
     - name: Family Storage Sync Problem
@@ -406,7 +409,7 @@ signoz-alerts:
       type: promql
       query: 'max by (site, drive) (family_storage_sync_problem)'
       legend: "{{site}} {{drive}}"
-      for: 5m0s
+      evalWindow: 1m0s
       op: ">"
       threshold: 0
     - name: Family Storage Peer Disconnected
@@ -420,7 +423,10 @@ signoz-alerts:
     - name: Family Storage Sync Stale
       description: A running reporter has no recent Syncthing observation. Treat replica status as unknown.
       type: promql
-      query: 'time() - max by (site) (family_storage_sync_observed_seconds)'
+      query: >-
+        time() - max by (site) (family_storage_sync_observed_seconds)
+        or absent_over_time(family_storage_sync_observed_seconds{site="home"}[15m]) * 901
+        or absent_over_time(family_storage_sync_observed_seconds{site="university"}[15m]) * 901
       legend: "{{site}}"
       op: ">"
       threshold: 900
@@ -435,3 +441,63 @@ signoz-alerts:
       for: 15m0s
       op: ">"
       threshold: 80
+    - name: Family Storage Maintenance Stale
+      description: Treat snapshot and disk health as unknown. Check runner logs and the metrics scrape at this site.
+      type: promql
+      query: >-
+        time() - max by (site) (family_storage_maintenance_observed_seconds)
+        or absent_over_time(family_storage_maintenance_observed_seconds{site="home"}[15m]) * 901
+        or absent_over_time(family_storage_maintenance_observed_seconds{site="university"}[15m]) * 901
+      legend: "{{site}}"
+      op: ">"
+      threshold: 900
+    - name: Family Storage Disk Errors
+      description: Check Btrfs device stats and scrub results. Preserve both copies and investigate before resetting counters.
+      type: promql
+      severity: critical
+      query: 'max by (site) ({__name__=~"family_storage_(device_errors|scrub_problem)"})'
+      legend: "{{site}}"
+      op: ">"
+      threshold: 0
+    - name: Family Storage Scrub Overdue
+      description: No completed scrub in 35 days. Check for a paused or failing scrub.
+      type: promql
+      query: 'time() - max by (site) (family_storage_scrub_success_seconds)'
+      legend: "{{site}}"
+      op: ">"
+      threshold: 3024000
+    - name: Family Storage Snapshot Problem
+      description: Capture or pruning failed or the latest snapshot is more than two intervals old. Check runner logs.
+      type: promql
+      query: 'max by (site, drive) (family_storage_snapshot_problem)'
+      legend: "{{site}} {{drive}}"
+      op: ">"
+      threshold: 0
+    - name: Family Storage Backlog
+      description: Pending work has not shrunk for six hours. Check throughput and peer health before switching sites.
+      type: promql
+      query: >-
+        max by (site, drive) (
+          (min_over_time(family_storage_pending_items[6h]) > 0)
+          and (delta(family_storage_pending_items[6h]) >= 0)
+          and ignoring(__name__) (delta(family_storage_pending_bytes[6h]) >= 0)
+          and (family_storage_pending_items offset 6h > 0))
+      legend: "{{site}} {{drive}}"
+      op: ">"
+      threshold: 0
+    - name: Family Storage Space Forecast
+      description: At recent net usage this disk could fill in a week. Check the size of planned imports and retained history.
+      type: promql
+      query: 'min by (site) (predict_linear(family_storage_free_bytes[24h], 604800))'
+      legend: "{{site}}"
+      for: 1h0m0s
+      op: "<"
+      threshold: 0
+    - name: Family Storage Space Imbalance
+      description: Free space differs by over 400 GB. Compare local history and replication backlog.
+      type: promql
+      query: 'max(family_storage_free_bytes) - min(family_storage_free_bytes)'
+      legend: "Free space difference"
+      for: 6h0m0s
+      op: ">"
+      threshold: 400000000000

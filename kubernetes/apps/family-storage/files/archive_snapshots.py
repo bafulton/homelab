@@ -95,6 +95,7 @@ class Root:
 
     def __init__(self, spec):
         self.path = spec["path"]
+        self.drive_id = spec.get("id", self.path)
         self.policy = spec["policy"]
         self.interval = int(spec["interval"])
         self.group = spec["group"]
@@ -490,6 +491,11 @@ class Status:
                   "lastFailureUnix": sc.get("lastFailure"),
                   "level": "error" if sc.get("lastResult") == "errors" else "info"}
         lines.append(("archive scrub", "scrub", fields))
+        if os.environ.get("METRICS_FILE"):
+            try:
+                self.write_metrics(roots, lines, now)
+            except (OSError, RuntimeError, ValueError) as exc:
+                log("maintenance telemetry unavailable", level="warn", error=str(exc))
         for msg, key, fields in lines:
             previous = self.last_report.get(key)
             stale = previous is None or now - previous[0] >= self.cfg.heartbeat
@@ -497,6 +503,38 @@ class Status:
             if force or stale or changed:
                 log(msg, **fields)
                 self.last_report[key] = (now, fields)
+
+    def write_metrics(self, roots, lines, now):
+        # Only publish counters. The HTTP sidecar has no drive mount.
+        samples = []
+
+        def gauge(key, value, drive=None):
+            labels = f'site="{self.cfg.site}"'
+            if drive:
+                labels += f',drive="{drive}"'
+            samples.append(f'family_storage_{key}{{{labels}}} {int(value)}\n')
+
+        gauge("maintenance_observed_seconds", now)
+        stats = btrfs("device", "stats", self.cfg.drive_root).stdout.splitlines()
+        if not stats:
+            raise ValueError("no device statistics")
+        gauge("device_errors", sum(int(line.split()[-1]) for line in stats))
+        disk = os.statvfs(self.cfg.drive_root)
+        gauge("free_bytes", disk.f_bavail * disk.f_frsize)
+        scrub = self.data["scrub"]
+        last = scrub.get("lastSuccess") or 0
+        gauge("scrub_success_seconds", last)
+        gauge("scrub_problem", scrub.get("lastResult") == "errors" or
+              scrub.get("lastFailure", 0) > last)
+        for root, (_, _, fields) in zip(roots, lines):
+            latest = fields["latestUnix"] or 0
+            gauge("snapshot_seconds", latest, root.drive_id)
+            gauge("snapshot_problem", fields["level"] == "warn" or
+                  now - latest > 2 * root.interval, root.drive_id)
+        path = os.environ["METRICS_FILE"]
+        with open(path + ".tmp", "w") as f:
+            f.writelines(samples)
+        os.replace(path + ".tmp", path)
 
 
 # ---------------------------------------------------------------------------
