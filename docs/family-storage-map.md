@@ -164,6 +164,4 @@ Solid lines run today. Dotted lines are planned.
   drives replicate only between the two sites.
 
 Other cluster backups, such as Longhorn, etcd and Gameplane to Garage, and
-Time Machine, are separate from family storage. The cluster-wide
-[drive map](https://claude.ai/artifact/5QPWmW234YMR2fyZfa5Eou) shows every
-node's disks and where those backups land.
+Time Machine, are separate from family storage.
