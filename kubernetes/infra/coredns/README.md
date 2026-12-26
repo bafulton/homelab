@@ -11,6 +11,13 @@ Explicit administrative records (`argocd`, `longhorn`, `garage`, `signoz`,
 apex and wildcard point to `cluster-apps`. These are two shared proxy identities;
 each application remains an ordinary Kubernetes backend.
 
+The private SMB names bypass both web proxies. `storage` selects the default
+site (home). `storage-home` and `storage-university` always select one site.
+All three use the existing Samba proxies with `tag:k8s-archive`. These are
+private A records only. Keep the default pointed at a single site and
+coordinate a change with writers after checking replication. DNS changes
+do not move an open SMB session.
+
 Run `./scripts/update-ingress-dns.py --check` from the repository root to verify
 that the committed records match the current Tailscale Service addresses. When a
 proxy identity changes, regenerate the values with the helper, review the diff,

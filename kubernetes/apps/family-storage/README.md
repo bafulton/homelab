@@ -44,12 +44,12 @@ this entry after the service access controls are in place.
   implicit access. Only explicit grants to users or site-specific service
   accounts authorize access. Omitted grants mean no access. A single-writer
   drive allows human readers only and service writes only at its writer site.
-- **Enforcement status.** When Samba is enabled, its per-account views
-  enforce human grants. Application mounts still require CAT-170 to
-  independently authorize service requests at deployment and
-  runtime. A ServiceAccount name or Helm request alone cannot authorize a
-  mount. Never give untrusted jobs the disk, the shared data claim, guard
-  credentials, or the ability to create pods in trusted consumer namespaces.
+- **Application access.** SMB is the sole external file interface. Only
+  storage components mount the disk claims. CAT-170 will add scoped SMB
+  service identities and network grants. Never hand an integration the
+  storage PVCs, guard credentials or a person's password. A service that
+  needs staging will need a private SMB view because human shares veto
+  `.staging`.
 - **Finder plan.** Emilie mounts Archive, Clusters and Backups separately.
   Clusters groups independent HPC drives. Backups groups the signed-in
   person's service drives. Group only compatible permissions. No cross-share
@@ -569,6 +569,7 @@ identity and permissions independent of a person's SMB account.
 
 | | home | university |
 |--|--|--|
+| Private DNS (TCP 445) | `storage-home.catfish-mountain.com` | `storage-university.catfish-mountain.com` |
 | Tailnet name (TCP 445) | `archive-home.catfish-mountain.ts.net` | `archive-university.catfish-mountain.ts.net` |
 | In-cluster Service | `family-storage-samba-home` | `family-storage-samba-university` |
 | Fixed ClusterIP | `10.96.0.222` | `10.96.0.223` |
@@ -583,10 +584,22 @@ endpoint runs on the same node as its Samba and drive. Samba admits only its
 own proxy (`network-access` in values.yaml). Nothing listens on the LAN or
 the internet.
 
-Home is the everyday endpoint. The university is a separate one, used when
-home is unreachable: a Mac never moves an open connection between them, so
-switching means disconnecting and connecting to the other. Both show the
-same current files once Syncthing has caught up.
+In Finder, use `smb://storage.catfish-mountain.com` everywhere. Add a
+share name such as `/Backups` to skip the picker. The [private DNS
+zone](../../infra/coredns/README.md) points the default at home. Site names
+select a replica deliberately. Use one name per session. The original
+tailnet names also work when the shared resolver is unreachable.
+
+Applications select the default or an explicit site through configuration
+and use the corresponding in-cluster SMB Service. For example, a Slurm
+integration should select university to reach the copy on research.
+Keep private access scoped to the intended user even on shared compute.
+Home is the default access point. Editable drives still take writes at
+either site. A drive with a designated writer keeps that restriction.
+
+Close files, check convergence and eject before switching sites. The servers
+have independent file locks and histories. Never silently redirect an active
+writer to a different replica.
 
 ## Operations
 
