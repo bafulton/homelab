@@ -464,6 +464,7 @@ slurm:
         volumeMounts:
           - name: archive
             mountPath: /research/archive
+            subPath: Files
           - name: research
             mountPath: /home
             subPath: home
@@ -564,6 +565,7 @@ slurm:
         volumeMounts:
           - name: archive
             mountPath: /research/archive
+            subPath: Files
           - name: research
             mountPath: /home
             subPath: home
