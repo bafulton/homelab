@@ -35,14 +35,33 @@ signoz-alerts:
       description: "Cilium dropped traffic from $from_namespace to $to_namespace that no network policy allows. Find the path in SigNoz logs (cilium-agent, POLICY_DENIED) or with `hubble observe --verdict DROPPED --from-namespace $from_namespace`, then declare it with network-access, or give the workload a temporary exception while you do (network-baseline README, Recovery)."
       severity: warning
       type: promql
-      # Drops in the last 10 minutes, per series before summing. A new source
-      # and destination appears already above zero, so increase() would miss
-      # its first drops; a series with no sample 10 minutes ago counts from
-      # zero instead. Agents create a series only once something is dropped.
-      # Hubble's source and destination labels are renamed: every synced rule
-      # carries a source: gitops label, which would overwrite Hubble's and
-      # merge different senders into one alert.
-      query: 'sum by (from_namespace, to_namespace) (label_replace(label_replace(hubble_drop_total{reason="POLICY_DENIED"} - (hubble_drop_total{reason="POLICY_DENIED"} offset 10m or hubble_drop_total{reason="POLICY_DENIED"} * 0), "from_namespace", "$1", "source", "(.*)"), "to_namespace", "$1", "destination", "(.*)"))'
+      # The inner sum is the drops in the last 10 minutes for each source and
+      # destination, per series before summing. A new series appears already
+      # above zero, so increase() would miss its first drops; a series with
+      # no sample 10 minutes ago counts from zero instead. Agents create a
+      # series only once something is dropped. Hubble's source and
+      # destination labels are renamed: every synced rule carries a source:
+      # gitops label, which would overwrite Hubble's and merge different
+      # senders into one alert.
+      #
+      # The hold-down is in the query, not `for`. SigNoz checks "all the
+      # time" against only the samples that exist, and a pair's series is
+      # created by its first drop, so a one-off burst on a new series (a new
+      # pair, or any pair after an agent restart) would pass a 15-minute
+      # `for` on one sample. The minimum over 15 one-minute steps keeps a
+      # pair only while every 10-minute window had drops, and the count
+      # keeps it only once it has existed for all 15 steps.
+      query: >-
+        min_over_time((sum by (from_namespace, to_namespace) (label_replace(label_replace(
+          hubble_drop_total{reason="POLICY_DENIED"}
+          - (hubble_drop_total{reason="POLICY_DENIED"} offset 10m
+             or hubble_drop_total{reason="POLICY_DENIED"} * 0),
+          "from_namespace", "$1", "source", "(.*)"), "to_namespace", "$1", "destination", "(.*)")))[15m:1m]) > 0
+        and on (from_namespace, to_namespace)
+        count_over_time((sum by (from_namespace, to_namespace) (label_replace(label_replace(
+          hubble_drop_total{reason="POLICY_DENIED"}
+          - (hubble_drop_total{reason="POLICY_DENIED"} offset 10m
+             or hubble_drop_total{reason="POLICY_DENIED"} * 0),
+          "from_namespace", "$1", "source", "(.*)"), "to_namespace", "$1", "destination", "(.*)")))[15m:1m]) >= 15
       op: ">"
       threshold: 0
-      for: 15m0s
