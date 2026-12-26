@@ -94,15 +94,15 @@ this entry after the service access controls are in place.
 ├── data/                        subvolume: data claim
 │   ├── archive/                 subvolume (policy default), sync root, both sites write
 │   │   └── .archive-folder      path=archive
-│   ├── clusters/                subvolume (policy default), sync root, both sites write
-│   │   └── <cluster>/ ...       legacy layout pending per-HPC migration
+│   ├── hpc/
+│   │   └── {wfu,personal}/      separate subvolumes, policy working, both sites write
 │   ├── backups/<user>/          plain directory per user
 │   │   └── <service>/           subvolume (policy backups), one writer site
 │   └── state/syncthing/         Syncthing identity, index, API key; never shared
 ├── snapshots/                   history, root:3000 0750 (the archive group reads it)
 │   ├── .incoming/               captures in progress; root only, never shared
 │   ├── archive/archive.20261225T150000+0000     read-only snapshots of data/archive
-│   ├── clusters/clusters.<time>
+│   ├── hpc/<cluster>/<cluster>.<time>
 │   └── backups/<user>/<service>/<service>.<time>
 └── maintenance/                 the snapshot runner's status and scrub progress; root only
 ```
@@ -181,20 +181,19 @@ snapshots keep earlier versions.
 
 ### Folders
 
-Every logical drive is one Syncthing folder. These are the existing IDs,
-preserved when the catalog replaced the old directory list.
+Every logical drive is one Syncthing folder. The ID stays stable across display name changes.
 
 | Folder ID | Path | home | university |
 |--|--|--|--|
 | `archive` | `archive` | send and receive | send and receive |
-| `clusters` | `clusters` | send and receive | send and receive |
+| `hpc-<cluster>` | `hpc/<cluster>` | send and receive | send and receive |
 | `backups-<user>-<service>` | `backups/<user>/<service>` | send only | receive only |
 
 The service folders today are `backups/emilie/{google,overleaf,zotero,github}`
 and `backups/ben/{google,overleaf,github}`, all written at home.
 
-The legacy `clusters` root stays intact pending the per-HPC migration below.
-It has no external connector grants.
+The WFU and personal Slurm drives replicate between our two sites.
+No external HPC connection or service grant is implied.
 
 Every folder:
 
@@ -318,10 +317,10 @@ subvolumes. These are the commissioned roots.
 | Root | Policy | History |
 |--|--|--|
 | `archive` | default | `snapshots/archive/archive.<time>` |
-| `clusters` | default | `snapshots/clusters/clusters.<time>` |
+| `hpc/<cluster>` | working | `snapshots/hpc/<cluster>/<cluster>.<time>` |
 | `backups/<user>/<service>` | backups | `snapshots/backups/<user>/<service>/<service>.<time>` |
 
-Available schedules (the first two are active):
+Available schedules (default, backups and working are active):
 
 | Policy | Capture | Keeps |
 |--|--|--|
@@ -496,24 +495,6 @@ After Talos has formatted and mounted a new drive:
    configuration without deleting files or snapshots. Restore the same
    declaration with writers paused to roll back. Verify both copies before
    resuming. Treat path, ID or placement changes as data migrations.
-
-### Split the legacy Clusters drive before connecting HPCs
-
-Keep the initial catalog rollout separate from this operation. The catalog
-preserves all nine existing roots. Roll back that rollout by reverting the
-chart and recovery script together, with no filesystem change.
-
-For the later split, confirm the intended HPCs with Emilie. Inventory both
-copies and histories, reconcile any drift, pause all writers and consumers
-as above, then retain the old root offline by removing only its declaration.
-Create sibling paths such as `hpc/wfu` and `hpc/personal` with distinct IDs
-and explicit grants. Never nest them under the old sync root. Use the extend
-procedure above. Copy any approved data from the reconciled original in a
-controlled direction and compare counts and checksums privately. Confirm
-both replicas and a restore before opening Finder or enabling a connector.
-Keep old history available for operator recovery. To roll back, pause again,
-preserve changes on the new roots, reconcile them with the owner, then restore
-the original declaration. Never clear a mount or mirror an empty tree.
 
 ### Move a writer
 

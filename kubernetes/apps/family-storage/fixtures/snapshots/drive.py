@@ -61,6 +61,9 @@ def host():
         values = yaml.safe_load(open(os.path.join(CHART, "values.yaml")))
         values["drives"].append(dict(values["drives"][0], id="fixture-nested",
                                      path=NESTED, name="Fixture"))
+        # Hourly control for the interrupted capture and staging scenarios.
+        values["drives"].append(dict(values["drives"][0], id="control",
+                                     path="control", name="Control"))
         with open(os.path.join(tmp, "fixture-values.yaml"), "w") as f:
             yaml.safe_dump({"drives": values["drives"],
                             "snapshots": {"sites": {"home": {"enabled": True}}}}, f)
@@ -324,7 +327,7 @@ def scenarios(G, by_path):
     # subvolume, deletes live data.
     write("archive/sub/.staging/partial", "half a file")
     write("archive/sub/kept.txt", "kept")
-    os.symlink(os.path.join(DRIVE, "data", "archive"), os.path.join(DRIVE, "data", "clusters/.staging"))
+    os.symlink(os.path.join(DRIVE, "data", "archive"), os.path.join(DRIVE, "data", "control/.staging"))
     T1 = ts("2026-12-01 01:00:10")
     step("cycle", T1)
     snap = os.path.join(DRIVE, "snapshots/archive", name_of("archive", T1))
@@ -333,19 +336,19 @@ def scenarios(G, by_path):
            "staging never reaches history")
     record(os.path.exists(os.path.join(DRIVE, "data/archive/sub/.staging/partial"))
            and os.path.exists(os.path.join(DRIVE, "data/archive/sub/kept.txt"))
-           and os.path.islink(os.path.join(DRIVE, "snapshots/clusters", name_of("clusters", T1), ".staging")),
+           and os.path.islink(os.path.join(DRIVE, "snapshots/control", name_of("control", T1), ".staging")),
            "removing staging never touches live data, even through a symlink named .staging")
 
     # Safety: a failed capture must not shorten history.
     expired = [ts("2024-06-01 00:00:00"), ts("2024-06-02 00:00:00")]
-    fixture_snapshots("clusters", expired)
+    fixture_snapshots("control", expired)
     T2 = ts("2026-12-01 02:00:05")
     inc = os.path.join(DRIVE, "snapshots/.incoming")
-    blockers = [os.path.join(inc, f"root-clusters.{name_of('x', T2 + d)[2:-5]}") for d in (0, 1, 2)]
+    blockers = [os.path.join(inc, f"root-control.{name_of('x', T2 + d)[2:-5]}") for d in (0, 1, 2)]
     for b in blockers:
         open(b, "w").close()
     step("cycle", T2)
-    record(all(name_of("clusters", t) in snaps("clusters") for t in expired),
+    record(all(name_of("control", t) in snaps("control") for t in expired),
            "a failed capture prunes nothing")
     for b in blockers:
         os.remove(b)
@@ -356,7 +359,7 @@ def scenarios(G, by_path):
     nold = ts("2024-06-01 00:00:00")
     fixture_snapshots(NESTED, [nold])
     decoy = os.path.join(DRIVE, "snapshots", NESTED, name_of("nested", ts("2024-07-01 00:00:00")))
-    sh(f"btrfs -q subvolume snapshot -r {DRIVE}/data/clusters '{decoy}'")
+    sh(f"btrfs -q subvolume snapshot -r {DRIVE}/data/control '{decoy}'")
     rc, _, res = step("cycle", ts("2026-12-01 03:00:10"))
     record(os.path.exists(decoy) and name_of("nested", nold) in snaps(NESTED)
            and "not a snapshot of" in (res["status"]["roots"][NESTED].get("pruneError") or ""),

@@ -26,7 +26,7 @@ sites:
     # Add directories newly listed below to this initialized drive: set to a
     # new token to run it once, then remove. It refuses a populated path
     # without its folder marker.
-    extend: ""
+    extend: "hpc-176"
     # A small guarded writer for validating the guard on this site.
     guardTest: false
   university:
@@ -34,7 +34,7 @@ sites:
     node: research
     filesystemUUID: 1c6a7c10-6fb9-4dbf-b76d-ddcf846b05f8
     initialize: ""
-    extend: ""
+    extend: "hpc-176"
     guardTest: false
 
 # Where Talos mounts each site's drive: UserVolumeConfig "archive" in
@@ -63,14 +63,20 @@ drives:
     owners: [emilie]
     users: { emilie: rw }
     policy: default
-  # Existing root retained until the reviewed per-HPC cutover. No connector access.
-  - id: clusters
-    path: clusters
-    name: Clusters
+  - id: hpc-wfu
+    path: hpc/wfu
+    name: WFU
     diskGroup: primary
     owners: [emilie]
     users: { emilie: rw }
-    policy: default
+    policy: working
+  - id: hpc-personal
+    path: hpc/personal
+    name: Personal
+    diskGroup: primary
+    owners: [emilie]
+    users: { emilie: rw }
+    policy: working
   - id: backups-emilie-google
     path: backups/emilie/google
     name: Google
@@ -162,7 +168,7 @@ syncthing:
   sites:
     home:
       # Renders this site's Syncthing; its archive site must be enabled too.
-      enabled: true
+      enabled: false
       # This site's device ID. Leave empty on first start: the pod creates the
       # identity on the drive, logs the ID and stops; record it here. Once
       # set, a pod whose identity differs refuses to start.
@@ -171,7 +177,7 @@ syncthing:
       # Service range (10.96.0.0/24).
       address: 10.96.0.220
     university:
-      enabled: true
+      enabled: false
       deviceID: CAQ2DFZ-MC56I6S-JFEHHSO-QGYEBF6-GPXEA63-XALQGVP-DEODLI7-KNDMIQU
       address: 10.96.0.221
   # The one site that dials its peer; the other only listens. When both
@@ -204,9 +210,9 @@ snapshots:
   sites:
     home:
       # Renders this site's runner; its archive site must be enabled too.
-      enabled: true
+      enabled: false
     university:
-      enabled: true
+      enabled: false
   scrub:
     # Scrub the whole filesystem when the last complete scrub is this old.
     interval: 30d

@@ -299,7 +299,8 @@ def scenarios(p):
     record(all(f["versioning"]["type"] == "" and f["maxConflicts"] == -1
                and f["markerName"] == ".archive-folder" for f in folders.values()),
            "every folder: no versioning, unlimited conflicts, archive marker")
-    record(folders["archive"]["type"] == "sendreceive" and folders["clusters"]["type"] == "sendreceive"
+    record(folders["archive"]["type"] == "sendreceive" and all(folders["hpc-" + key]["type"] == "sendreceive"
+                                                       for key in ("wfu", "personal"))
            and folders["backups-emilie-google"]["type"] == "sendonly",
            "home folder types follow directories", ", ".join(f"{k}={v['type']}" for k, v in sorted(folders.items())))
     gui = p.api("home", "/rest/config/gui")
