@@ -116,6 +116,11 @@ ciliumNodeAddress:
     # Scrapes the kubelet at ${K8S_HOST_IP}:10250.
     - namespace: signoz
       selector: app.kubernetes.io/instance=signoz-k8s-infra,app.kubernetes.io/component=otel-agent
+    # Binds memberlist to ${METALLB_ML_BIND_ADDR}. On an old address it falls
+    # out of the speakers' memberlist, and it and another speaker both claim
+    # the node's L2 services, rewriting their ServiceL2Status in a loop.
+    - namespace: metallb
+      selector: app.kubernetes.io/name=metallb,app.kubernetes.io/component=speaker
 
 # Hourly check that the hand-kept split DNS zones still point at the gateways'
 # current tailnet addresses. See templates/split-dns-check-cronjob.yaml.
