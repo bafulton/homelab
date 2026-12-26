@@ -76,6 +76,14 @@
       "dst": ["tag:k8s-research-dns"],
       "ip": ["udp:53", "tcp:53"],
     },
+    // The family storage file servers, one endpoint per site
+    // (kubernetes/apps/family-storage, "File sharing"): SMB on TCP 445 only.
+    // Only household members can connect. Samba checks drive grants separately.
+    {
+      "src": ["group:role-household"],
+      "dst": ["tag:k8s-archive"],
+      "ip": ["tcp:445"],
+    },
     // Cross-node pod networking over Tailscale subnet routes. Each node is the
     // subnet router for its own pod /24. The pod
     // CIDRs appear as both src and dst because --snat-subnet-routes=false keeps
@@ -146,18 +154,22 @@
   // The generated tests at the end test each synced person as themselves,
   // with their real tailnet role.
   "tests": [
-    // Household: apps, the cluster resolver and one another's devices. No
-    // dashboards, node or Talos APIs, operator, edge, game servers or Slurm,
-    // including Slurm's resolver.
+    // Household: apps, SMB, the cluster resolver and one another's
+    // devices. No dashboards, node or Talos APIs, operator, edge, game servers
+    // or Slurm, including Slurm's resolver.
     {
       "src": "group:role-household",
       "accept": [
         "tag:k8s-apps:80",
         "tag:k8s:53",
+        "tag:k8s-archive:445",
         "group:role-household:22",
       ],
       "deny": [
         "tag:k8s-research-dns:53",
+        "tag:k8s-archive:139",
+        "tag:k8s-archive:22",
+        "tag:k8s-archive:80",
         "tag:k8s-admin:443",
         "tag:k8s-node:22",
         "tag:k8s-node:6443",
@@ -175,6 +187,9 @@
       "src": "group:role-researchers",
       "accept": ["tag:k8s-research:22", "tag:k8s-research-dns:53"],
       "deny": [
+        "tag:k8s-archive:445",
+        "tag:k8s-archive:139",
+        "tag:k8s-archive:22",
         "tag:k8s-admin:443",
         "tag:k8s-apps:80",
         "tag:k8s:53",
@@ -197,11 +212,38 @@
         "tag:k8s-games:8443",
         "tag:k8s-research:22",
         "tag:k8s-research-dns:53",
+        "tag:k8s-archive:445",
       ],
     },
     {
       "src": "tag:k8s-node",
-      "deny": ["tag:k8s-admin:443", "tag:k8s-research:22"],
+      "deny": ["tag:k8s-admin:443", "tag:k8s-research:22", "tag:k8s-archive:445"],
+    },
+    // The archive proxies reach nothing, and no other proxy tag reaches them:
+    // a Service given the wrong tag gains no path to the archive, and the
+    // archive tag gains no path into the cluster.
+    {
+      "src": "tag:k8s-archive",
+      "deny": [
+        "tag:k8s-archive:445",
+        "tag:k8s-node:6443",
+        "tag:k8s-node:50000",
+        "tag:k8s-apps:80",
+        "tag:k8s:53",
+        "tag:k8s-research:22",
+      ],
+    },
+    {
+      "src": "tag:k8s",
+      "deny": ["tag:k8s-archive:445"],
+    },
+    {
+      "src": "tag:k8s-apps",
+      "deny": ["tag:k8s-archive:445"],
+    },
+    {
+      "src": "tag:k8s-research",
+      "deny": ["tag:k8s-archive:445"],
     },
     // Generated from Pocket ID: role-admins members accept every
     // administrative path; everyone else in a synced group is denied them.
@@ -275,6 +317,8 @@
     // Slurm login SSH proxy, and the resolver for slurm.fultonhuffman.com
     "tag:k8s-research": ["tag:k8s-operator"],
     "tag:k8s-research-dns": ["tag:k8s-operator"],
+    // Family storage SMB endpoints, one per site
+    "tag:k8s-archive": ["tag:k8s-operator"],
     // Applied to cluster nodes during bootstrap
     "tag:k8s-node": [],
     // OCI edge forwarder for public hostnames outside cloudflare (eg, jellyfin)

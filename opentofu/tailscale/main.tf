@@ -104,8 +104,12 @@ locals {
             "tag:k8s-research-dns:53",
           ],
           contains(local.household, email) ? ["tag:k8s-apps:80"] : [],
+          contains(local.household, email) ? ["tag:k8s-archive:445"] : [],
         )
-        deny = ["tag:k8s-admin:80", "tag:k8s-admin:8080", "tag:k8s-admin:8443", "tag:k8s-apps:443"]
+        deny = concat(
+          ["tag:k8s-admin:80", "tag:k8s-admin:8080", "tag:k8s-admin:8443", "tag:k8s-apps:443", "tag:k8s-archive:139"],
+          contains(local.household, email) ? [] : ["tag:k8s-archive:445"],
+        )
       }
     ],
     [
@@ -114,6 +118,7 @@ locals {
         accept = concat(
           contains(local.household, email) ? ["tag:k8s-apps:80", "tag:k8s:53"] : [],
           contains(local.researchers, email) ? ["tag:k8s-research:22", "tag:k8s-research-dns:53"] : [],
+          contains(local.household, email) ? ["tag:k8s-archive:445"] : [],
         )
         deny = concat(
           [
@@ -129,7 +134,10 @@ locals {
             "tag:k8s-research:6817",
             "tag:k8s-research:6818",
             "tag:k8s-research-dns:22",
+            "tag:k8s-archive:139",
+            "tag:k8s-archive:22",
           ],
+          contains(local.household, email) ? [] : ["tag:k8s-archive:445"],
           contains(local.household, email) ? [] : ["tag:k8s-apps:80", "tag:k8s:53"],
           contains(local.researchers, email) ? [] : ["tag:k8s-research:22", "tag:k8s-research-dns:53"],
         )

@@ -23,7 +23,7 @@ member in no group reaches only their own devices.
 | Group | Members | Purpose |
 | --- | --- | --- |
 | `autogroup:admin` | the tailnet's admins and Owner | Operate the cluster |
-| `group:role-household` | Pocket ID `role-household` | Household apps and one another's devices |
+| `group:role-household` | Pocket ID `role-household` | Household apps, SMB and one another's devices |
 | `group:role-researchers` | Pocket ID `role-researchers` | SSH to the Slurm login node |
 
 Administrators are Tailscale's own admin role, never a synced group, so admin
@@ -42,6 +42,7 @@ reach network policy.
 | `group:role-household` | `tag:k8s-apps` | TCP 80 |
 | `group:role-household`, cluster nodes | CoreDNS's existing `tag:k8s` | TCP/UDP 53 |
 | `group:role-researchers` | `tag:k8s-research` (Slurm login proxy) | TCP 22 |
+| `group:role-household` | `tag:k8s-archive` (family storage file servers) | TCP 445 |
 | `group:role-researchers` | `tag:k8s-research-dns` | TCP/UDP 53 |
 | `tag:edge` | `tag:k8s-apps` | TCP 8443 |
 | `tag:edge` | `tag:k8s-games` | the forwarded game ports |
@@ -94,6 +95,19 @@ traffic inside the cluster is a network-policy concern.
 
 The public `*.fultonhuffman.com` wildcard sends `slurm.fultonhuffman.com` to
 Cloudflare, which proxies only HTTP(S), so the public name never reaches SSH.
+
+## Family storage access
+
+The family storage file servers are two tailnet endpoints, one per site:
+`archive-home.catfish-mountain.ts.net` and
+`archive-university.catfish-mountain.ts.net`, both `tag:k8s-archive`, SMB on
+TCP 445 only (see
+[family-storage](../../kubernetes/apps/family-storage/README.md#file-sharing)).
+Only members of Pocket ID's `role-household` can connect. Researcher or
+admin membership alone gives no SMB access. Samba checks individual
+accounts and logical drive grants separately. Neither endpoint is a LAN or public listener, and the archive tag
+reaches nothing itself. The tests also check that no other proxy tag can
+reach the archive, so a Service given the wrong tag gains no access to it.
 
 ## Membership sync
 
