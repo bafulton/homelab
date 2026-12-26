@@ -9,6 +9,9 @@ that every consumer of a drive runs, synchronizes the drives with Syncthing,
 keeps each drive's own read-only history with scheduled Btrfs snapshots, and
 shares both with Macs over SMB. Monitoring builds on it.
 
+The [family storage map](../../../docs/family-storage-map.md) shows the
+disks, drives, Finder shares, grants, history and data flows at a glance.
+
 ## Logical drives
 
 `diskGroup` names the collection of physical disks backing this installation.
