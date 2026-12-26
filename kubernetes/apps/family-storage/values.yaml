@@ -239,7 +239,7 @@ samba:
         enabled: true
         hostname: archive-home
     university:
-      enabled: false
+      enabled: true
       address: 10.96.0.223
       tailscale:
         enabled: true
