@@ -219,7 +219,7 @@ for high-IO jobs and copy finished datasets to the archive. Deletions
 replicate. The two Samba servers do not coordinate file locks.
 
 The research-only SMB CSI plugin mounts the fixed university Service using
-a dedicated account. Jobs get neither the SMB password nor the backing
+a dedicated account. Both pods mount only the share’s `Files` subdirectory. Jobs get neither the SMB password nor the backing
 disk. Home is never a fallback. New pods wait if the mount is unavailable.
 For mount failures inspect `kubectl describe pod -n slurm`, the research
 SMB node plugin and the university Samba deployment. To detach, finish
