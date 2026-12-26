@@ -568,8 +568,9 @@ identity and permissions independent of a person's SMB account.
 ### Service mounts
 
 Each `services` entry gives a unique machine login one hidden SMB share
-(`svc-<login>`) on its named site. The share root is the live drive, without
-history. Both Samba and the container mount enforce read-only grants.
+(`svc-<login>`) on its named site. Open `Files` for the live drive. The share root
+is a read-only skeleton with no history. This lets Samba disconnect cleanly
+without extra privileges on the private drive. Both Samba and the container mount enforce read-only grants.
 Slurm uses `svc-slurmarchive` at university. The server accepts local host
 traffic because the SMB CSI node plugin mounts as the research host.
 The network rule alone cannot identify an individual Slurm user.
@@ -600,7 +601,7 @@ for CSI clients. CSI traffic originates on the host, so only enable the
 host path at approved sites. Slurm grants **all researchers** RW on live
 Archive, including deletion. Revisit before enrolling another researcher.
 
-**Publish.** Allow one RW login on a writer drive. Connect to `svc-<login>`,
+**Publish.** Allow one RW login on a writer drive. Connect to `svc-<login>/Files`,
 create `.staging/<unique-run>/`, close and validate the files and write a
 manifest of lengths and checksums. Rename the directory to a new final name
 within that share. Never replace the last good run on failure. Skip unchanged

@@ -107,7 +107,7 @@ spec:
             limits:
               memory: 64Mi
           securityContext:
-            {{- include "family-storage.sambaSecurityContext" (dict "gid" 0) | nindent 12 }}
+            {{- include "family-storage.sambaSecurityContext" list | nindent 12 }}
           volumeMounts:
             - { name: config, mountPath: /config, readOnly: true }
             - { name: config, mountPath: /etc/samba/smb.conf, subPath: smb.conf, readOnly: true }
@@ -139,9 +139,7 @@ spec:
           securityContext:
             # SETUID and SETGID to act as each signed-in person and then as
             # the archive owner; NET_BIND_SERVICE for port 445.
-            # smbd clears supplementary groups on disconnect. Its primary
-            # group needs traversal on the 0750 service share root.
-            {{- include "family-storage.sambaSecurityContext" (dict "gid" (ternary $.Values.owner.gid 0 $hasService) "caps" (list "SETUID" "SETGID" "NET_BIND_SERVICE")) | nindent 12 }}
+            {{- include "family-storage.sambaSecurityContext" (list "SETUID" "SETGID" "NET_BIND_SERVICE") | nindent 12 }}
           volumeMounts:
             - { name: config, mountPath: /etc/samba/smb.conf, subPath: smb.conf, readOnly: true }
             - { name: config, mountPath: /etc/passwd, subPath: passwd, readOnly: true }

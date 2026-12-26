@@ -108,13 +108,13 @@ that drive. Live data and history always use the same visibility rules.
 {{- $shares = append $shares (dict "name" $name "users" (keys $users | sortAlpha) "writers" (keys $writers | sortAlpha) "folders" $folders "mounts" $mounts) -}}
 {{- end -}}
 {{- end -}}
-{{- /* Service logins mount one live drive directly, with no Finder tree or history. */ -}}
+{{- /* Like Finder, give smbd a traversable root at disconnect. Only Files is a drive. */ -}}
 {{- range $drive := $root.Values.drives -}}
 {{- range $drive.services -}}
 {{- if eq .site $.site -}}
 {{- $name := printf "svc-%s" .login -}}
 {{- if hasKey $seen $name }}{{ fail (printf "family-storage: reserved service share %s" $name) }}{{ end -}}
-{{- $path := printf "/srv/%s/%s" $name .login -}}
+{{- $path := printf "/srv/%s/%s/Files" $name .login -}}
 {{- $mount := dict "claim" "data" "subPath" $drive.path "mountPath" $path "readOnly" (eq .access "ro") -}}
 {{- $writers := ternary (list .login) (list) (eq .access "rw") -}}
 {{- $shares = append $shares (dict "name" $name "service" .login "publisher" (and $drive.writer (eq .access "rw")) "users" (list .login) "writers" $writers "folders" (list (dict "path" $drive.path)) "mounts" (list $mount)) -}}
@@ -276,13 +276,13 @@ setup.sh: |
 {{/* Samba's container security context: root with only what smbd needs. */}}
 {{- define "family-storage.sambaSecurityContext" -}}
 runAsUser: 0
-runAsGroup: {{ .gid }}
+runAsGroup: 0
 runAsNonRoot: false
 allowPrivilegeEscalation: false
 readOnlyRootFilesystem: true
 capabilities:
   drop: [ALL]
-{{- with .caps }}
+{{- with . }}
   add: {{ toJson . }}
 {{- end }}
 {{- end -}}
