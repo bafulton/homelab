@@ -39,8 +39,8 @@ list of {path, policy, interval, group, keep, keepMin}.
 {{- define "family-storage.snapshotRoots" -}}
 {{- $roots := list -}}
 {{- $groups := list -}}
-{{- range .Values.directories -}}
-{{- if .policy -}}
+{{- range .Values.drives -}}
+{{- if ne .policy "none" -}}
 {{- $policy := index $.Values.policies .policy -}}
 {{- if not $policy -}}
 {{- fail (printf "family-storage: directory %s names unknown policy %q" .path .policy) -}}

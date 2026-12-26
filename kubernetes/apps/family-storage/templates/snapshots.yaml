@@ -8,9 +8,7 @@ subvolume deletion, listing and scrub). See README.md ("Snapshots").
 {{- $sites := include "family-storage.snapshotSites" . | fromJsonArray }}
 {{- if $sites }}
 {{- $roots := include "family-storage.snapshotRoots" . | fromJsonArray }}
-{{- if not $roots }}
-{{- fail "family-storage: snapshots need at least one directory with a policy" }}
-{{- end }}
+{{- /* With all history disabled the runner still scrubs the disk. */}}
 {{- $folders := list }}
 {{- range $roots }}{{ $folders = append $folders .path }}{{ end }}
 ---

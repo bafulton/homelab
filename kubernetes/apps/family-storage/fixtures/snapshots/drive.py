@@ -35,7 +35,7 @@ IMAGE = "btrbk:fixture"
 TEST_IMAGE = "btrbk:fixture-test"
 DRIVE = "/archive/drive"
 FIX = "/fixture"
-NESTED = "archive/nested"   # fixture-only nested root, under the hourly archive
+NESTED = "fixture/nested"   # separate fixture drive with a multi-component path
 UTC = datetime.timezone.utc
 results = []
 
@@ -59,13 +59,13 @@ def host():
                    text=True)
     with tempfile.TemporaryDirectory() as tmp:
         values = yaml.safe_load(open(os.path.join(CHART, "values.yaml")))
-        # A nested policy root, which the shipped layout does not have.
-        values["directories"].append({"path": NESTED, "policy": "default"})
+        values["drives"].append(dict(values["drives"][0], id="fixture-nested",
+                                     path=NESTED, name="Fixture"))
         with open(os.path.join(tmp, "fixture-values.yaml"), "w") as f:
-            yaml.safe_dump({"directories": values["directories"],
+            yaml.safe_dump({"drives": values["drives"],
                             "snapshots": {"sites": {"home": {"enabled": True}}}}, f)
         out = subprocess.run(["helm", "template", "family-storage", CHART, "-n", "family-storage",
-                              "-f", os.path.join(tmp, "fixture-values.yaml")],
+                              "--include-crds", "-f", os.path.join(tmp, "fixture-values.yaml")],
                              check=True, capture_output=True, text=True).stdout
         docs = [d for d in yaml.safe_load_all(out) if d]
         cm = {d["metadata"]["name"]: d for d in docs if d["kind"] == "ConfigMap"}
@@ -76,7 +76,7 @@ def host():
         with open(os.path.join(tmp, "archive_guard.py"), "w") as f:
             f.write(cm["family-storage-guard-script"]["data"]["archive_guard.py"])
         with open(os.path.join(tmp, "directories.json"), "w") as f:
-            json.dump(values["directories"], f)
+            json.dump(values["drives"] + [{"path": "state/syncthing"}], f)
         shutil.copy(os.path.abspath(__file__), os.path.join(tmp, "drive.py"))
         proc = subprocess.run(["docker", "run", "--rm", "--init", "--privileged", "--network", "none",
                                "-v", f"{tmp}:{FIX}:ro", "-e", "FIXTURE_DEBUG=" + os.environ.get("FIXTURE_DEBUG", ""), "--entrypoint", "python3", TEST_IMAGE,

@@ -1,3 +1,4 @@
+{{- include "family-storage.validateDrives" . -}}
 {{- /*
 Syncthing: one device per site, paired only with the other over its fixed
 ClusterIP. Its identity, index and API key live on the site's own drive

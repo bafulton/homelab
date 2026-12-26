@@ -59,16 +59,16 @@ shareProcessNamespace: true, use the guard ServiceAccount, and include the
 volumes from family-storage.guardVolumes. Consumers mount the data claim
 with a subPath for each folder they use, and list those folders here.
 Input: dict with root (the chart context), site (its name) and folders (the
-directory paths, as in .Values.directories, that the pod mounts).
+directory paths, as initialized on disk, that the pod mounts).
 */}}
 {{- define "family-storage.guard" -}}
 {{- $root := .root -}}
 {{- $site := index $root.Values.sites .site -}}
 {{- $known := list -}}
-{{- range $root.Values.directories }}{{ $known = append $known .path }}{{ end -}}
+{{- range include "family-storage.directories" $root | fromJsonArray }}{{ $known = append $known .path }}{{ end -}}
 {{- range .folders }}
 {{- if not (has . $known) }}
-{{- fail (printf "family-storage: guarded folder %q is not in .Values.directories" .) }}
+{{- fail (printf "family-storage: guarded folder %q is not declared" .) }}
 {{- end }}
 {{- end }}
 - name: archive-guard

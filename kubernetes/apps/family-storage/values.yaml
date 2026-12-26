@@ -47,30 +47,86 @@ owner:
   uid: 3000
   gid: 3000
 
-# The directory layout under data/. Every entry gets a folder marker; an
-# entry with a `policy` becomes its own Btrfs subvolume (its own snapshot
-# root), nested where its path says. An entry with `sync: bidirectional` or a
-# `writer` site is a Syncthing folder (see `syncthing` below); sync roots and
-# snapshot overrides are independent, and sync roots never nest.
-# Keep a source inactive until its owner confirms its directory and direction.
-# A new entry on a running drive needs `sites.<site>.extend` on each site.
-directories:
-  # Emilie's completed projects: one root, edited at either site.
-  - { path: archive, sync: bidirectional, policy: default }
-  # One root for every cluster: clusters/<name>/ are plain directories,
-  # created by collectors or by hand, with no entry here.
-  - { path: clusters, sync: bidirectional, policy: default }
-  # Service backups, per user: backups/<user>/<service>, each written by one
-  # site. backups/<user> itself is a plain directory.
-  - { path: backups/emilie/google, writer: home, policy: backups }
-  - { path: backups/emilie/overleaf, writer: home, policy: backups }
-  - { path: backups/emilie/zotero, writer: home, policy: backups }
-  - { path: backups/emilie/github, writer: home, policy: backups }
-  - { path: backups/ben/google, writer: home, policy: backups }
-  - { path: backups/ben/overleaf, writer: home, policy: backups }
-  - { path: backups/ben/github, writer: home, policy: backups }
-  # Application state: never synchronized, snapshotted or shared.
-  - { path: state/syncthing }
+# This installation manages one physical disk per site in the primary group.
+# A drive names the group explicitly. The sites above are its members.
+diskGroup: primary
+
+# A drive is the unit of access, replication and history. Keep id (Syncthing
+# folder ID) and path stable. Owners have no implicit access. Only explicit
+# users and services receive grants. No service grants at commissioning.
+# No writer means two-way. policy: none disables capture but keeps a subvolume.
+drives:
+  - id: archive
+    path: archive
+    name: Archive
+    diskGroup: primary
+    owners: [emilie]
+    users: { emilie: rw }
+    policy: default
+  # Existing root retained until the reviewed per-HPC cutover. No connector access.
+  - id: clusters
+    path: clusters
+    name: Clusters
+    diskGroup: primary
+    owners: [emilie]
+    users: { emilie: rw }
+    policy: default
+  - id: backups-emilie-google
+    path: backups/emilie/google
+    name: Google
+    diskGroup: primary
+    owners: [emilie]
+    users: { emilie: ro }
+    writer: home
+    policy: backups
+  - id: backups-emilie-overleaf
+    path: backups/emilie/overleaf
+    name: Overleaf
+    diskGroup: primary
+    owners: [emilie]
+    users: { emilie: ro }
+    writer: home
+    policy: backups
+  - id: backups-emilie-zotero
+    path: backups/emilie/zotero
+    name: Zotero
+    diskGroup: primary
+    owners: [emilie]
+    users: { emilie: ro }
+    writer: home
+    policy: backups
+  - id: backups-emilie-github
+    path: backups/emilie/github
+    name: GitHub
+    diskGroup: primary
+    owners: [emilie]
+    users: { emilie: ro }
+    writer: home
+    policy: backups
+  - id: backups-ben-google
+    path: backups/ben/google
+    name: Google
+    diskGroup: primary
+    owners: [ben]
+    users: { ben: ro }
+    writer: home
+    policy: backups
+  - id: backups-ben-overleaf
+    path: backups/ben/overleaf
+    name: Overleaf
+    diskGroup: primary
+    owners: [ben]
+    users: { ben: ro }
+    writer: home
+    policy: backups
+  - id: backups-ben-github
+    path: backups/ben/github
+    name: GitHub
+    diskGroup: primary
+    owners: [ben]
+    users: { ben: ro }
+    writer: home
+    policy: backups
 
 # Snapshot schedules, by name, for the directories that name them. `interval`
 # is how often a root is captured; `keep` is btrbk retention tiers (hourly,
@@ -80,6 +136,8 @@ policies:
   # Files people edit: every hour for 3 days, daily for 90 days, monthly
   # for 2 years.
   default: { interval: 1h, keep: "72h 90d 24m" }
+  working: { interval: 24h, keep: "7d" }
+  archive: { interval: 24h, keep: "7d 26w 60m" }
   # Collector output: daily for 2 weeks, monthly for a year, yearly for 5.
   backups: { interval: 24h, keep: "14d 12m 5y" }
 
@@ -97,9 +155,9 @@ guard:
 priorityClassName: node-bound
 
 # Syncthing: one device per site, paired only with each other. Folders come
-# from `directories`: `sync: bidirectional` is send-receive at every site; a
+# from `drives`: a drive without a writer is send-receive at every site; a
 # `writer` site sends only and the others receive only. The folder ID is the
-# path with "/" replaced by "-". See README.md ("Synchronization").
+# stable drive id. See README.md ("Synchronization").
 syncthing:
   sites:
     home:

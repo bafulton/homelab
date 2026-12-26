@@ -9,6 +9,60 @@ that every consumer of a drive runs, synchronizes the drives with Syncthing,
 and keeps each drive's own read-only history with scheduled Btrfs snapshots.
 File sharing and monitoring build on it.
 
+## Logical drives
+
+`diskGroup` names the collection of physical disks backing this installation.
+The commissioned group `primary` has one member per site in `sites`. The
+current workloads and recovery tooling support this group only. Adding
+another group or changing the replica count requires provisioning, placement,
+peer, network policy and recovery work first. A drive cannot silently fall
+back to a different group.
+
+`drives` is the catalog. Each entry describes one independently authorized
+Btrfs subvolume per member, sharing free space with other drives. No size
+reservation is required. For example, a future private collector could use
+this entry after the service access controls are in place.
+
+```yaml
+- id: example-export
+  name: Example
+  path: backups/emilie/example
+  diskGroup: primary
+  owners: [emilie]
+  users: {emilie: ro}
+  services:
+    - {namespace: example, serviceAccount: exporter, site: home, access: rw}
+  writer: home
+  policy: none
+```
+
+- **Identity.** Keep `id` and `path` stable. The ID identifies the Syncthing
+  folder. The path under `data/` identifies the guarded root, folder marker,
+  snapshot schedule and history. Rename the display `name` independently.
+  Roots cannot overlap. The private `state/syncthing` directory is implicit.
+- **Permissions.** Owners are responsible for the drive. They receive no
+  implicit access. Only explicit grants to users or site-specific service
+  accounts authorize access. Omitted grants mean no access. A single-writer
+  drive allows human readers only and service writes only at its writer site.
+- **Enforcement status.** Grants describe intended access. This chart does
+  not yet provision SMB accounts or application mounts from them. CAT-152
+  must enforce human grants in Samba for both live files and history.
+  CAT-170 must independently authorize service requests at deployment and
+  runtime. A ServiceAccount name or Helm request alone cannot authorize a
+  mount. Never give untrusted jobs the disk, the shared data claim, guard
+  credentials, or the ability to create pods in trusted consumer namespaces.
+- **Finder plan.** Emilie mounts Archive, Clusters and Backups separately.
+  Clusters groups independent HPC drives. Backups groups the signed-in
+  person's service drives. Group only compatible permissions. No cross-share
+  copy optimization is required. Nextcloud should use authorized SMB views.
+- **History.** Pick a named policy or `none`. The initializer receives a
+  nonempty policy name even for `none`, so it still creates a subvolume.
+  Disabling history stops capture and pruning and preserves existing points.
+  Scrubbing continues. Preview retention before re-enabling or shortening it.
+- **Replication.** Omit `writer` for two-way sync or choose a single writer
+  site. External collectors and HPC connections run independently. Never
+  infer their remote write permissions from internal replication.
+
 ## Interfaces
 
 | | home | university |
@@ -24,12 +78,6 @@ File sharing and monitoring build on it.
   (`owner` in values.yaml) on both drives. Consumers run as that user.
 - **Namespace:** `family-storage`. The claims are namespaced, so consumers
   live in this chart.
-- **Directories:** `directories` in values.yaml is the layout under `data/`.
-  Each entry gets a folder marker. An entry with a `policy` is its own Btrfs
-  subvolume, which makes it a snapshot root (nested where its path says).
-  `sync` and `writer` describe the Syncthing folder. Sync roots and snapshot
-  roots are independent: a directory with a `policy` inside a sync root
-  would be a nested snapshot root in the same Syncthing folder.
 - **Drive claim users:** the guard (read-only), the initializer, the
   snapshot runner (writable, the only one), and history readers such as
   Samba (read-only, `subPath: snapshots/<path>`).
@@ -47,7 +95,7 @@ File sharing and monitoring build on it.
 │   ├── archive/                 subvolume (policy default), sync root, both sites write
 │   │   └── .archive-folder      path=archive
 │   ├── clusters/                subvolume (policy default), sync root, both sites write
-│   │   └── <cluster>/ ...       plain directories, made by collectors or by hand
+│   │   └── <cluster>/ ...       legacy layout pending per-HPC migration
 │   ├── backups/<user>/          plain directory per user
 │   │   └── <service>/           subvolume (policy backups), one writer site
 │   └── state/syncthing/         Syncthing identity, index, API key; never shared
@@ -133,9 +181,8 @@ snapshots keep earlier versions.
 
 ### Folders
 
-Every entry in `directories` with `sync: bidirectional` or a `writer` is one
-Syncthing folder. Its ID is its path with `/` replaced by `-`, and it stays
-stable as long as the path does.
+Every logical drive is one Syncthing folder. These are the existing IDs,
+preserved when the catalog replaced the old directory list.
 
 | Folder ID | Path | home | university |
 |--|--|--|--|
@@ -146,10 +193,8 @@ stable as long as the path does.
 The service folders today are `backups/emilie/{google,overleaf,zotero,github}`
 and `backups/ben/{google,overleaf,github}`, all written at home.
 
-`clusters` is one folder for every cluster (`wfu/`, `personal/`, made by
-their collectors or by hand inside it, with no values entry). Folders never
-nest: the chart refuses a sync root inside another. A nested policy root
-would stay inside its folder.
+The legacy `clusters` root stays intact pending the per-HPC migration below.
+It has no external connector grants.
 
 Every folder:
 
@@ -266,11 +311,9 @@ and after a restart it catches up.
 
 ### Policy roots and history
 
-A directory with its own `policy` is a snapshot root and its own subvolume.
-An ordinary directory belongs to its nearest configured ancestor and shares
-its history. Btrfs snapshots stop at nested subvolumes, so a root's snapshot
-shows each nested root as an empty directory, and the nested root has its
-own history:
+Each drive with a named schedule has its own history. Ordinary directories
+inherit it. Keep drives separate because Btrfs snapshots stop at nested
+subvolumes. These are the commissioned roots.
 
 | Root | Policy | History |
 |--|--|--|
@@ -278,12 +321,14 @@ own history:
 | `clusters` | default | `snapshots/clusters/clusters.<time>` |
 | `backups/<user>/<service>` | backups | `snapshots/backups/<user>/<service>/<service>.<time>` |
 
-The two policies:
+Available schedules (the first two are active):
 
 | Policy | Capture | Keeps |
 |--|--|--|
 | `default` | hourly | every hour for 3 days, one per day for 90 days, one per month for 2 years (`72h 90d 24m`) |
 | `backups` | daily | one per day for 14 days, one per month for 12 months, one per year for 5 years (`14d 12m 5y`) |
+| `working` | daily | one per day for a week (`7d`) |
+| `archive` | daily | daily for a week, weekly for 26 weeks and monthly for five years (`7d 26w 60m`) |
 
 `<time>` is the capture's UTC time, `YYYYMMDDTHHMMSS+0000`, unique per root.
 Every point is a read-only subvolume: no user, owner or root can write,
@@ -291,11 +336,9 @@ delete or rename inside it. Files keep their owner (`3000:3000`) and modes.
 `snapshots/` and the per-root directories are `root:3000`, mode 0750.
 `snapshots/.incoming` and `maintenance/` are root-only.
 
-To serve history (Samba, Nextcloud), mount the drive claim read-only with
-`subPath: snapshots/<path>` (or `snapshots`), and hide `.incoming`. Never
-mount it writable. Only names matching `<leaf>.<time>+0000` are points; a
-subdirectory beside them is a nested root's history. Nothing else appears
-under `snapshots/`: btrbk only plans and writes no lock or temporary files.
+Samba should mount only each authorized history path read-only with
+`subPath: snapshots/<path>`. Keep `.incoming` inaccessible. Nextcloud
+reads through Samba. Only names matching `<leaf>.<time>+0000` are points.
 If the runner stops between renaming a finished capture into place and
 sealing it, that complete point is writable until the next start seals it;
 a read-only mount covers it.
@@ -319,7 +362,7 @@ pruned, then resumed.
 ### Retention
 
 btrbk plans each root's retention from `btrbk.conf`, which the chart renders
-from `directories` and `policies` as one local-only section per root
+from `drives` and `policies` as one local-only section per root
 (`timestamp_format long-iso`, `preserve_hour_of_day 0`,
 `preserve_day_of_week sunday`). Points nest, as btrbk defines them
 ([btrbk.conf(5)](https://digint.ch/btrbk/doc/btrbk.conf.5.html), "Retention
@@ -334,7 +377,7 @@ policy"):
   before it: `24m` keeps this month's point and the previous 24 months'.
 - a policy may set `keepAll` (for example `24h`) to keep every point since
   the start of the hour that far back before the tiers apply. Otherwise,
-  as for both current policies, the newest point is the minimum kept
+  as for the current policies, the newest point is the minimum kept
   (`snapshot_preserve_min latest`): a root never loses its last point.
 
 The runner, not btrbk, deletes. btrbk matches snapshots by name within a
@@ -433,19 +476,44 @@ After Talos has formatted and mounted a new drive:
 3. Record the ID as `syncthing.sites.<site>.deviceID` and sync. With both
    IDs recorded, the sites pair and synchronize.
 
-### Add a directory or a writer
+### Add, retire or move a logical drive
 
-1. Add the entry to `directories`, for a service source with its `writer`
-   and `policy`: `{ path: backups/example, writer: home, policy: default }`.
-2. Set `sites.<site>.extend: <new token>` for every site, then sync. Each
-   Job creates the directory and its marker on its drive, adopting an empty
-   directory without one, and refuses a populated path without its marker.
-   Check the logs, then remove `extend`.
-3. Syncthing restarts with the new folder at both sites: send only at the
-   writer, receive only elsewhere.
+1. Choose an unused ID and path. Check both disks for existing data and
+   history. Never reuse a retired ID or path for unrelated content.
+   Add a drive like the example above without service grants. Check the
+   rendered folder IDs, directions and retention before syncing.
+2. Schedule a maintenance window. Pause clients, jobs, Syncthing and snapshot
+   runners on both sites before extending the layout. Verify they have stopped.
+   The storage claims stay in place. Keep each physical site enabled.
+3. Set a fresh `sites.<site>.extend` token at each site. Verify both Jobs
+   succeed, then remove the tokens. Never use `initialize` on these disks.
+   Confirm subvolumes, markers and ownership before resuming the runners.
+4. Verify convergence, local history where enabled and access controls before
+   granting service access. A collector stages in `.staging` inside its drive,
+   then publishes by rename. Consumers must tolerate partial delivery at the peer.
+5. To retire, revoke access and stop consumers first. After convergence and
+   a verified inventory, remove the entry. This drops sync and snapshot
+   configuration without deleting files or snapshots. Restore the same
+   declaration with writers paused to roll back. Verify both copies before
+   resuming. Treat path, ID or placement changes as data migrations.
 
-The collector writes only to its folder at the writer site, staging under
-`.staging` and publishing by rename.
+### Split the legacy Clusters drive before connecting HPCs
+
+Keep the initial catalog rollout separate from this operation. The catalog
+preserves all nine existing roots. Roll back that rollout by reverting the
+chart and recovery script together, with no filesystem change.
+
+For the later split, confirm the intended HPCs with Emilie. Inventory both
+copies and histories, reconcile any drift, pause all writers and consumers
+as above, then retain the old root offline by removing only its declaration.
+Create sibling paths such as `hpc/wfu` and `hpc/personal` with distinct IDs
+and explicit grants. Never nest them under the old sync root. Use the extend
+procedure above. Copy any approved data from the reconciled original in a
+controlled direction and compare counts and checksums privately. Confirm
+both replicas and a restore before opening Finder or enabling a connector.
+Keep old history available for operator recovery. To roll back, pause again,
+preserve changes on the new roots, reconcile them with the owner, then restore
+the original declaration. Never clear a mount or mirror an empty tree.
 
 ### Move a writer
 

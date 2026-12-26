@@ -5,7 +5,7 @@ afterwards. Each runs at most once per token (no retries).
   sites.<site>.initialize  lay out a blank drive. It refuses a drive that is
                            not mounted, not the expected filesystem, or not
                            empty. On success it enables the site in the latch.
-  sites.<site>.extend      add directories newly listed in `directories` to a
+  sites.<site>.extend      add directories newly listed in `drives` to a
                            healthy, enabled drive. It refuses a populated path
                            without its marker, and never touches the latch.
 */ -}}
@@ -43,7 +43,7 @@ spec:
             - { name: ARCHIVE_FILESYSTEM_UUID, value: {{ $site.filesystemUUID | quote }} }
             - { name: ARCHIVE_DRIVE_ROOT, value: /archive/drive }
             - { name: ARCHIVE_OWNER, value: "{{ $.Values.owner.uid }}:{{ $.Values.owner.gid }}" }
-            - { name: ARCHIVE_DIRECTORIES, value: {{ toJson $.Values.directories | quote }} }
+            - { name: ARCHIVE_DIRECTORIES, value: {{ include "family-storage.directories" $ | quote }} }
             - { name: ARCHIVE_GUARD_CONFIGMAP, value: {{ include "family-storage.latchConfigMap" $ }} }
             - name: ARCHIVE_NAMESPACE
               valueFrom: { fieldRef: { fieldPath: metadata.namespace } }

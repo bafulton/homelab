@@ -44,7 +44,9 @@ UUID=$(yq -r ".sites.\"$SITE\".filesystemUUID // \"\"" "$VALUES")
 [[ -n "$NODE" ]] || fail "unknown site '$SITE' (see $VALUES)"
 [[ "$UUID" =~ ^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$ ]] \
   || fail "site '$SITE' has no filesystemUUID; it was never commissioned"
-FOLDERS=$(yq -r '[.directories[].path] | join(",")' "$VALUES")
+FOLDERS=$(yq -r '[.drives[].path] | join(",")' "$VALUES")
+[[ -n "$FOLDERS" ]] || fail "no logical drives in $VALUES"
+FOLDERS="$FOLDERS,state/syncthing"
 GID=$(yq -r '.owner.gid' "$VALUES")
 IMAGE="$(yq -r '.guard.image.repository' "$VALUES"):$(yq -r '.guard.image.tag' "$VALUES")"
 talos() { talosctl --context homelab -n "$NODE.catfish-mountain.ts.net" "$@"; }
