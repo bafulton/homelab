@@ -31,7 +31,7 @@ this entry after the service access controls are in place.
   owners: [emilie]
   users: {emilie: ro}
   services:
-    - {namespace: example, serviceAccount: exporter, site: home, access: rw}
+    - {login: exampleexporter, uid: 3004, site: home, access: rw}
   writer: home
   policy: none
 ```
@@ -45,8 +45,8 @@ this entry after the service access controls are in place.
   accounts authorize access. Omitted grants mean no access. A single-writer
   drive allows human readers only and service writes only at its writer site.
 - **Application access.** SMB is the sole external file interface. Only
-  storage components mount the disk claims. CAT-170 will add scoped SMB
-  service identities and network grants. Never hand an integration the
+  storage components mount the disk claims. A service grant creates a dedicated SMB
+  login for one drive at one site. Grant network access separately. Never hand an integration the
   storage PVCs, guard credentials or a person's password. A service that
   needs staging will need a private SMB view because human shares veto
   `.staging`.
@@ -564,6 +564,22 @@ That role also grants access to household devices. Review a separate
 tailnet grant limited to the file endpoints on TCP 445 first. Add the SMB
 account only for the needed drives. The external HPC connector has its own
 identity and permissions independent of a person's SMB account.
+
+### Service mounts
+
+Each `services` entry gives a unique machine login one hidden SMB share
+(`svc-<login>`) on its named site. The share root is the live drive, without
+history. Both Samba and the container mount enforce read-only grants.
+Slurm uses `svc-slurmarchive` at university. The server accepts local host
+traffic because the SMB CSI node plugin mounts as the research host.
+The network rule alone cannot identify an individual Slurm user.
+
+External Secrets generates one password per login with `CreatedOnce`.
+Samba setup reads it from the projected volume. The static PV names the
+same `family-storage-smb-<login>` Secret for CSI node staging. Keep it in
+this namespace, outside client pods. To rotate or withdraw access, drain
+users of the mount, unstage it, then replace or revoke the account and
+check the server before remounting. Removing the share preserves the data.
 
 ### Endpoints
 

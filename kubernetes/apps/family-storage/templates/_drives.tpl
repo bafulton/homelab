@@ -11,6 +11,7 @@
 Run even during maintenance, when no consumers are enabled. */}}
 {{- define "family-storage.validateDrives" -}}
 {{- $ids := dict -}}
+{{- $accounts := dict -}}
 {{- $paths := dict -}}
 {{- range $d := .Values.drives -}}
 {{- if or (hasKey $ids $d.id) (hasKey $paths $d.path) -}}
@@ -33,10 +34,9 @@ Run even during maintenance, when no consumers are enabled. */}}
 {{- if and $d.writer (has "rw" (values ($d.users | default dict))) -}}
 {{- fail (printf "family-storage: single-writer drive %s cannot grant users rw" $d.id) -}}
 {{- end -}}
-{{- $accounts := dict -}}
 {{- range $d.services -}}
-{{- $key := printf "%s/%s/%s" .site .namespace .serviceAccount -}}
-{{- if or (hasKey $accounts $key) (not (hasKey $.Values.sites .site)) -}}
+{{- $key := .login -}}
+{{- if or (hasKey $accounts $key) (hasKey $.Values.samba.users $key) (not (hasKey $.Values.sites .site)) -}}
 {{- fail (printf "family-storage: repeated service or unknown site %s on %s" $key $d.id) -}}
 {{- end -}}
 {{- $_ := set $accounts $key true -}}

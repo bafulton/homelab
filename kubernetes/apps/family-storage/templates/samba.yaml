@@ -163,9 +163,27 @@ spec:
           configMap:
             name: family-storage-samba-{{ $name }}
         - name: accounts
+          {{- $hasService := false }}
+          {{- range $shares }}{{ if .service }}{{ $hasService = true }}{{ end }}{{ end }}
+          {{- if $hasService }}
+          projected:
+            defaultMode: 0400
+            sources:
+              - secret:
+                  name: {{ $sv.accountsSecret }}
+              {{- range $shares }}
+              {{- with .service }}
+              - secret:
+                  name: family-storage-smb-{{ . }}
+                  items:
+                    - { key: password, path: {{ . }} }
+              {{- end }}
+              {{- end }}
+          {{- else }}
           secret:
             secretName: {{ $sv.accountsSecret }}
             defaultMode: 0400
+          {{- end }}
         - name: share-roots
           emptyDir:
             medium: Memory

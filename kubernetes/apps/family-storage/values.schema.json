@@ -30,11 +30,11 @@
             "type": "array",
             "items": {
               "type": "object", "additionalProperties": false,
-              "required": ["site", "namespace", "serviceAccount", "access"],
+              "required": ["site", "login", "uid", "access"],
               "properties": {
                 "site": { "$ref": "#/definitions/id" },
-                "namespace": { "$ref": "#/definitions/id" },
-                "serviceAccount": { "$ref": "#/definitions/id" },
+                "login": { "$ref": "#/definitions/user" },
+                "uid": { "type": "integer", "minimum": 3001, "maximum": 3999 },
                 "access": { "$ref": "#/definitions/access" }
               }
             }

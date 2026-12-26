@@ -27,7 +27,13 @@ files keep one owner whoever wrote them.
 {{- define "family-storage.sambaUsers" -}}
 {{- $users := list -}}
 {{- $uids := list -}}
-{{- range $name, $u := .Values.samba.users -}}
+{{- $accounts := deepCopy .root.Values.samba.users -}}
+{{- range .root.Values.drives -}}
+{{- range .services -}}
+{{- if eq .site $.site }}{{ $_ := set $accounts .login . }}{{ end -}}
+{{- end -}}
+{{- end -}}
+{{- range $name, $u := $accounts -}}
 {{- if or (has $name (list "root" "nobody" "archive")) (not (regexMatch "^[a-z][a-z0-9]{0,30}$" $name)) -}}
 {{- fail (printf "family-storage: samba user %q must be a lowercase login name" $name) -}}
 {{- end -}}
@@ -102,6 +108,19 @@ that drive. Live data and history always use the same visibility rules.
 {{- $shares = append $shares (dict "name" $name "users" (keys $users | sortAlpha) "writers" (keys $writers | sortAlpha) "folders" $folders "mounts" $mounts) -}}
 {{- end -}}
 {{- end -}}
+{{- /* Service logins mount one live drive directly, with no Finder tree or history. */ -}}
+{{- range $drive := $root.Values.drives -}}
+{{- range $drive.services -}}
+{{- if eq .site $.site -}}
+{{- $name := printf "svc-%s" .login -}}
+{{- if hasKey $seen $name }}{{ fail (printf "family-storage: reserved service share %s" $name) }}{{ end -}}
+{{- $path := printf "/srv/%s/%s" $name .login -}}
+{{- $mount := dict "claim" "data" "subPath" $drive.path "mountPath" $path "readOnly" (eq .access "ro") -}}
+{{- $writers := ternary (list .login) (list) (eq .access "rw") -}}
+{{- $shares = append $shares (dict "name" $name "service" .login "users" (list .login) "writers" $writers "folders" (list (dict "path" $drive.path)) "mounts" (list $mount)) -}}
+{{- end -}}
+{{- end -}}
+{{- end -}}
 {{- if not $shares }}{{ fail "family-storage: no authorized SMB views" }}{{ end -}}
 {{- toJson $shares -}}
 {{- end -}}
@@ -113,7 +132,7 @@ setup script. Input: dict with root, site and shares.
 {{- define "family-storage.sambaConfig" -}}
 {{- $root := .root -}}
 {{- $sv := $root.Values.samba -}}
-{{- $users := include "family-storage.sambaUsers" $root | fromJsonArray -}}
+{{- $users := include "family-storage.sambaUsers" . | fromJsonArray -}}
 smb.conf: |
   # Rendered by the family-storage chart; see README.md ("File sharing").
   [global]
@@ -185,7 +204,7 @@ smb.conf: |
   force group = archive
   # Filter Finder's volume picker with the same valid users list.
   access based share enum = yes
-  browseable = yes
+  browseable = {{ if .service }}no{{ else }}yes{{ end }}
   {{- end }}
 passwd: |
   root:x:0:0:root:/root:/sbin/nologin

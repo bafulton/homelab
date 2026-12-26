@@ -53,7 +53,7 @@ diskGroup: primary
 
 # A drive is the unit of access, replication and history. Keep id (Syncthing
 # folder ID) and path stable. Owners have no implicit access. Only explicit
-# users and services receive grants. No service grants at commissioning.
+# users and site-specific SMB service logins receive grants.
 # No writer means two-way. policy: none disables capture but keeps a subvolume.
 drives:
   - id: archive
@@ -62,6 +62,8 @@ drives:
     diskGroup: primary
     owners: [emilie]
     users: { emilie: rw }
+    services:
+      - { site: university, login: slurmarchive, uid: 3003, access: rw }
     policy: default
   - id: hpc-wfu
     path: hpc/wfu
@@ -343,7 +345,7 @@ network-access:
       egress:
         - to: [kube-apiserver]
           ports: [6443]
-    # Each site's Samba admits only its own tailnet proxy, on 445. It
+    # Each site admits its own proxy. University also accepts local CSI mounts. It
     # makes no connections of its own; its guard reaches the API.
     samba-home:
       selector:
@@ -366,6 +368,10 @@ network-access:
         app.kubernetes.io/name: family-storage-samba
         archive.homelab.io/site: university
       ingress:
+        # CIFS is mounted by kubelet's host-network CSI node plugin.
+        - from:
+            - entities: [host]
+          ports: [445]
         - from:
             - pods:
                 namespace: tailscale
