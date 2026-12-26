@@ -12,11 +12,11 @@ on:
       - 'kubernetes/infra/subnet-route-steering/**'
       - 'images/mdns-advertiser/**'
       - 'images/btrbk/**'
-      - 'kubernetes/apps/research-archive/files/archive_snapshots.py'
-      - 'kubernetes/apps/research-archive/files/archive_guard.py'
-      - 'kubernetes/apps/research-archive/templates/**'
-      - 'kubernetes/apps/research-archive/values.yaml'
-      - 'kubernetes/apps/research-archive/fixtures/snapshots/**'
+      - 'kubernetes/apps/family-storage/files/archive_snapshots.py'
+      - 'kubernetes/apps/family-storage/files/archive_guard.py'
+      - 'kubernetes/apps/family-storage/templates/**'
+      - 'kubernetes/apps/family-storage/values.yaml'
+      - 'kubernetes/apps/family-storage/fixtures/snapshots/**'
       - 'opentofu/oci-forwarder/**'
       - 'opentofu/workspace'
       - 'opentofu/test_workspace.py'
@@ -30,11 +30,11 @@ on:
       - 'kubernetes/infra/subnet-route-steering/**'
       - 'images/mdns-advertiser/**'
       - 'images/btrbk/**'
-      - 'kubernetes/apps/research-archive/files/archive_snapshots.py'
-      - 'kubernetes/apps/research-archive/files/archive_guard.py'
-      - 'kubernetes/apps/research-archive/templates/**'
-      - 'kubernetes/apps/research-archive/values.yaml'
-      - 'kubernetes/apps/research-archive/fixtures/snapshots/**'
+      - 'kubernetes/apps/family-storage/files/archive_snapshots.py'
+      - 'kubernetes/apps/family-storage/files/archive_guard.py'
+      - 'kubernetes/apps/family-storage/templates/**'
+      - 'kubernetes/apps/family-storage/values.yaml'
+      - 'kubernetes/apps/family-storage/fixtures/snapshots/**'
       - 'opentofu/oci-forwarder/**'
       - 'opentofu/workspace'
       - 'opentofu/test_workspace.py'
@@ -67,11 +67,11 @@ jobs:
       - name: mdns-advertiser
         if: ${{ !cancelled() }}
         run: python -m unittest discover -s images/mdns-advertiser -v
-      - name: research-archive snapshots
+      - name: family-storage snapshots
         if: ${{ !cancelled() }}
         run: |
-          helm dependency update kubernetes/apps/research-archive
-          python kubernetes/apps/research-archive/fixtures/snapshots/drive.py
+          helm dependency update kubernetes/apps/family-storage
+          python kubernetes/apps/family-storage/fixtures/snapshots/drive.py
       - name: edge-config-pull
         if: ${{ !cancelled() }}
         run: python -m unittest opentofu/oci-forwarder/test_edge_config_pull.py -v

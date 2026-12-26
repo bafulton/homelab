@@ -1,11 +1,67 @@
-# Research archive
+# Family storage
 
-Emilie's research archive: one encrypted 4 TB Btrfs drive at each site, home
-(`gmktec`) and university (`research`), holding the same current files. This
+The household's replicated, versioned file store: one encrypted 4 TB Btrfs
+drive at each site, home (`gmktec`) and university (`research`), holding the
+same current files. Its first contents are Emilie's research archive and
+clusters, and the household's service backups. This
 chart exposes each drive as retained, node-pinned volumes, ships the guard
 that every consumer of a drive runs, synchronizes the drives with Syncthing,
 and keeps each drive's own read-only history with scheduled Btrfs snapshots.
 File sharing and monitoring build on it.
+
+## Logical drives
+
+`diskGroup` names the collection of physical disks backing this installation.
+The commissioned group `primary` has one member per site in `sites`. The
+current workloads and recovery tooling support this group only. Adding
+another group or changing the replica count requires provisioning, placement,
+peer, network policy and recovery work first. A drive cannot silently fall
+back to a different group.
+
+`drives` is the catalog. Each entry describes one independently authorized
+Btrfs subvolume per member, sharing free space with other drives. No size
+reservation is required. For example, a future private collector could use
+this entry after the service access controls are in place.
+
+```yaml
+- id: example-export
+  name: Example
+  path: backups/emilie/example
+  diskGroup: primary
+  owners: [emilie]
+  users: {emilie: ro}
+  services:
+    - {namespace: example, serviceAccount: exporter, site: home, access: rw}
+  writer: home
+  policy: none
+```
+
+- **Identity.** Keep `id` and `path` stable. The ID identifies the Syncthing
+  folder. The path under `data/` identifies the guarded root, folder marker,
+  snapshot schedule and history. Rename the display `name` independently.
+  Roots cannot overlap. The private `state/syncthing` directory is implicit.
+- **Permissions.** Owners are responsible for the drive. They receive no
+  implicit access. Only explicit grants to users or site-specific service
+  accounts authorize access. Omitted grants mean no access. A single-writer
+  drive allows human readers only and service writes only at its writer site.
+- **Enforcement status.** Grants describe intended access. This chart does
+  not yet provision SMB accounts or application mounts from them. CAT-152
+  must enforce human grants in Samba for both live files and history.
+  CAT-170 must independently authorize service requests at deployment and
+  runtime. A ServiceAccount name or Helm request alone cannot authorize a
+  mount. Never give untrusted jobs the disk, the shared data claim, guard
+  credentials, or the ability to create pods in trusted consumer namespaces.
+- **Finder plan.** Emilie mounts Archive, Clusters and Backups separately.
+  Clusters groups independent HPC drives. Backups groups the signed-in
+  person's service drives. Group only compatible permissions. No cross-share
+  copy optimization is required. Nextcloud should use authorized SMB views.
+- **History.** Pick a named policy or `none`. The initializer receives a
+  nonempty policy name even for `none`, so it still creates a subvolume.
+  Disabling history stops capture and pruning and preserves existing points.
+  Scrubbing continues. Preview retention before re-enabling or shortening it.
+- **Replication.** Omit `writer` for two-way sync or choose a single writer
+  site. External collectors and HPC connections run independently. Never
+  infer their remote write permissions from internal replication.
 
 ## Interfaces
 
@@ -14,20 +70,14 @@ File sharing and monitoring build on it.
 | Node (`nodeSelector` `kubernetes.io/hostname`) | `gmktec` | `research` |
 | Talos volume | `archive` (`u-archive`) | `archive` (`u-archive`) |
 | Mount path on the node | `/var/mnt/archive` | `/var/mnt/archive` |
-| Drive claim (top level) | `research-archive-home-drive` | `research-archive-university-drive` |
-| Data claim (`data/` subvolume) | `research-archive-home-data` | `research-archive-university-data` |
+| Drive claim (top level) | `family-storage-home-drive` | `family-storage-university-drive` |
+| Data claim (`data/` subvolume) | `family-storage-home-data` | `family-storage-university-data` |
 | History (drive claim, read-only) | `snapshots/` | `snapshots/` |
 
 - **Ownership:** everything under `data/` belongs to uid `3000`, gid `3000`
   (`owner` in values.yaml) on both drives. Consumers run as that user.
-- **Namespace:** `research-archive`. The claims are namespaced, so consumers
+- **Namespace:** `family-storage`. The claims are namespaced, so consumers
   live in this chart.
-- **Directories:** `directories` in values.yaml is the layout under `data/`.
-  Each entry gets a folder marker. An entry with a `policy` is its own Btrfs
-  subvolume, which makes it a snapshot root (nested where its path says).
-  `sync` and `writer` describe the Syncthing folder. Sync roots and snapshot
-  roots are independent: a directory with a `policy` inside a sync root
-  would be a nested snapshot root in the same Syncthing folder.
 - **Drive claim users:** the guard (read-only), the initializer, the
   snapshot runner (writable, the only one), and history readers such as
   Samba (read-only, `subPath: snapshots/<path>`).
@@ -45,7 +95,7 @@ File sharing and monitoring build on it.
 │   ├── archive/                 subvolume (policy default), sync root, both sites write
 │   │   └── .archive-folder      path=archive
 │   ├── clusters/                subvolume (policy default), sync root, both sites write
-│   │   └── <cluster>/ ...       plain directories, made by collectors or by hand
+│   │   └── <cluster>/ ...       legacy layout pending per-HPC migration
 │   ├── backups/<user>/          plain directory per user
 │   │   └── <service>/           subvolume (policy backups), one writer site
 │   └── state/syncthing/         Syncthing identity, index, API key; never shared
@@ -62,14 +112,14 @@ File sharing and monitoring build on it.
 A consumer of a drive must not write, serve, prune or sync unless the drive
 is the right one, mounted and healthy. Every consumer pod:
 
-1. sets `shareProcessNamespace: true` and `serviceAccountName: research-archive-guard`,
+1. sets `shareProcessNamespace: true` and `serviceAccountName: family-storage-guard`,
 2. adds the guard as its first init container:
-   `{{ include "research-archive.guard" (dict "root" $ "site" "<site>" "folders" (list "<path>" ...)) }}`,
-3. adds `{{ include "research-archive.guardVolumes" "<site>" }}` to its volumes,
+   `{{ include "family-storage.guard" (dict "root" $ "site" "<site>" "folders" (list "<path>" ...)) }}`,
+3. adds `{{ include "family-storage.guardVolumes" "<site>" }}` to its volumes,
 4. mounts the data claim only through a `subPath` for each folder it listed,
 5. defines no liveness probe (readiness probes are fine), so kubelet never
    replaces a frozen process with a fresh one, and
-6. is pinned (by node and by the drive-ready label) with `{{ include "research-archive.placement" (dict "root" $ "site" "<site>") }}`
+6. is pinned (by node and by the drive-ready label) with `{{ include "family-storage.placement" (dict "root" $ "site" "<site>") }}`
    and declares its network path to `kube-apiserver` on 6443.
 
 `templates/guard-test.yaml` is the reference consumer. The snapshot runner
@@ -86,7 +136,7 @@ verified all of the following:
   (`/sys/fs/btrfs/<uuid>`).
 - `.archive-identity` names this site and filesystem.
 - Each listed folder carries a matching `.archive-folder` marker.
-- The site's key in the `research-archive-guard` ConfigMap is `enabled`.
+- The site's key in the `family-storage-guard` ConfigMap is `enabled`.
 
 All of this works with no privileges. The drive is mounted read-only into the
 guard, and no consumer gets raw device access.
@@ -102,7 +152,7 @@ mismatch or a missing marker) it **trips**:
    guard keeps freezing any process that appears in it, including a
    `kubectl exec` session (use a maintenance pod to inspect).
 2. It records `tripped <time>: <reason>` under the site's key in the
-   `research-archive-guard` ConfigMap. It retries until the API server is
+   `family-storage-guard` ConfigMap. It retries until the API server is
    reachable, so a trip during a partition is recorded on reconnection.
 3. Once the trip is recorded, it deletes its own pod (only that instance, by
    UID), keeping consumers frozen until they are killed. Freezing alone would
@@ -125,15 +175,14 @@ without it.
 ## Synchronization
 
 Syncthing keeps the current files of both drives in step. Each site runs one
-Syncthing device (`research-archive-syncthing-<site>`), paired only with the
+Syncthing device (`family-storage-syncthing-<site>`), paired only with the
 other. History is not Syncthing's job: its versioning is off, and each drive's
 snapshots keep earlier versions.
 
 ### Folders
 
-Every entry in `directories` with `sync: bidirectional` or a `writer` is one
-Syncthing folder. Its ID is its path with `/` replaced by `-`, and it stays
-stable as long as the path does.
+Every logical drive is one Syncthing folder. These are the existing IDs,
+preserved when the catalog replaced the old directory list.
 
 | Folder ID | Path | home | university |
 |--|--|--|--|
@@ -144,10 +193,8 @@ stable as long as the path does.
 The service folders today are `backups/emilie/{google,overleaf,zotero,github}`
 and `backups/ben/{google,overleaf,github}`, all written at home.
 
-`clusters` is one folder for every cluster (`wfu/`, `personal/`, made by
-their collectors or by hand inside it, with no values entry). Folders never
-nest: the chart refuses a sync root inside another. A nested policy root
-would stay inside its folder.
+The legacy `clusters` root stays intact pending the per-HPC migration below.
+It has no external connector grants.
 
 Every folder:
 
@@ -216,8 +263,8 @@ The REST API and GUI listen on `127.0.0.1:8384` inside the pod, so only an
 administrator who can port-forward or exec in this namespace reaches them:
 
 ```bash
-kubectl -n research-archive exec deploy/research-archive-syncthing-<site> -c syncthing -- cat /state/home/apikey
-kubectl -n research-archive port-forward deploy/research-archive-syncthing-<site> 8384
+kubectl -n family-storage exec deploy/family-storage-syncthing-<site> -c syncthing -- cat /state/home/apikey
+kubectl -n family-storage port-forward deploy/family-storage-syncthing-<site> 8384
 ```
 
 The configuration is rendered by the chart and installed on every start, so
@@ -254,7 +301,7 @@ which the reporter reads.
 
 ## Snapshots
 
-Each site's `research-archive-snapshots-<site>` runner keeps that drive's
+Each site's `family-storage-snapshots-<site>` runner keeps that drive's
 history: it captures each snapshot root on its policy's schedule, prunes the
 root's points by its policy, and scrubs the filesystem monthly. It is a
 guarded consumer, so it stops with the guard, and it needs no API server,
@@ -264,11 +311,9 @@ and after a restart it catches up.
 
 ### Policy roots and history
 
-A directory with its own `policy` is a snapshot root and its own subvolume.
-An ordinary directory belongs to its nearest configured ancestor and shares
-its history. Btrfs snapshots stop at nested subvolumes, so a root's snapshot
-shows each nested root as an empty directory, and the nested root has its
-own history:
+Each drive with a named schedule has its own history. Ordinary directories
+inherit it. Keep drives separate because Btrfs snapshots stop at nested
+subvolumes. These are the commissioned roots.
 
 | Root | Policy | History |
 |--|--|--|
@@ -276,12 +321,14 @@ own history:
 | `clusters` | default | `snapshots/clusters/clusters.<time>` |
 | `backups/<user>/<service>` | backups | `snapshots/backups/<user>/<service>/<service>.<time>` |
 
-The two policies:
+Available schedules (the first two are active):
 
 | Policy | Capture | Keeps |
 |--|--|--|
 | `default` | hourly | every hour for 3 days, one per day for 90 days, one per month for 2 years (`72h 90d 24m`) |
 | `backups` | daily | one per day for 14 days, one per month for 12 months, one per year for 5 years (`14d 12m 5y`) |
+| `working` | daily | one per day for a week (`7d`) |
+| `archive` | daily | daily for a week, weekly for 26 weeks and monthly for five years (`7d 26w 60m`) |
 
 `<time>` is the capture's UTC time, `YYYYMMDDTHHMMSS+0000`, unique per root.
 Every point is a read-only subvolume: no user, owner or root can write,
@@ -289,11 +336,9 @@ delete or rename inside it. Files keep their owner (`3000:3000`) and modes.
 `snapshots/` and the per-root directories are `root:3000`, mode 0750.
 `snapshots/.incoming` and `maintenance/` are root-only.
 
-To serve history (Samba, Nextcloud), mount the drive claim read-only with
-`subPath: snapshots/<path>` (or `snapshots`), and hide `.incoming`. Never
-mount it writable. Only names matching `<leaf>.<time>+0000` are points; a
-subdirectory beside them is a nested root's history. Nothing else appears
-under `snapshots/`: btrbk only plans and writes no lock or temporary files.
+Samba should mount only each authorized history path read-only with
+`subPath: snapshots/<path>`. Keep `.incoming` inaccessible. Nextcloud
+reads through Samba. Only names matching `<leaf>.<time>+0000` are points.
 If the runner stops between renaming a finished capture into place and
 sealing it, that complete point is writable until the next start seals it;
 a read-only mount covers it.
@@ -317,7 +362,7 @@ pruned, then resumed.
 ### Retention
 
 btrbk plans each root's retention from `btrbk.conf`, which the chart renders
-from `directories` and `policies` as one local-only section per root
+from `drives` and `policies` as one local-only section per root
 (`timestamp_format long-iso`, `preserve_hour_of_day 0`,
 `preserve_day_of_week sunday`). Points nest, as btrbk defines them
 ([btrbk.conf(5)](https://digint.ch/btrbk/doc/btrbk.conf.5.html), "Retention
@@ -332,7 +377,7 @@ policy"):
   before it: `24m` keeps this month's point and the previous 24 months'.
 - a policy may set `keepAll` (for example `24h`) to keep every point since
   the start of the hour that far back before the tiers apply. Otherwise,
-  as for both current policies, the newest point is the minimum kept
+  as for the current policies, the newest point is the minimum kept
   (`snapshot_preserve_min latest`): a root never loses its last point.
 
 The runner, not btrbk, deletes. btrbk matches snapshots by name within a
@@ -415,7 +460,7 @@ After Talos has formatted and mounted a new drive:
    and use the `uuid` of the `dm-*` volume whose parent is the archive
    partition. Set `sites.<site>.filesystemUUID`.
 2. Set `sites.<site>.enabled: true` and `sites.<site>.initialize: <new token>`, then sync.
-3. The `research-archive-init-<site>-<token>` Job refuses a drive that is not
+3. The `family-storage-init-<site>-<token>` Job refuses a drive that is not
    mounted, not the expected filesystem, or not empty. Otherwise it creates
    `data/`, the directories, the folder markers and their ownership, then
    writes `.archive-identity` and enables the site in the latch. Check its
@@ -431,19 +476,44 @@ After Talos has formatted and mounted a new drive:
 3. Record the ID as `syncthing.sites.<site>.deviceID` and sync. With both
    IDs recorded, the sites pair and synchronize.
 
-### Add a directory or a writer
+### Add, retire or move a logical drive
 
-1. Add the entry to `directories`, for a service source with its `writer`
-   and `policy`: `{ path: backups/example, writer: home, policy: default }`.
-2. Set `sites.<site>.extend: <new token>` for every site, then sync. Each
-   Job creates the directory and its marker on its drive, adopting an empty
-   directory without one, and refuses a populated path without its marker.
-   Check the logs, then remove `extend`.
-3. Syncthing restarts with the new folder at both sites: send only at the
-   writer, receive only elsewhere.
+1. Choose an unused ID and path. Check both disks for existing data and
+   history. Never reuse a retired ID or path for unrelated content.
+   Add a drive like the example above without service grants. Check the
+   rendered folder IDs, directions and retention before syncing.
+2. Schedule a maintenance window. Pause clients, jobs, Syncthing and snapshot
+   runners on both sites before extending the layout. Verify they have stopped.
+   The storage claims stay in place. Keep each physical site enabled.
+3. Set a fresh `sites.<site>.extend` token at each site. Verify both Jobs
+   succeed, then remove the tokens. Never use `initialize` on these disks.
+   Confirm subvolumes, markers and ownership before resuming the runners.
+4. Verify convergence, local history where enabled and access controls before
+   granting service access. A collector stages in `.staging` inside its drive,
+   then publishes by rename. Consumers must tolerate partial delivery at the peer.
+5. To retire, revoke access and stop consumers first. After convergence and
+   a verified inventory, remove the entry. This drops sync and snapshot
+   configuration without deleting files or snapshots. Restore the same
+   declaration with writers paused to roll back. Verify both copies before
+   resuming. Treat path, ID or placement changes as data migrations.
 
-The collector writes only to its folder at the writer site, staging under
-`.staging` and publishing by rename.
+### Split the legacy Clusters drive before connecting HPCs
+
+Keep the initial catalog rollout separate from this operation. The catalog
+preserves all nine existing roots. Roll back that rollout by reverting the
+chart and recovery script together, with no filesystem change.
+
+For the later split, confirm the intended HPCs with Emilie. Inventory both
+copies and histories, reconcile any drift, pause all writers and consumers
+as above, then retain the old root offline by removing only its declaration.
+Create sibling paths such as `hpc/wfu` and `hpc/personal` with distinct IDs
+and explicit grants. Never nest them under the old sync root. Use the extend
+procedure above. Copy any approved data from the reconciled original in a
+controlled direction and compare counts and checksums privately. Confirm
+both replicas and a restore before opening Finder or enabling a connector.
+Keep old history available for operator recovery. To roll back, pause again,
+preserve changes on the new roots, reconcile them with the owner, then restore
+the original declaration. Never clear a mount or mirror an empty tree.
 
 ### Move a writer
 
@@ -506,7 +576,7 @@ the unplug are lost: the Btrfs commit window plus the time to trip.
 
 ### Re-enable a tripped site
 
-Read the reason with `kubectl -n research-archive get configmap research-archive-guard -o yaml`.
+Read the reason with `kubectl -n family-storage get configmap family-storage-guard -o yaml`.
 Inspect the drive and its node before doing anything else. For a pulled or
 replaced drive, read the Talos volume status. For I/O or checksum errors,
 read the kernel log and `btrfs device stats`. A replacement drive is a new
@@ -514,13 +584,13 @@ drive: format it and initialize it, and never copy markers onto it. When the
 drive is right:
 
 ```bash
-kubectl -n research-archive patch configmap research-archive-guard \
+kubectl -n family-storage patch configmap family-storage-guard \
   --type merge -p '{"data":{"<site>":"enabled"}}'
 ```
 
 The held replacement pods start within one `guard.interval`. A pod that
 tripped during a partition and could not delete itself is still frozen:
-delete it (`kubectl -n research-archive delete pod <pod>`) so its controller
+delete it (`kubectl -n family-storage delete pod <pod>`) so its controller
 starts a fresh one.
 
 Error counters stay nonzero until reset (`btrfs device stats -z`, from a
@@ -535,9 +605,9 @@ the pod not-ready. Turn it off afterwards.
 ### Inspect snapshots
 
 ```bash
-kubectl -n research-archive exec deploy/research-archive-snapshots-<site> -c snapshots -- \
+kubectl -n family-storage exec deploy/family-storage-snapshots-<site> -c snapshots -- \
   python3 /snapshots/archive_snapshots.py plan      # every root: keep/delete/refused
-kubectl -n research-archive exec deploy/research-archive-snapshots-<site> -c snapshots -- \
+kubectl -n family-storage exec deploy/family-storage-snapshots-<site> -c snapshots -- \
   python3 /snapshots/archive_snapshots.py status    # maintenance/snapshots.json
 ```
 
@@ -553,10 +623,10 @@ other edit. History is read-only, so nothing is ever restored in place.
 
 Edit `policies` or a directory's `policy`, and preview the new retention
 before syncing, because the next capture prunes by it. Render the chart and
-copy the `btrbk.conf` from the `research-archive-snapshots` ConfigMap, then:
+copy the `btrbk.conf` from the `family-storage-snapshots` ConfigMap, then:
 
 ```bash
-kubectl -n research-archive exec -i deploy/research-archive-snapshots-<site> -c snapshots -- \
+kubectl -n family-storage exec -i deploy/family-storage-snapshots-<site> -c snapshots -- \
   sh -c 'cat > /tmp/new.conf && SNAPSHOT_BTRBK_CONFIG=/tmp/new.conf python3 /snapshots/archive_snapshots.py plan' \
   < btrbk.conf
 ```

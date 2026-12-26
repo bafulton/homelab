@@ -106,3 +106,11 @@ endpoint and goes `Ready` as a `homelab.io/location=remote` worker.
 Validate: the goldpinger graph (`goldpinger.catfish-mountain.com`) shows the
 worker healthy to both home nodes, and a pod on it resolves CoreDNS and reaches
 an off-node ClusterIP.
+
+## Public PR plans
+
+The branch planner posts this workspace's PR plans as comments on the public
+repository. Mark any new value that shouldn't be public `sensitive`, and check
+the provider schema: plans print every attribute it doesn't mark sensitive.
+
+The tenancy OCID and the workers' addresses are sensitive.

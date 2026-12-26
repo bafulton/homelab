@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Isolated two-site Syncthing fixtures for the research-archive chart.
+"""Isolated two-site Syncthing fixtures for the family-storage chart.
 
 Runs the chart's own rendered Syncthing configuration, setup script, container
 commands and reporter as two Docker peers ("home" and "university") on a
@@ -63,6 +63,7 @@ class Peers:
     def __init__(self):
         self.tmp = tempfile.mkdtemp(prefix=PREFIX)
         self.values = yaml.safe_load(open(os.path.join(CHART, "values.yaml")))
+        self.directories = self.values["drives"] + [{"path": "state/syncthing"}]
         self.ids = {}
         self.rendered = {}
 
@@ -91,7 +92,7 @@ class Peers:
         """Create data/ as the initializer would: directories, markers, owner."""
         run("docker", "network", "create", "--subnet", SUBNET, NETWORK)
         script = ["set -e"]
-        for entry in self.values["directories"]:
+        for entry in self.directories:
             path = entry["path"]
             script += [f"mkdir -p /vol/{path}",
                        f"printf 'path={path}\\n' > /vol/{path}/.archive-folder",
@@ -111,16 +112,16 @@ class Peers:
         for site in SITES:
             sets += [f"syncthing.sites.{site}.enabled=true",
                      f"syncthing.sites.{site}.deviceID={ids.get(site, '')}"]
-        out = run("helm", "template", "research-archive", CHART, "-n", "research-archive",
+        out = run("helm", "template", "family-storage", CHART, "-n", "family-storage",
                   "--include-crds", *sum((["--set", s] for s in sets), [])).stdout
         docs = [d for d in yaml.safe_load_all(out) if d]
         for site in SITES:
             config = next(d for d in docs if d["kind"] == "ConfigMap"
-                          and d["metadata"]["name"] == f"research-archive-syncthing-{site}")
+                          and d["metadata"]["name"] == f"family-storage-syncthing-{site}")
             deploy = next(d for d in docs if d["kind"] == "Deployment"
-                          and d["metadata"]["name"] == f"research-archive-syncthing-{site}")
+                          and d["metadata"]["name"] == f"family-storage-syncthing-{site}")
             service = next(d for d in docs if d["kind"] == "Service"
-                           and d["metadata"]["name"] == f"research-archive-syncthing-{site}")
+                           and d["metadata"]["name"] == f"family-storage-syncthing-{site}")
             confdir = os.path.join(self.tmp, site, "config")
             os.makedirs(confdir, exist_ok=True)
             for key, text in config["data"].items():
@@ -260,7 +261,7 @@ def scenarios(p):
     # The guard reads every guarded folder's marker as root with only the
     # archive group and no capabilities; Syncthing must not take that away.
     for site in SITES:
-        markers = [f"/vol/{e['path']}/.archive-folder" for e in p.values["directories"]]
+        markers = [f"/vol/{e['path']}/.archive-folder" for e in p.directories]
         proc = run("docker", "run", "--rm", "--user", "0:3000", "--cap-drop", "ALL",
                    "-v", f"{p.volume(site)}:/vol:ro", "python:3.15-alpine", "cat", *markers, check=False)
         record(proc.returncode == 0, f"{site}: the guard can still read every folder marker",
@@ -298,8 +299,8 @@ def scenarios(p):
     record(all(f["versioning"]["type"] == "" and f["maxConflicts"] == -1
                and f["markerName"] == ".archive-folder" for f in folders.values()),
            "every folder: no versioning, unlimited conflicts, archive marker")
-    record(folders["archive"]["type"] == "sendreceive" and folders["backups-clusters"]["type"] == "receiveonly"
-           and folders["backups-google"]["type"] == "sendonly",
+    record(folders["archive"]["type"] == "sendreceive" and folders["clusters"]["type"] == "sendreceive"
+           and folders["backups-emilie-google"]["type"] == "sendonly",
            "home folder types follow directories", ", ".join(f"{k}={v['type']}" for k, v in sorted(folders.items())))
     gui = p.api("home", "/rest/config/gui")
     record(gui["address"] == "127.0.0.1:8384", "management API listens only inside the pod")
@@ -380,28 +381,28 @@ def scenarios(p):
     record(bool(peer_down) and peer_down[0]["level"] == "warn", "reporter flags the disconnected peer")
 
     # One-way folders: a destination edit stays local and shows as drift.
-    p.write("home", "backups/google/export.txt", "v1")
-    record(wait(lambda: p.read("university", "backups/google/export.txt") == "v1", 90) is not None,
+    p.write("home", "backups/emilie/google/export.txt", "v1")
+    record(wait(lambda: p.read("university", "backups/emilie/google/export.txt") == "v1", 90) is not None,
            "one-way: the writer's file reaches the receive-only peer")
-    p.idle("backups-google")
-    p.write("university", "backups/google/export.txt", "tampered")
-    p.write("university", "backups/google/rogue.txt", "rogue")
-    p.scan("university", "backups-google")
-    drift = wait(lambda: p.status("university", "backups-google")["receiveOnlyChangedFiles"] >= 2, 60)
+    p.idle("backups-emilie-google")
+    p.write("university", "backups/emilie/google/export.txt", "tampered")
+    p.write("university", "backups/emilie/google/rogue.txt", "rogue")
+    p.scan("university", "backups-emilie-google")
+    drift = wait(lambda: p.status("university", "backups-emilie-google")["receiveOnlyChangedFiles"] >= 2, 60)
     time.sleep(5)
-    record(bool(drift) and p.read("home", "backups/google/export.txt") == "v1"
-           and p.read("home", "backups/google/rogue.txt") is None,
+    record(bool(drift) and p.read("home", "backups/emilie/google/export.txt") == "v1"
+           and p.read("home", "backups/emilie/google/rogue.txt") is None,
            "one-way: an unauthorized destination edit stays local")
     rep = wait(lambda: [l for l in p.reporter_lines("university")
-                        if l.get("folder") == "backups-google" and l.get("localChangedFiles", 0) >= 2], 60)
+                        if l.get("folder") == "backups-emilie-google" and l.get("localChangedFiles", 0) >= 2], 60)
     record(bool(rep) and rep[-1]["level"] == "warn", "one-way: reporter emits drift evidence",
            f"localChangedFiles={rep[-1]['localChangedFiles']}" if rep else "")
-    p.write("home", "backups/google/export.txt", "v2")
+    p.write("home", "backups/emilie/google/export.txt", "v2")
     time.sleep(30)
-    after = {"university copy": p.read("university", "backups/google/export.txt"),
-             "rogue kept": p.read("university", "backups/google/rogue.txt") is not None,
-             "drift": p.status("university", "backups-google")["receiveOnlyChangedFiles"],
-             "writer needs": p.status("home", "backups-google")["needTotalItems"]}
+    after = {"university copy": p.read("university", "backups/emilie/google/export.txt"),
+             "rogue kept": p.read("university", "backups/emilie/google/rogue.txt") is not None,
+             "drift": p.status("university", "backups-emilie-google")["receiveOnlyChangedFiles"],
+             "writer needs": p.status("home", "backups-emilie-google")["needTotalItems"]}
     record(after["rogue kept"] and after["drift"] >= 1, "one-way: drift is held, never reverted automatically",
            json.dumps(after))
 

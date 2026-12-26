@@ -318,15 +318,28 @@ class Guard:
         self.ready = os.path.join(cfg.state_dir, "ready")
         self.tripped = os.path.join(cfg.state_dir, "tripped")
 
+    def drive_problems(self):
+        try:
+            return check(self.cfg)
+        except Exception as exc:
+            # A sidecar crash leaves already-running consumers unsupervised.
+            # Avoid putting paths or marker contents in the shared latch.
+            return [f"drive check failed ({type(exc).__name__})"]
+
     def startup(self):
         """Block until the drive is healthy and the site is enabled."""
         while True:
             if os.path.exists(self.tripped):
                 return False
-            problems = check(self.cfg)
-            # A pod that already passed startup keeps running through a
-            # sidecar restart without the API; a new pod needs it.
-            if not problems and not os.path.exists(self.ready):
+            problems = self.drive_problems()
+            # After a sidecar restart consumers can already be writing.
+            # A failed check must freeze them, even without the API.
+            if os.path.exists(self.ready):
+                if problems:
+                    self.trip(problems)
+                    return False
+                return True
+            if not problems:
                 try:
                     state = self.cluster.state()
                 except Exception as e:  # noqa: BLE001 - fail closed on any error
@@ -385,7 +398,7 @@ class Guard:
 
     def monitor(self, rounds=None):
         while rounds is None or rounds > 0:
-            problems = check(self.cfg)
+            problems = self.drive_problems()
             if problems:
                 self.trip(problems)
                 return False

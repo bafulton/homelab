@@ -158,13 +158,22 @@ def strip_staging(top):
     """Remove every .staging directory below top, a writable snapshot.
     Never follows symlinks."""
     removed = 0
-    for current, dirs, _ in os.walk(top, followlinks=False):
-        if STAGING in dirs:
-            target = os.path.join(current, STAGING)
-            if not os.path.islink(target):
-                shutil.rmtree(target)
-                removed += 1
-            dirs.remove(STAGING)
+    # os.walk can silently skip unreadable directories and failed type
+    # checks. Either makes the snapshot unsafe to publish.
+    pending = [top]
+    try:
+        while pending:
+            with os.scandir(pending.pop()) as entries:
+                for entry in entries:
+                    if not entry.is_dir(follow_symlinks=False):
+                        continue
+                    if entry.name == STAGING:
+                        shutil.rmtree(entry.path)
+                        removed += 1
+                    else:
+                        pending.append(entry.path)
+    except OSError as exc:
+        raise CaptureError(f"staging scan failed (errno {exc.errno})") from exc
     return removed
 
 

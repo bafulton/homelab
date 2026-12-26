@@ -72,8 +72,9 @@ names network-access's `home-node-tailnet` peer beside them:
 Hubble keeps only a short in-memory window of flows on each node, so drops
 are also counted: each agent exports `hubble_drop_total` by reason and by
 source and destination namespace (or identity, such as `world`), and SigNoz
-scrapes it. The **Network Policy Drops** alert fires when any traffic is
-dropped for lack of a policy, naming both sides. Each drop is also logged in
+scrapes it. The **Network Policy Drops** alert fires when traffic keeps
+being dropped for lack of a policy for 15 minutes, naming both sides. A
+single burst that stops on its own does not fire it. Each drop is also logged in
 full by the agent that dropped it, so the exact pods and ports stay findable
 in SigNoz's logs (the `cilium-agent` container in `kube-system`, lines
 containing `POLICY_DENIED`) after Hubble's window has moved on. While a drop

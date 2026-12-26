@@ -1,16 +1,16 @@
 {{/* Names of the enabled sites, as a JSON list. */}}
-{{- define "research-archive.enabledSites" -}}
+{{- define "family-storage.enabledSites" -}}
 {{- $sites := list -}}
 {{- range $name, $site := .Values.sites -}}
 {{- if $site.enabled -}}
 {{- if not (regexMatch "^[a-z][a-z0-9-]*$" $name) -}}
-{{- fail (printf "research-archive: site name %q must be a DNS label" $name) -}}
+{{- fail (printf "family-storage: site name %q must be a DNS label" $name) -}}
 {{- end -}}
 {{- if not $site.node -}}
-{{- fail (printf "research-archive: sites.%s.node is required" $name) -}}
+{{- fail (printf "family-storage: sites.%s.node is required" $name) -}}
 {{- end -}}
 {{- if not (regexMatch "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$" (toString $site.filesystemUUID)) -}}
-{{- fail (printf "research-archive: sites.%s.filesystemUUID must be the drive's lowercase Btrfs UUID before the site is enabled" $name) -}}
+{{- fail (printf "family-storage: sites.%s.filesystemUUID must be the drive's lowercase Btrfs UUID before the site is enabled" $name) -}}
 {{- end -}}
 {{- $sites = append $sites $name -}}
 {{- end -}}
@@ -19,14 +19,14 @@
 {{- end -}}
 
 {{/* Where Talos mounts each archive drive. */}}
-{{- define "research-archive.mountPath" -}}{{ required "research-archive: mountPath is required" .Values.mountPath }}{{- end -}}
+{{- define "family-storage.mountPath" -}}{{ required "family-storage: mountPath is required" .Values.mountPath }}{{- end -}}
 
 {{/* Claim names for a site. Input: the site name. */}}
-{{- define "research-archive.driveClaim" -}}research-archive-{{ . }}-drive{{- end -}}
-{{- define "research-archive.dataClaim" -}}research-archive-{{ . }}-data{{- end -}}
+{{- define "family-storage.driveClaim" -}}family-storage-{{ . }}-drive{{- end -}}
+{{- define "family-storage.dataClaim" -}}family-storage-{{ . }}-data{{- end -}}
 
 {{/* The guard's ConfigMap: each site's latch ("enabled" or "tripped ..."). */}}
-{{- define "research-archive.latchConfigMap" -}}research-archive-guard{{- end -}}
+{{- define "family-storage.latchConfigMap" -}}family-storage-guard{{- end -}}
 
 {{/*
 Pin a pod to a site's node and keep it there through a partition from the
@@ -36,7 +36,7 @@ pod that mounts the drive: talos/scripts/recover-archive-drive.sh removes it
 while a replugged drive is reopened, so no pod can hold the dead mount.
 Input: dict with root (the chart context) and site (its name).
 */}}
-{{- define "research-archive.placement" -}}
+{{- define "family-storage.placement" -}}
 {{- $site := index .root.Values.sites .site -}}
 {{- with .root.Values.priorityClassName }}
 priorityClassName: {{ . }}
@@ -56,19 +56,19 @@ tolerations:
 {{/*
 The guard sidecar, for a consumer pod's initContainers. The pod must also set
 shareProcessNamespace: true, use the guard ServiceAccount, and include the
-volumes from research-archive.guardVolumes. Consumers mount the data claim
+volumes from family-storage.guardVolumes. Consumers mount the data claim
 with a subPath for each folder they use, and list those folders here.
 Input: dict with root (the chart context), site (its name) and folders (the
-directory paths, as in .Values.directories, that the pod mounts).
+directory paths, as initialized on disk, that the pod mounts).
 */}}
-{{- define "research-archive.guard" -}}
+{{- define "family-storage.guard" -}}
 {{- $root := .root -}}
 {{- $site := index $root.Values.sites .site -}}
 {{- $known := list -}}
-{{- range $root.Values.directories }}{{ $known = append $known .path }}{{ end -}}
+{{- range include "family-storage.directories" $root | fromJsonArray }}{{ $known = append $known .path }}{{ end -}}
 {{- range .folders }}
 {{- if not (has . $known) }}
-{{- fail (printf "research-archive: guarded folder %q is not in .Values.directories" .) }}
+{{- fail (printf "family-storage: guarded folder %q is not declared" .) }}
 {{- end }}
 {{- end }}
 - name: archive-guard
@@ -83,7 +83,7 @@ directory paths, as in .Values.directories, that the pod mounts).
     - { name: ARCHIVE_FOLDERS, value: {{ join "," .folders | quote }} }
     - { name: ARCHIVE_DRIVE_ROOT, value: /archive/drive }
     - { name: ARCHIVE_STATE_DIR, value: /run/archive-guard }
-    - { name: ARCHIVE_GUARD_CONFIGMAP, value: {{ include "research-archive.latchConfigMap" $root }} }
+    - { name: ARCHIVE_GUARD_CONFIGMAP, value: {{ include "family-storage.latchConfigMap" $root }} }
     - name: ARCHIVE_NAMESPACE
       valueFrom: { fieldRef: { fieldPath: metadata.namespace } }
     - name: ARCHIVE_POD_NAME
@@ -126,16 +126,16 @@ directory paths, as in .Values.directories, that the pod mounts).
 {{- end -}}
 
 {{/* The guard's volumes. Input: the site name; consumers add the data claim. */}}
-{{- define "research-archive.guardVolumes" -}}
+{{- define "family-storage.guardVolumes" -}}
 - name: archive-guard-script
   configMap:
-    name: research-archive-guard-script
+    name: family-storage-guard-script
 - name: archive-guard-state
   emptyDir:
     medium: Memory
     sizeLimit: 1Mi
 - name: archive-drive
   persistentVolumeClaim:
-    claimName: {{ include "research-archive.driveClaim" . }}
+    claimName: {{ include "family-storage.driveClaim" . }}
     readOnly: true
 {{- end -}}

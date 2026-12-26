@@ -86,7 +86,8 @@ resource "kubernetes_secret_v1_data" "accounts" {
     namespace = var.namespace
   }
 
-  data          = merge({ passwd = local.passwd, group = local.group }, local.keys)
+  # The provider doesn't mark Secret data sensitive, and plans are public.
+  data          = sensitive(merge({ passwd = local.passwd, group = local.group }, local.keys))
   field_manager = "opentofu-slurm-accounts"
   force         = true
 

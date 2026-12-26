@@ -1,6 +1,6 @@
 # btrbk: the research archive's snapshot runner. btrbk plans snapshot
 # retention, btrfs-progs creates, deletes and scrubs, and python3 runs the
-# chart's runner script (kubernetes/apps/research-archive/files/), which the
+# chart's runner script (kubernetes/apps/family-storage/files/), which the
 # chart mounts from a ConfigMap. Baking the tools in keeps the runner
 # independent of Alpine's CDN at pod start (images/README.md), which matters
 # most during a partition from home, when snapshots must keep running.

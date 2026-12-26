@@ -6,7 +6,8 @@ Images built from this repo and published to GHCR by
 | Image | Contents | Used by |
 |-------|----------|---------|
 | `homelab-toolbox` | alpine + `curl`, `jq`, `git`, `kubectl`, `iproute2` | node-health, signoz dashboard-sync, cluster-maintenance, subnet-route-steering |
-| `btrbk` | alpine + `btrbk`, `btrfs-progs`, GNU `coreutils`, `python3` | research-archive (snapshot runner) |
+| `btrbk` | alpine + `btrbk`, `btrfs-progs`, GNU `coreutils`, `python3` | family-storage (snapshot runner) |
+| `samba` | alpine + `samba` (with the `fruit`, `streams_xattr` and `catia` modules) and its admin tools | family-storage (file sharing) |
 | `mdns-advertiser` | python + `zeroconf`, `kubernetes` + `advertiser.py` | mdns-advertiser |
 | `geyser-standalone` | Java 25 JRE + a pinned Geyser Standalone build | minecraft-gateway |
 | `game-ports` | python + `kubernetes` + `game_ports.py` | game-ports |

@@ -1,6 +1,7 @@
 variable "compartment_ocid" {
   description = "Compartment for the worker's instance and network."
   type        = string
+  sensitive   = true
 }
 
 variable "name" {

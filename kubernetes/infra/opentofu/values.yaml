@@ -16,15 +16,20 @@ honorNulls: true
 workspaces:
   - name: cloudflare
     path: ./opentofu/cloudflare
+    publicPlan: true
     spec:
       dependsOn:
         - name: oci-forwarder
+        - name: cloudflare-tunnel
       readInputsFromSecrets:
         - name: oci-forwarder-outputs
           as: edge
+        - name: cloudflare-tunnel-outputs
+          as: tunnel
       values:
         public_ip: '${{ .edge.public_ip }}'
         game_count: '${{ len .edge.game_subdomains }}'
+        tunnel_id: '${{ .tunnel.tunnel_id }}'
       varsFrom:
         - kind: Secret
           name: oci-forwarder-outputs
@@ -34,8 +39,21 @@ workspaces:
           envFrom:
             - secretRef:
                 name: cloudflare-credentials
+  # Private: the tunnel's plans would print its connectors' origin addresses.
+  - name: cloudflare-tunnel
+    path: ./opentofu/cloudflare-tunnel
+    spec:
+      writeOutputsToSecret:
+        name: cloudflare-tunnel-outputs
+        outputs: [tunnel_id]
+      runnerPodTemplate:
+        spec:
+          envFrom:
+            - secretRef:
+                name: cloudflare-credentials
   - name: oci-forwarder
     path: ./opentofu/oci-forwarder
+    publicPlan: true
     spec:
       varsFrom:
         - kind: Secret
@@ -56,6 +74,7 @@ workspaces:
                 name: oci-forwarder-credentials
   - name: oci-node
     path: ./opentofu/oci-node
+    publicPlan: true
     spec:
       varsFrom:
         - kind: Secret
@@ -84,6 +103,7 @@ workspaces:
                 name: pocket-id-credentials
   - name: slurm-accounts
     path: ./opentofu/slurm-accounts
+    publicPlan: true
     spec:
       # Accounts, starter keys and revocations reach the login node within
       # one interval.
@@ -373,7 +393,8 @@ bitwarden-secret:
 # series per Terraform and GitRepository object, labeled with its Ready status.
 # The controller's runs are minutes apart, so a single failed run fires: a
 # failed plan or apply is worth hearing about even if the retry succeeds.
-# Branch planner objects are left out; a PR's failing plan shows on the PR.
+# Branch planner objects are left out: PR plans never apply, and a failed one
+# shows as a missing plan comment (see README.md).
 # So is DependencyNotReady: a workspace reports Ready=False while a workspace
 # it depends on (cloudflare on oci-forwarder) is mid-run, which happens on
 # every new revision. A dependency that is really failing fires on its own.

@@ -5,24 +5,22 @@ filesystem, with no API server, controller or network once it is running.
 It is the only process with Btrfs administration rights (CAP_SYS_ADMIN for
 subvolume deletion, listing and scrub). See README.md ("Snapshots").
 */ -}}
-{{- $sites := include "research-archive.snapshotSites" . | fromJsonArray }}
+{{- $sites := include "family-storage.snapshotSites" . | fromJsonArray }}
 {{- if $sites }}
-{{- $roots := include "research-archive.snapshotRoots" . | fromJsonArray }}
-{{- if not $roots }}
-{{- fail "research-archive: snapshots need at least one directory with a policy" }}
-{{- end }}
+{{- $roots := include "family-storage.snapshotRoots" . | fromJsonArray }}
+{{- /* With all history disabled the runner still scrubs the disk. */}}
 {{- $folders := list }}
 {{- range $roots }}{{ $folders = append $folders .path }}{{ end }}
 ---
 apiVersion: v1
 kind: ConfigMap
 metadata:
-  name: research-archive-snapshots
+  name: family-storage-snapshots
 data:
   archive_snapshots.py: |
 {{ .Files.Get "files/archive_snapshots.py" | indent 4 }}
   btrbk.conf: |
-{{ include "research-archive.btrbkConfig" $roots | indent 4 }}
+{{ include "family-storage.btrbkConfig" $roots | indent 4 }}
   roots.json: |
     {{- toPrettyJson $roots | nindent 4 }}
 {{- range $name := $sites }}
@@ -31,7 +29,7 @@ data:
 apiVersion: apps/v1
 kind: Deployment
 metadata:
-  name: research-archive-snapshots-{{ $name }}
+  name: family-storage-snapshots-{{ $name }}
   labels:
     archive.homelab.io/site: {{ $name }}
 spec:
@@ -41,23 +39,23 @@ spec:
     type: Recreate
   selector:
     matchLabels:
-      app.kubernetes.io/name: research-archive-snapshots
+      app.kubernetes.io/name: family-storage-snapshots
       archive.homelab.io/site: {{ $name }}
   template:
     metadata:
       labels:
-        app.kubernetes.io/name: research-archive-snapshots
+        app.kubernetes.io/name: family-storage-snapshots
         archive.homelab.io/site: {{ $name }}
       annotations:
-        checksum/config: {{ printf "%s%s" (include "research-archive.btrbkConfig" $roots) ($.Files.Get "files/archive_snapshots.py") | sha256sum }}
+        checksum/config: {{ printf "%s%s" (include "family-storage.btrbkConfig" $roots) ($.Files.Get "files/archive_snapshots.py") | sha256sum }}
     spec:
-      serviceAccountName: research-archive-guard
+      serviceAccountName: family-storage-guard
       shareProcessNamespace: true
       # Long enough to pause a running scrub, which saves its progress.
       terminationGracePeriodSeconds: 60
-      {{- include "research-archive.placement" (dict "root" $ "site" $name) | nindent 6 }}
+      {{- include "family-storage.placement" (dict "root" $ "site" $name) | nindent 6 }}
       initContainers:
-        {{- include "research-archive.guard" (dict "root" $ "site" $name "folders" $folders) | nindent 8 }}
+        {{- include "family-storage.guard" (dict "root" $ "site" $name "folders" $folders) | nindent 8 }}
       containers:
         - name: snapshots
           image: "{{ $.Values.snapshots.image.repository }}:{{ $.Values.snapshots.image.tag }}"
@@ -70,8 +68,8 @@ spec:
             - { name: ARCHIVE_GUARD_MODULE, value: /guard }
             - { name: SNAPSHOT_ROOTS, value: /etc/archive-snapshots/roots.json }
             - { name: SNAPSHOT_BTRBK_CONFIG, value: /etc/archive-snapshots/btrbk.conf }
-            - { name: SNAPSHOT_SCRUB_INTERVAL, value: {{ include "research-archive.seconds" (dict "value" $.Values.snapshots.scrub.interval "what" "snapshots.scrub.interval") | quote }} }
-            - { name: SNAPSHOT_SCRUB_RETRY, value: {{ include "research-archive.seconds" (dict "value" $.Values.snapshots.scrub.retry "what" "snapshots.scrub.retry") | quote }} }
+            - { name: SNAPSHOT_SCRUB_INTERVAL, value: {{ include "family-storage.seconds" (dict "value" $.Values.snapshots.scrub.interval "what" "snapshots.scrub.interval") | quote }} }
+            - { name: SNAPSHOT_SCRUB_RETRY, value: {{ include "family-storage.seconds" (dict "value" $.Values.snapshots.scrub.retry "what" "snapshots.scrub.retry") | quote }} }
             - { name: SNAPSHOT_HEARTBEAT, value: "300" }
             - { name: TZ, value: UTC }
             - { name: PYTHONDONTWRITEBYTECODE, value: "1" }
@@ -101,20 +99,20 @@ spec:
             - { name: archive-drive-maintenance, mountPath: /archive/drive }
             - { name: tmp, mountPath: /tmp }
       volumes:
-        {{- include "research-archive.guardVolumes" $name | nindent 8 }}
+        {{- include "family-storage.guardVolumes" $name | nindent 8 }}
         # The drive's top level, writable: snapshots/ and maintenance/ are
         # outside data/. Only this container mounts it so.
         - name: archive-drive-maintenance
           persistentVolumeClaim:
-            claimName: {{ include "research-archive.driveClaim" $name }}
+            claimName: {{ include "family-storage.driveClaim" $name }}
         - name: snapshots-script
           configMap:
-            name: research-archive-snapshots
+            name: family-storage-snapshots
             items:
               - { key: archive_snapshots.py, path: archive_snapshots.py }
         - name: snapshots-config
           configMap:
-            name: research-archive-snapshots
+            name: family-storage-snapshots
             items:
               - { key: btrbk.conf, path: btrbk.conf }
               - { key: roots.json, path: roots.json }
