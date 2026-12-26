@@ -286,8 +286,27 @@ at least every 5 minutes as the site's heartbeat. It only reads.
 | folder | `needFiles`, `needDeletes`, `needBytes` | Backlog still to receive |
 | folder | `globalFiles`, `globalBytes` | Size of the folder's current files |
 | folder | `localChangedFiles`, `localChangedDeletes`, `localChangedBytes` | Receive-only drift: local edits held at this site and never sent |
-| folder | `conflicts` | Conflict copies in a send-receive folder, counted hourly |
+| folder | `needTotalItems`, `localChangedItems` | Pending work and receive-only drift including directories and symlinks |
+| folder | `conflicts`, `conflictScanUnix` | Count and time of the last complete hourly conflict walk in a send-receive folder |
+| folder | `conflictScanIncomplete` | An unreadable subtree interrupted the latest walk. Treat the count as unknown until a complete scan |
 | peer | `peer`, `peerDevice`, `connected`, `address`, `startedAt` | The other site's connection |
+
+Only the SigNoz scraper is admitted on the reporter's TCP 9090. Its
+`/metrics` response contains `family_storage_*` gauges by site and drive ID.
+The reporter reads the local API once per minute. Scrapes reuse that sample.
+
+Before switching sites, check both `sync_observed_seconds` timestamps and
+`peers_connected`. Missing observations, samples over 15 minutes old or
+incomplete conflict walks mean status is unknown. Check `sync_problem`,
+`sync_busy`, `pending_items` and `pending_bytes` at both ends. Even zero
+backlog covers only scanned changes. Close writers, verify the destination
+and eject the old mount before reconnecting.
+
+A sync warning calls for the reporter log on that site's Syncthing pod.
+Keep competing copies and investigate drift before reverting anything.
+For an unavailable deployment, check the disk guard and node first.
+For space warnings, check free space at both sites before importing more
+data. Each site keeps its own snapshot history.
 
 Syncthing's own [metrics](https://docs.syncthing.net/users/metrics.html)
 are on the same private listener at `/metrics`, with the API key:

@@ -77,6 +77,8 @@ spec:
         archive.homelab.io/site: {{ $name }}
       annotations:
         checksum/config: {{ $config | sha256sum }}
+        prometheus.io/scrape: "true"
+        prometheus.io/port: "9090"
         checksum/reporter: {{ $.Files.Get "files/syncthing_reporter.py" | sha256sum }}
     spec:
       serviceAccountName: family-storage-guard
@@ -150,6 +152,7 @@ spec:
             - { name: FOLDERS, value: {{ $folders | toJson | quote }} }
             - name: PEERS
               value: {{ $peers | toJson | quote }}
+            - { name: METRICS_PORT, value: "9090" }
             - { name: INTERVAL, value: {{ $.Values.syncthing.reporter.interval | quote }} }
             - { name: CONFLICT_SCAN_INTERVAL, value: {{ $.Values.syncthing.reporter.conflictScanInterval | quote }} }
             - { name: PYTHONDONTWRITEBYTECODE, value: "1" }

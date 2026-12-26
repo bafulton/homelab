@@ -19,6 +19,8 @@ HEARTBEAT seconds, so a silent site is distinguishable from a quiet one.
 Fields are described in the chart README ("Monitoring interfaces").
 """
 import datetime
+import http.server
+import threading
 import json
 import os
 import time
@@ -44,7 +46,7 @@ def get(path, key):
 
 
 def count_conflicts(root):
-    """Conflict copies under root. Reads names only; skips what it can't read."""
+    """Conflict copies under root. An incomplete scan cannot clear a conflict."""
     count = 0
     stack = [root]
     while stack:
@@ -56,11 +58,11 @@ def count_conflicts(root):
                     if entry.is_dir(follow_symlinks=False):
                         stack.append(entry.path)
         except OSError:
-            continue
+            return None
     return count
 
 
-def folder_report(site, folder, status, errors, conflicts):
+def folder_report(site, folder, status, errors, scan):
     mode = folder["modes"][site]
     fields = {
         "site": site,
@@ -71,6 +73,8 @@ def folder_report(site, folder, status, errors, conflicts):
         "error": status.get("error", ""),
         "watchError": status.get("watchError", ""),
         "pullErrors": len(errors),
+        "needTotalItems": status.get("needTotalItems"),
+        "localChangedItems": status.get("receiveOnlyTotalItems"),
         "needFiles": status.get("needFiles", 0),
         "needDeletes": status.get("needDeletes", 0),
         "needBytes": status.get("needBytes", 0),
@@ -80,11 +84,63 @@ def folder_report(site, folder, status, errors, conflicts):
         "localChangedDeletes": status.get("receiveOnlyChangedDeletes", 0),
         "localChangedBytes": status.get("receiveOnlyChangedBytes", 0),
     }
-    if conflicts is not None:
-        fields["conflicts"] = conflicts
-    warn = (fields["error"] or fields["pullErrors"] or conflicts
+    if scan is not None:
+        fields.update(scan)
+    warn = (fields["error"] or fields["watchError"] or fields["pullErrors"]
+            or fields["state"] == "error" or fields.get("conflicts")
+            or fields.get("conflictScanIncomplete") or fields["localChangedItems"]
             or fields["localChangedFiles"] or fields["localChangedDeletes"])
     return fields, "warn" if warn else "info"
+
+
+class Metrics(http.server.BaseHTTPRequestHandler):
+    """Serve only a precomputed, bounded set of gauges. No REST proxy."""
+    payload = b""
+
+    def log_message(self, *args):
+        pass
+
+    def do_GET(self):
+        if self.path != "/metrics" or not self.payload:
+            self.send_error(404 if self.path != "/metrics" else 503)
+            return
+        body = self.payload
+        self.send_response(200)
+        self.send_header("Content-Type", "text/plain; version=0.0.4")
+        self.send_header("Content-Length", str(len(body)))
+        self.end_headers()
+        self.wfile.write(body)
+
+
+def publish(site, observed, lines, expected_peers):
+    samples = []
+
+    def gauge(name, value, drive=None):
+        if value is None:
+            return
+        labels = f'site="{site}"'
+        if drive:
+            labels += f',drive="{drive}"'
+        samples.append(f"family_storage_{name}{{{labels}}} {int(value)}")
+
+    gauge("sync_observed_seconds", observed)
+    connected = 0
+    for _, msg, level, fields, _ in lines:
+        if msg == "syncthing peer":
+            connected += int(fields["connected"])
+            continue
+        drive = fields["folder"]
+        gauge("sync_problem", level == "warn", drive)
+        gauge("sync_busy", fields["state"] != "idle", drive)
+        gauge("pending_items", fields["needTotalItems"], drive)
+        gauge("pending_bytes", fields["needBytes"], drive)
+        gauge("drift_items", fields["localChangedItems"], drive)
+        gauge("conflicts", fields.get("conflicts"), drive)
+        gauge("conflict_scan_incomplete", fields.get("conflictScanIncomplete"), drive)
+        gauge("conflict_scan_seconds", fields.get("conflictScanUnix"), drive)
+    if expected_peers:
+        gauge("peers_connected", connected == expected_peers)
+    Metrics.payload = ("\n".join(samples) + "\n").encode()
 
 
 def main():
@@ -94,7 +150,11 @@ def main():
     scan_every = float(os.environ.get("CONFLICT_SCAN_INTERVAL", "3600"))
     heartbeat = float(os.environ.get("HEARTBEAT", "300"))
 
-    conflicts = {}       # folder id -> count, for send-receive folders
+    if os.environ.get("METRICS_PORT"):
+        server = http.server.ThreadingHTTPServer(("", int(os.environ["METRICS_PORT"])), Metrics)
+        threading.Thread(target=server.serve_forever, daemon=True).start()
+    expected_peers = len(json.loads(os.environ.get("PEERS", "[]")))
+    conflicts = {}
     last_scan = 0.0
     last_sent = {}       # line key -> (alerting fields, time sent)
     while True:
@@ -104,6 +164,7 @@ def main():
             devices = {d["deviceID"]: d["name"] for d in get("/rest/config/devices", key)}
             me = get("/rest/system/status", key)["myID"]
             connections = get("/rest/system/connections", key).get("connections", {})
+            observed = int(time.time())
             statuses = {f["id"]: (get(f"/rest/db/status?folder={f['id']}", key),
                                   get(f"/rest/folder/errors?folder={f['id']}", key).get("errors") or [])
                         for f in folders}
@@ -116,17 +177,21 @@ def main():
         if now - last_scan >= scan_every or not last_scan:
             for f in folders:
                 if f["modes"][site] == "sendreceive":
-                    conflicts[f["id"]] = count_conflicts(os.path.join(DATA, f["path"]))
+                    scan = conflicts.setdefault(f["id"], {})
+                    count = count_conflicts(os.path.join(DATA, f["path"]))
+                    scan["conflictScanIncomplete"] = count is None
+                    if count is not None:
+                        scan.update(conflicts=count, conflictScanUnix=int(time.time()))
             last_scan = now
 
         lines = []
         for f in folders:
             status, errors = statuses[f["id"]]
             fields, level = folder_report(site, f, status, errors, conflicts.get(f["id"]))
-            alerting = (level, fields["state"] == "error", fields["error"], fields["watchError"],
+            alerting = (level, fields["state"], fields["error"], fields["watchError"],
                         fields["pullErrors"],
                         fields["localChangedFiles"], fields["localChangedDeletes"],
-                        fields.get("conflicts"))
+                        fields.get("conflicts"), fields.get("conflictScanIncomplete"))
             lines.append(("folder:" + f["id"], "syncthing folder", level, fields, alerting))
         for device, name in devices.items():
             if device == me:
@@ -138,6 +203,7 @@ def main():
             level = "info" if connected else "warn"
             lines.append(("peer:" + device, "syncthing peer", level, fields, (level,)))
 
+        publish(site, observed, lines, expected_peers)
         for key_, msg, level, fields, alerting in lines:
             previous = last_sent.get(key_)
             if previous is None or previous[0] != alerting or now - previous[1] >= heartbeat:

@@ -295,8 +295,7 @@ bitwarden-secret:
 # state in the guard ConfigMap through the API server.
 network-access:
   workloads:
-    # Each site's Syncthing dials the other on 22000, the only path between
-    # sites.
+    # The collector reads only the reporter gauges, never the Syncthing API.
     syncthing-home:
       selector:
         app.kubernetes.io/name: family-storage-syncthing
@@ -304,6 +303,8 @@ network-access:
       ingress:
         - from: [syncthing-university]
           ports: [22000]
+        - from: [metrics]
+          ports: [9090]
       egress:
         - to: [kube-apiserver]
           ports: [6443]
@@ -316,6 +317,8 @@ network-access:
       ingress:
         - from: [syncthing-home]
           ports: [22000]
+        - from: [metrics]
+          ports: [9090]
       egress:
         - to: [kube-apiserver]
           ports: [6443]
@@ -380,3 +383,48 @@ network-access:
 guardTestImage:
   repository: busybox
   tag: "1.38.0"
+
+signoz-alerts:
+  alerts:
+    - name: Family Storage Unavailable
+      description: Check the named deployment and its disk guard before restarting any storage consumer.
+      type: promql
+      query: 'max by (namespace, deployment) (kube_deployment_status_replicas_available{namespace="family-storage",deployment=~"family-storage-(samba|syncthing|snapshots)-.*"})'
+      legend: "{{deployment}}"
+      for: 15m0s
+      op: "<"
+      threshold: 1
+    - name: Family Storage Sync Problem
+      description: Check reporter logs for conflicts, incomplete scans, watcher or pull errors and backup drift. Preserve competing copies.
+      type: promql
+      query: 'max by (site, drive) (family_storage_sync_problem)'
+      legend: "{{site}} {{drive}}"
+      for: 5m0s
+      op: ">"
+      threshold: 0
+    - name: Family Storage Peer Disconnected
+      description: Check both nodes and the peer link before switching Finder sites.
+      type: promql
+      query: 'max by (site) (family_storage_peers_connected)'
+      legend: "{{site}}"
+      for: 6h0m0s
+      op: "<"
+      threshold: 1
+    - name: Family Storage Sync Stale
+      description: A running reporter has no recent Syncthing observation. Treat replica status as unknown.
+      type: promql
+      query: 'time() - max by (site) (family_storage_sync_observed_seconds)'
+      legend: "{{site}}"
+      op: ">"
+      threshold: 900
+    # The cluster-wide Data Drive Almost Full rule already covers 90%.
+    - name: Family Storage Space Warning
+      description: Check history and pending transfers on this node before starting a large import.
+      type: promql
+      query: >-
+        100 * sum by ("k8s.node.name") ({"system.filesystem.usage",mountpoint="/var/mnt/archive",state="used"})
+        / sum by ("k8s.node.name") ({"system.filesystem.usage",mountpoint="/var/mnt/archive",state=~"used|free"})
+      legend: "{{k8s.node.name}}"
+      for: 15m0s
+      op: ">"
+      threshold: 80
