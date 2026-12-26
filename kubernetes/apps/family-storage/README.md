@@ -21,7 +21,7 @@ back to a different group.
 `drives` is the catalog. Each entry describes one independently authorized
 Btrfs subvolume per member, sharing free space with other drives. No size
 reservation is required. For example, a future private collector could use
-this entry after the service access controls are in place.
+this entry after provisioning the drive.
 
 ```yaml
 - id: example-export
@@ -47,10 +47,9 @@ this entry after the service access controls are in place.
 - **Application access.** SMB is the sole external file interface. Only
   storage components mount the disk claims. A service grant creates a dedicated SMB
   login for one drive at one site. Grant network access separately. Never hand an integration the
-  storage PVCs, guard credentials or a person's password. A service that
-  needs staging will need a private SMB view because human shares veto
-  `.staging`.
-- **Finder plan.** Emilie mounts Archive, Clusters and Backups separately.
+  storage PVCs, guard credentials or a person's password. Only the designated publisher can
+  enter `.staging` on its private share.
+- **Finder access.** Emilie mounts Archive, Clusters and Backups separately.
   Clusters groups independent HPC drives. Backups groups the signed-in
   person's service drives. Group only compatible permissions. No cross-share
   copy optimization is required. Nextcloud should use authorized SMB views.
@@ -230,7 +229,8 @@ local, and never synchronizes `.stignore` itself. File shares should hide `.stig
 
 A peer does not receive a multi-file change atomically. Collectors publish a
 finished run by renaming it out of `.staging`, and readers at the peer treat
-a run as complete only by the collector's own completion marker.
+a run as complete only after verifying the manifest and all its files.
+A completion marker can arrive before the data.
 
 ### Identity and addresses
 
@@ -581,6 +581,43 @@ this namespace, outside client pods. To rotate or withdraw access, drain
 users of the mount, unstage it, then replace or revoke the account and
 check the server before remounting. Removing the share preserves the data.
 
+For each integration, configure a site and one login per required drive.
+Use `family-storage-samba.family-storage.svc.cluster.local` for the default
+(`samba.defaultSite`, currently home) or the explicit site Service below.
+The default is a DNS alias, never failover. Pin publishers and disconnected
+clients to their granted site. For node staging use the site's fixed address.
+A second drive or site needs a separate grant and credential. Grant history
+separately through a human view if needed. Service logins see only live data.
+
+For a native SMB client allow TCP 445 in both charts' `network-access`
+rules. Under the chosen samba site's ingress use a `pods` peer matching the
+client namespace and stable workload labels. Mirror that on client egress
+with namespace `family-storage`, `app.kubernetes.io/name: family-storage-samba`
+and `archive.homelab.io/site: <site>`. Use a dedicated namespace with trusted
+workload creators. Do not give agent workloads Secret or PVC access. Prefer
+the prebound Retain PV pattern in [Slurm](../slurm/templates/archive.yaml)
+for CSI clients. CSI traffic originates on the host, so only enable the
+host path at approved sites. Slurm grants **all researchers** RW on live
+Archive, including deletion. Revisit before enrolling another researcher.
+
+**Publish.** Allow one RW login on a writer drive. Connect to `svc-<login>`,
+create `.staging/<unique-run>/`, close and validate the files and write a
+manifest of lengths and checksums. Rename the directory to a new final name
+within that share. Never replace the last good run on failure. Skip unchanged
+content. Syncthing ignores staging and the snapshot runner strips it before
+sealing. A remote copy or its local snapshot may be incomplete until the
+manifest verifies. Report failure and retry instead of reading partial data.
+
+**Rotate or revoke.** Stop the consumer and unmount first. For rotation,
+replace the login and UID in the grant and update the client's Secret reference
+and share together. Recreate a static PV with Retain if its source changes.
+For revocation remove the grant and its unused network rules. Wait for the
+affected Samba rollout and check `smbstatus` in the smbd container, the old
+login must have no session and no accessible share. Check each granted site,
+including after a partition. Confirm the old generated Secret is gone.
+Resume only after a fresh connection has exactly the intended access. Never
+delete drive data to uninstall a client.
+
 ### Endpoints
 
 | | home | university |
@@ -596,7 +633,7 @@ accounts decide which share each person opens. Each endpoint's proxy is
 pinned by a ProxyClass (`family-storage-<site>`) to its site's node, with
 the archive's outage tolerations and `node-bound` priority, so a site's
 endpoint runs on the same node as its Samba and drive. Samba admits only its
-own proxy (`network-access` in values.yaml). Nothing listens on the LAN or
+own proxy and approved clients (`network-access` in values.yaml). Nothing listens on the LAN or
 the internet.
 
 In Finder, use `smb://storage.catfish-mountain.com` everywhere. Add a

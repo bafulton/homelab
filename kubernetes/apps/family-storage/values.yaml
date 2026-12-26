@@ -230,6 +230,7 @@ snapshots:
 # folders are mounted into it at their display names, and their snapshots
 # under "Earlier Versions". See README.md ("File sharing").
 samba:
+  defaultSite: home
   sites:
     home:
       # Renders this site's Samba; its archive site must be enabled too.

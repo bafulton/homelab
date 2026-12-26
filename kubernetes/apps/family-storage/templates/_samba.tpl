@@ -117,7 +117,7 @@ that drive. Live data and history always use the same visibility rules.
 {{- $path := printf "/srv/%s/%s" $name .login -}}
 {{- $mount := dict "claim" "data" "subPath" $drive.path "mountPath" $path "readOnly" (eq .access "ro") -}}
 {{- $writers := ternary (list .login) (list) (eq .access "rw") -}}
-{{- $shares = append $shares (dict "name" $name "service" .login "users" (list .login) "writers" $writers "folders" (list (dict "path" $drive.path)) "mounts" (list $mount)) -}}
+{{- $shares = append $shares (dict "name" $name "service" .login "publisher" (and $drive.writer (eq .access "rw")) "users" (list .login) "writers" $writers "folders" (list (dict "path" $drive.path)) "mounts" (list $mount)) -}}
 {{- end -}}
 {{- end -}}
 {{- end -}}
@@ -176,10 +176,13 @@ smb.conf: |
   fruit:wipe_intentionally_left_blank_rfork = yes
   fruit:delete_empty_adfiles = yes
   ea support = yes
+  # Only a backup publisher may enter .staging. Keep the same veto list
+  # for every other control file, even on its private share.
+  {{- $veto := "/.archive-folder/.stignore/.syncthing.*.tmp/.staging/.guard-test/.incoming/" }}
   # Never shown, at any depth: folder markers, Syncthing's ignore file and
   # in-flight files, collector staging, the guard's writer and in-progress
   # snapshots. A folder that holds one cannot be deleted from a Mac.
-  veto files = /.archive-folder/.stignore/.syncthing.*.tmp/.staging/.guard-test/.incoming/
+  veto files = {{ $veto }}
   delete veto files = no
   # A symlink resolves only inside its own share.
   follow symlinks = yes
@@ -196,6 +199,9 @@ smb.conf: |
   [{{ .name }}]
   path = /srv/{{ .name }}/%U
   valid users = {{ join " " .users }}
+  {{- if .publisher }}
+  veto files = {{ replace "/.staging/" "/" $veto }}
+  {{- end }}
   read only = yes
   {{- with .writers }}
   write list = {{ join " " . }}

@@ -5,7 +5,25 @@ are mounted into it, and their snapshots under "Earlier Versions". Reached
 only through its own site's tailnet endpoint and its fixed ClusterIP. See
 README.md ("File sharing").
 */ -}}
-{{- range $name := include "family-storage.sambaSites" . | fromJsonArray }}
+{{- $sites := include "family-storage.sambaSites" . | fromJsonArray }}
+{{- if not (hasKey .Values.samba.sites .Values.samba.defaultSite) }}
+{{- fail "family-storage: unknown samba.defaultSite" }}
+{{- end }}
+{{- if has .Values.samba.defaultSite $sites }}
+---
+# A single DNS alias for clients without a locality requirement. Site grants
+# remain explicit even if the alias changes. Never select both replicas.
+apiVersion: v1
+kind: Service
+metadata:
+  name: family-storage-samba
+spec:
+  type: ExternalName
+  externalName: family-storage-samba-{{ .Values.samba.defaultSite }}.{{ .Release.Namespace }}.svc.cluster.local
+  ports:
+    - { name: smb, port: 445, protocol: TCP }
+{{- end }}
+{{- range $name := $sites }}
 {{- $sv := $.Values.samba }}
 {{- $site := index $sv.sites $name }}
 {{- $shares := include "family-storage.sambaShares" (dict "root" $ "site" $name) | fromJsonArray }}
