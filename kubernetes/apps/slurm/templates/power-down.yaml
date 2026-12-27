@@ -63,11 +63,13 @@ metadata:
   namespace: {{ $.Release.Namespace }}
 spec:
   schedule: {{ .schedule | quote }}
+  suspend: {{ .suspend }}
   concurrencyPolicy: Forbid
   successfulJobsHistoryLimit: 1
   failedJobsHistoryLimit: 1
   jobTemplate:
     spec:
+      activeDeadlineSeconds: 180
       backoffLimit: 0
       ttlSecondsAfterFinished: 3600
       template:
@@ -109,11 +111,14 @@ spec:
                       jq -e '(.errors // []) | length == 0' >/dev/null
                   }
 
+                  in_power_cycle() {
+                    has "$1" POWERED_DOWN || has "$1" POWERING_DOWN || has "$1" POWERING_UP
+                  }
+                  waiting() {
+                    in_power_cycle "$1" && { has "$1" ALLOCATED || has "$1" MIXED; }
+                  }
+
                   s=$(state)
-                  powered_down=false
-                  if has "$s" POWERED_DOWN || has "$s" POWERING_DOWN || has "$s" POWERING_UP; then
-                    powered_down=true
-                  fi
                   replicas=$(kubectl -n "$ns" get nodeset {{ $.Values.autoscaling.nodeSet }} \
                     -o jsonpath='{.spec.replicas}')
                   pods=$(kubectl -n "$ns" get pods -l "$workers" -o json)
@@ -123,22 +128,33 @@ spec:
                     # record was powered down never registers again, so a job
                     # allocated to the record waits in CONFIGURING for good.
                     # Replacing the pod makes the new slurmd register.
-                    if $powered_down && { has "$s" ALLOCATED || has "$s" MIXED; }; then
-                      ready=$(printf '%s' "$pods" | jq -r --argjson max {{ .stuckSeconds }} '
-                        [.items[] | .status.conditions[]? |
-                          select(.type == "Ready" and .status == "True") |
-                          select(now - (.lastTransitionTime | fromdateiso8601) > $max)] | length')
-                      if [ "$ready" != 0 ]; then
-                        echo "$node: job waiting on a powered-down record with a ready worker; replacing the worker"
-                        kubectl -n "$ns" delete pods -l "$workers" --wait=false
-                        exit 0
+                    if waiting "$s"; then
+                      # Skip overlapping or terminating workers. Bind the delete
+                      # to this snapshot, even if a replacement reuses the name.
+                      ready=$(printf '%s' "$pods" | jq -c --argjson max {{ .stuckSeconds }} '
+                        .items | select(length == 1) | .[0] |
+                        select(.metadata.deletionTimestamp == null) |
+                        select(any(.status.conditions[]?;
+                          .type == "Ready" and .status == "True" and
+                          (now - (.lastTransitionTime | fromdateiso8601) > $max))) |
+                        .metadata | {name, uid, resourceVersion}')
+                      if [ -n "$ready" ]; then
+                        pod=$(printf '%s' "$ready" | jq -er '.name')
+                        options=$(printf '%s' "$ready" | jq -ce '
+                          select(.uid and .resourceVersion) | {preconditions: {uid, resourceVersion}}')
+                        s=$(state)
+                        if waiting "$s"; then
+                          echo "$node: job still waiting on a powered-down record; replacing $pod"
+                          printf '%s' "$options" | kubectl delete --raw "/api/v1/namespaces/$ns/pods/$pod" -f -
+                          exit 0
+                        fi
                       fi
                     fi
                     echo "$node: worker present"
                     exit 0
                   fi
 
-                  if ! $powered_down; then
+                  if ! in_power_cycle "$s"; then
                     if has "$s" ALLOCATED || has "$s" MIXED || has "$s" COMPLETING; then
                       echo "$node: no worker but jobs still allocated; waiting"
                       exit 0

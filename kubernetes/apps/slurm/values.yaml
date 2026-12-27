@@ -201,6 +201,8 @@ autoscaling:
 # Marks gpu-0 powered down once the worker has scaled to zero, so slurmctld
 # stops pinging its last pod address (templates/power-down.yaml).
 powerDown:
+  # Suspend before manually draining gpu-0 (see README).
+  suspend: false
   schedule: "*/2 * * * *"
   node: gpu-0
   workerSelector: app.kubernetes.io/instance=slurm-worker-gpu,app.kubernetes.io/component=worker

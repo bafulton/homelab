@@ -168,7 +168,15 @@ A worker whose slurmd registered just before the record was powered down
 never registers again, and a job allocated to it would wait in CONFIGURING
 for good. If a job waits on a powered-down `gpu-0` while a worker has been
 ready for five minutes (`powerDown.stuckSeconds`), the CronJob replaces the
-worker, and the new slurmd registers.
+worker, and the new slurmd registers. It rechecks Slurm and deletes only
+the single ready pod it inspected. If the pod changed, Kubernetes rejects
+the deletion and the next run checks again.
+
+**Manual drains.** The CronJob cannot distinguish an operator drain from
+an administrative drain. Before manually draining or marking `gpu-0` down,
+set `powerDown.suspend: true` in `values.yaml`, sync through Argo CD, and
+wait for any active `slurm-power-down` Job to finish. Suspension only stops
+new runs. Restore `false` when it is safe to clear DOWN and DRAIN again.
 
 KEDA owns the NodeSet's replica count: `values.yaml` sets none, and Argo CD
 ignores `/spec/replicas`. Its JWT for slurmrestd is a slurm-operator `Token`
@@ -378,7 +386,7 @@ SigNoz scrapes slurmctld's OpenMetrics (`MetricsType=metrics/openmetrics`,
 | Slurm Jobs Stuck Completing | A job has been completing for 15 minutes |
 | Slurm Controller Down | slurmctld not ready for 10 minutes |
 
-`gpu-0` is drained and down by design while the worker is scaled to zero,
+`gpu-0` is normally powered down while the worker is scaled to zero,
 so node states alone are not alerted on. Disk, memory and temperatures on
 research come from node-exporter and smartctl-exporter like every node.
 
