@@ -264,6 +264,17 @@ seconds:
   the last researcher takes one more step; see
   [Revocation](../../../opentofu/slurm-accounts/README.md#revocation).
 
+The controller resolves researchers too. When a job is submitted from inside
+another job, its token is signed by the worker's slurmd, which has no
+accounts, so it carries no identity, and slurmctld looks the user up itself to
+build the job's launch credential. An `accounts` sidecar in the controller pod
+runs the same script with `ACCOUNTS_NSS_DIR`, writing only `passwd` and
+`group` (the image's entries plus the researchers) every 30 seconds, and
+slurmctld mounts them as its `/etc/passwd` and `/etc/group`.
+
+The Slinky images also start sssd, for directory-backed accounts. With no
+directory, `files/no-sssd.conf` keeps it off in the login and controller pods.
+
 Compute pods need no accounts: Slurm hands each job its user's details
 (`LaunchParameters=enable_nss_slurm`).
 

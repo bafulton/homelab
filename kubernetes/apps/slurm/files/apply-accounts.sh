@@ -4,6 +4,11 @@
 # starter keys in /etc/ssh/homelab-authorized-keys, and a home directory for
 # each account.
 #
+# With ACCOUNTS_NSS_DIR set, as in the controller's accounts sidecar, it writes
+# only passwd and group, this container's image entries plus the researchers,
+# into that directory, and stops. slurmctld mounts them as its /etc/passwd and
+# /etc/group so it can resolve a job's user (see values.yaml).
+#
 # The Secret, written by the slurm-accounts OpenTofu workspace, holds:
 #   passwd                 name:x:UID:2000:name:/home/name:SHELL, one per
 #                          researcher; disabled ones get /usr/sbin/nologin
@@ -19,13 +24,39 @@ set -eu
 
 src=/etc/slurm-accounts
 keys=/etc/ssh/homelab-authorized-keys
+nss_dir="${ACCOUNTS_NSS_DIR:-}"
 
-# The image's own entries, saved on the first run of this container.
-[ -f /etc/passwd.image ] || cp -p /etc/passwd /etc/passwd.image
-[ -f /etc/group.image ] || cp -p /etc/group /etc/group.image
-[ -f /etc/shadow.image ] || cp -p /etc/shadow /etc/shadow.image
+if [ -n "$nss_dir" ]; then
+  # This container's own files are the image's: nothing here changes them.
+  base_passwd=/etc/passwd
+  base_group=/etc/group
+else
+  # The image's own entries, saved on the first run of this container.
+  [ -f /etc/passwd.image ] || cp -p /etc/passwd /etc/passwd.image
+  [ -f /etc/group.image ] || cp -p /etc/group /etc/group.image
+  [ -f /etc/shadow.image ] || cp -p /etc/shadow /etc/shadow.image
+  base_passwd=/etc/passwd.image
+  base_group=/etc/group.image
+fi
 
-[ -f "$src/passwd" ] && [ -f "$src/group" ] || exit 0
+# Writes stdin to $1 in place, only when it differs. slurmctld mounts each
+# file on its own, and a single-file mount keeps the file it started with, so
+# a rename would never reach it.
+write_in_place() {
+  tmp="$(mktemp "$nss_dir/.new.XXXXXX")"
+  cat >"$tmp"
+  cmp -s "$tmp" "$1" || cat "$tmp" >"$1"
+  rm -f "$tmp"
+}
+
+if [ ! -f "$src/passwd" ] || [ ! -f "$src/group" ]; then
+  # Without the Secret: the controller still needs the image's entries.
+  if [ -n "$nss_dir" ]; then
+    write_in_place "$nss_dir/passwd" <"$base_passwd"
+    write_in_place "$nss_dir/group" <"$base_group"
+  fi
+  exit 0
+fi
 
 # Writes stdin to $1 with mode $2 (and group $3, if given) only when it
 # differs, by rename so readers never see a partial file.
@@ -54,7 +85,7 @@ passwd="$(awk -F: '
     seen_name[$1] = 1; seen_uid[$3] = 1
     print
   }
-' /etc/passwd.image "$src/passwd")"
+' "$base_passwd" "$src/passwd")"
 users=" $(printf '%s\n' "$passwd" | cut -d: -f1 | tr '\n' ' ') "
 
 # The two researcher groups, unless the image already has the name or GID,
@@ -73,10 +104,16 @@ group="$(awk -F: -v users="$users" '
       if (index(users, " " member[i] " ")) members = members (members == "" ? "" : ",") member[i]
     print $1 ":x:" $3 ":" members
   }
-' /etc/group.image "$src/group")"
+' "$base_group" "$src/group")"
 
-{ cat /etc/passwd.image; [ -z "$passwd" ] || printf '%s\n' "$passwd"; } | replace /etc/passwd 644
-{ cat /etc/group.image; [ -z "$group" ] || printf '%s\n' "$group"; } | replace /etc/group 644
+if [ -n "$nss_dir" ]; then
+  { cat "$base_passwd"; [ -z "$passwd" ] || printf '%s\n' "$passwd"; } | write_in_place "$nss_dir/passwd"
+  { cat "$base_group"; [ -z "$group" ] || printf '%s\n' "$group"; } | write_in_place "$nss_dir/group"
+  exit 0
+fi
+
+{ cat "$base_passwd"; [ -z "$passwd" ] || printf '%s\n' "$passwd"; } | replace /etc/passwd 644
+{ cat "$base_group"; [ -z "$group" ] || printf '%s\n' "$group"; } | replace /etc/group 644
 
 # A shadow entry for each account: "*" is no password, without locking the
 # account. pam_unix's account check fails for a user whose passwd entry

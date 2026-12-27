@@ -427,6 +427,8 @@ slurm:
       # One math-library thread per process unless the job sets its own
       # (files/task-prolog.sh, mounted in the worker below).
       TaskProlog=/etc/slurm-task/task-prolog.sh
+      # No job email: the image has no mailer.
+      MailProg=/bin/true
     persistence:
       existingClaim: slurm-controller-state
     slurmctld:
@@ -436,7 +438,72 @@ slurm:
           memory: 256Mi
         limits:
           memory: 1Gi
+      # slurmctld resolves a job's user to build its launch credential when
+      # the submission carries no identity, as one made from inside a job
+      # does (its token is signed by the worker's slurmd, which has no
+      # accounts). The accounts sidecar below keeps these two files current.
+      volumeMounts:
+        - name: accounts-nss
+          mountPath: /etc/passwd
+          subPath: passwd
+          readOnly: true
+        - name: accounts-nss
+          mountPath: /etc/group
+          subPath: group
+          readOnly: true
+        - name: homelab-config
+          mountPath: /etc/supervisor/conf.d/sssd.conf
+          subPath: no-sssd.conf
+          readOnly: true
     podSpec:
+      # Writes the image's passwd and group plus the researchers from the
+      # slurm-accounts Secret every 30 seconds (files/apply-accounts.sh with
+      # ACCOUNTS_NSS_DIR). The same image as slurmctld, so the system entries
+      # match; keep the tag at the chart's slurmctld image.
+      initContainers:
+        - name: accounts
+          image: ghcr.io/slinkyproject/slurmctld:26.05-ubuntu26.04
+          restartPolicy: Always
+          command: ["/bin/sh", "-c", "while :; do /opt/homelab/apply-accounts.sh; sleep 30; done"]
+          env:
+            - name: ACCOUNTS_NSS_DIR
+              value: /nss
+          # slurmctld starts once both files exist.
+          startupProbe:
+            exec:
+              command: ["/bin/sh", "-c", "test -s /nss/passwd && test -s /nss/group"]
+            periodSeconds: 1
+            failureThreshold: 60
+          resources:
+            requests:
+              cpu: 1m
+              memory: 8Mi
+            limits:
+              memory: 32Mi
+          securityContext:
+            allowPrivilegeEscalation: false
+          volumeMounts:
+            - name: accounts-nss
+              mountPath: /nss
+            - name: accounts
+              mountPath: /etc/slurm-accounts
+              readOnly: true
+            - name: homelab-config
+              mountPath: /opt/homelab
+              readOnly: true
+      volumes:
+        - name: accounts-nss
+          emptyDir:
+            medium: Memory
+            sizeLimit: 1Mi
+        - name: accounts
+          secret:
+            secretName: slurm-accounts
+            defaultMode: 0444
+        - name: homelab-config
+          configMap:
+            name: slurm-login-config
+            defaultMode: 0755
       nodeSelector: &research-node
         kubernetes.io/hostname: research
       # The Slurm pods stay put while the node is unreachable or not ready,
@@ -543,6 +610,10 @@ slurm:
           - name: login-config-files
             mountPath: /etc/supervisor/conf.d/homelab-accounts.conf
             subPath: supervisord.conf
+            readOnly: true
+          - name: login-config-files
+            mountPath: /etc/supervisor/conf.d/sssd.conf
+            subPath: no-sssd.conf
             readOnly: true
           # A directory mount, unlike the subPath files above, so changes to
           # apply-accounts.sh, interact and the login notice reach the running
