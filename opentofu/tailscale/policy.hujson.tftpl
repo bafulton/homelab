@@ -67,6 +67,14 @@
       "dst": ["tag:k8s-research"],
       "ip": ["tcp:22"],
     },
+    // HPC sync runners (charts/hpc-sync): an egress proxy per cluster, which
+    // logs in through the same Slurm entrance as a researcher, and nothing
+    // else.
+    {
+      "src": ["tag:k8s-hpc-sync"],
+      "dst": ["tag:k8s-research"],
+      "ip": ["tcp:22"],
+    },
     // slurm.fultonhuffman.com split DNS: only the people who may use Slurm
     // can query its resolver, which answers for that one name only
     // (kubernetes/infra/research-dns). Administrators reach it through their
@@ -219,6 +227,24 @@
       "src": "tag:k8s-node",
       "deny": ["tag:k8s-admin:443", "tag:k8s-research:22", "tag:k8s-archive:445"],
     },
+    // HPC sync runners: the Slurm entrance only, never storage or the cluster.
+    {
+      "src": "tag:k8s-hpc-sync",
+      "accept": ["tag:k8s-research:22"],
+      "deny": [
+        "tag:k8s-research:80",
+        "tag:k8s-research:6817",
+        "tag:k8s-research-dns:53",
+        "tag:k8s-archive:445",
+        "tag:k8s-admin:443",
+        "tag:k8s-apps:80",
+        "tag:k8s:53",
+        "tag:k8s-node:22",
+        "tag:k8s-node:6443",
+        "tag:k8s-node:50000",
+        "group:role-researchers:22",
+      ],
+    },
     // The archive proxies reach nothing, and no other proxy tag reaches them:
     // a Service given the wrong tag gains no path to the archive, and the
     // archive tag gains no path into the cluster.
@@ -317,6 +343,8 @@
     // Slurm login SSH proxy, and the resolver for slurm.fultonhuffman.com
     "tag:k8s-research": ["tag:k8s-operator"],
     "tag:k8s-research-dns": ["tag:k8s-operator"],
+    // HPC sync egress proxies (charts/hpc-sync)
+    "tag:k8s-hpc-sync": ["tag:k8s-operator"],
     // Family storage SMB endpoints, one per site
     "tag:k8s-archive": ["tag:k8s-operator"],
     // Applied to cluster nodes during bootstrap
