@@ -6,7 +6,7 @@ set -euo pipefail
 jupyter=/opt/jupyterlab/bin/jupyter-lab
 # The worker's network policy admits the login node on these ports only.
 first_port=8800 last_port=8899
-login_host=slurm.fultonhuffman.com
+login_host=anticommute.fultonhuffman.com
 local_port=8888
 
 usage() {
