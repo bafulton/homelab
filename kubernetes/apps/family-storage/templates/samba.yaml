@@ -200,10 +200,12 @@ spec:
           emptyDir:
             medium: Memory
             sizeLimit: 16Mi
+        # Samba's lock directory: open-file and byte-range lock databases,
+        # which grow with the number of files in use and stop every share
+        # when full. They hold no secrets, so they live on the node's disk.
         - name: samba-cache
           emptyDir:
-            medium: Memory
-            sizeLimit: 16Mi
+            sizeLimit: 1Gi
         # smbd keeps only its core-dump directory here; it logs to stdout.
         - name: samba-log
           emptyDir:
