@@ -33,7 +33,7 @@ hpc-sync:
     - name: pilot
       remote: hpc-sync-pilot
       local: pilot
-  resync: pilot-1
+  resync: pilot-2
   force: pilot-1
 
 local-storage:
