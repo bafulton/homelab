@@ -370,6 +370,14 @@ slurm:
       EnforcePartLimits=ALL
       # Fixed so that network policies can allow interactive srun.
       SrunPortRange=60001-60100
+      # Power saving, so a gpu-0 with no worker can be marked powered down
+      # and slurmctld stops pinging its last pod address. KEDA starts and
+      # stops the worker, so both programs are no-ops; ResumeTimeout covers
+      # a cold start, including evicting ordinary workloads from research.
+      SuspendProgram=/bin/true
+      ResumeProgram=/bin/true
+      SuspendTime=INFINITE
+      ResumeTimeout=600
       # OpenMetrics on slurmctld's own port (/metrics/jobs, /metrics/nodes,
       # ...), scraped by SigNoz (kubernetes/infra/signoz-k8s-infra) for the
       # Slurm alerts.
