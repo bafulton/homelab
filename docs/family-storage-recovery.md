@@ -10,10 +10,9 @@ users' files.
 
 1. Turn on Tailscale. In Finder press Command-K and enter
    `smb://storage.catfish-mountain.com`. Use your own SMB login.
-   Emilie can select Archive, Clusters and Backups. Ben sees Backups.
+   Emilie can select Archive and Backups. Ben sees Backups.
    Backups are private and read-only. Open Archive → Files for live files.
-   Clusters contains Anticommute and DEAC. Those folders do not by themselves
-   establish a connection to an HPC account.
+   Backups → Anticommute holds the daily backup of her anticommute files.
 2. Open **Earlier Versions** on the same share. Pick the folder, then a
    timestamp in UTC. Copy the file to a local folder outside cloud sync.
    Open the local copy to check it. Restore it to a writable folder under
@@ -48,7 +47,7 @@ sudo ls /mnt/family-rescue/data /mnt/family-rescue/snapshots
 ```
 
 Stop on any failure or identity mismatch. Read the current Archive in
-`data/archive`, cluster folders in `data/hpc`, and private backups under
+`data/archive` and private backups, HPC clusters included, under
 `data/backups/<user>`. Dated copies live under `snapshots/<same-relative-path>`.
 Ignore hidden control files, staging, incoming data and `data/state`. Copy
 selected files to the independent destination and verify them before use.

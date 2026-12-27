@@ -51,8 +51,7 @@ the display name can change.
 | Drive (folder ID) | Path under `data/` | Finder | Owner | Grants | Replication | History |
 |--|--|--|--|--|--|--|
 | `archive` | `archive` | Archive / Files | emilie | emilie `rw`; `slurmarchive` `rw` at university | two-way | `default` |
-| `hpc-deac` | `hpc/deac` | Clusters / DEAC | emilie | emilie `rw` | two-way | `working` |
-| `hpc-anticommute` | `hpc/anticommute` | Clusters / Anticommute | emilie | emilie `rw`; `anticommutesync` `rw` at university | two-way | `working` |
+| `backups-emilie-anticommute` | `backups/emilie/anticommute` | Backups / Anticommute | emilie | emilie `ro`; `anticommutebackup` `rw` at university | university → home | `backups` |
 | `backups-emilie-github` | `backups/emilie/github` | Backups / GitHub | emilie | emilie `ro` | home → university | `backups` |
 | `backups-emilie-google` | `backups/emilie/google` | Backups / Google | emilie | emilie `ro` | home → university | `backups` |
 | `backups-emilie-overleaf` | `backups/emilie/overleaf` | Backups / Overleaf | emilie | emilie `ro` | home → university | `backups` |
@@ -78,10 +77,6 @@ Archive/                      emilie
 ├── Files/                    archive
 └── Earlier Versions/Files/
 
-Clusters/                     emilie
-├── DEAC/                     hpc-deac
-├── Anticommute/              hpc-anticommute
-└── Earlier Versions/{DEAC,Anticommute}/
 
 Backups/                      each person sees only their own drives
 ├── GitHub/                   backups-<person>-github
@@ -100,10 +95,10 @@ snapshot history, read-only.
 
 | Who | Kind | Site | Reaches | Access |
 |--|--|--|--|--|
-| emilie | person (SMB account) | both | archive, hpc-deac, hpc-anticommute, her backups | as listed above |
+| emilie | person (SMB account) | both | archive, her backups | as listed above |
 | ben | person (SMB account) | both | his backups | `ro` |
 | `slurmarchive` | service login, hidden share `svc-slurmarchive` | university | archive (live files, no history) | `rw` |
-| `anticommutesync` | service login, hidden share `svc-anticommutesync` | university | hpc-anticommute (live files, no history) | `rw` |
+| `anticommutebackup` | service login, hidden share `svc-anticommutebackup` | university | backups-emilie-anticommute (live files, no history) | `rw` |
 
 Application grants are SMB access only. A service login reaches one drive at
 one site through a hidden share, never the disks, guard credentials or a
@@ -116,20 +111,20 @@ same machine as the university disk. Every Slurm researcher sees it as
 fall back to home. See the
 [Slurm README](../kubernetes/apps/slurm/README.md#storage).
 
-anticommute-sync is the HPC sync example. It mounts `svc-anticommutesync` the
-same way and synchronizes it both ways with Emilie's files on anticommute,
-which it reaches over SSH like any other cluster. See the
-[hpc-sync README](../charts/hpc-sync/README.md).
+anticommute-backup is the first collector. It mounts `svc-anticommutebackup`
+the same way and copies Emilie's files on anticommute into it daily, over SSH
+like any other cluster. See the
+[collector README](../charts/collector/README.md).
 
-The Backups drives have no service grants yet. Each one needs a home-site
-service login before its collector can write to it.
+The other Backups drives have no service grants yet. Each one needs a
+service login at its writer site before its collector can write to it.
 
 ## History
 
 | Policy | Capture | Keep | Drives |
 |--|--|--|--|
 | `default` | hourly | 72 h hourly, 90 days daily, 24 months monthly | archive |
-| `working` | daily | 7 days | hpc-deac, hpc-anticommute |
+| `working` | daily | 7 days | none yet |
 | `backups` | daily | 14 days, 12 months monthly, 5 years yearly | all `backups-*` |
 | `archive` | daily | 7 days, 26 weeks, 60 months | none yet |
 
@@ -140,20 +135,22 @@ flowchart LR
   subgraph group["Internal replication · diskGroup primary"]
     H[("home disk")] <-- "Syncthing<br/>two-way drives" --> U[("university disk")]
     H -- "Syncthing<br/>writer: home drives" --> U
+    U -- "Syncthing<br/>writer: university drives" --> H
   end
 
   mac["Macs (tailnet, TCP 445)"] <-- "SMB, personal accounts" --> H
   mac <-- "SMB, site chosen by name" --> U
   slurm["Slurm on research<br/>/research/archive"] <-- "SMB svc-slurmarchive" --> U
+  acb["anticommute-backup<br/>daily rsync over SSH"] -- "SMB svc-anticommutebackup" --> U
 
   subgraph future["External integrations · planned"]
     coll["Backup collectors<br/>GitHub, Google, Overleaf, Zotero"]
     nc["Nextcloud"]
-    hpc["External HPC sync"]
+    hpc["DEAC and Bridges-2 backups"]
   end
   coll -. "SMB service login, writes at home" .-> H
   nc -. "authorized SMB views" .-> H
-  hpc -. "own identity, not via replication" .-> U
+  hpc -. "SMB service login, writes at university" .-> U
 ```
 
 Solid lines run today. Dotted lines are planned.
@@ -166,8 +163,8 @@ Solid lines run today. Dotted lines are planned.
   collector's remote write permissions are never inferred from replication.
 - **Nextcloud** will reach drives only through authorized SMB views, using
   the in-cluster Samba Services (`10.96.0.222` home, `10.96.0.223` university).
-- **External HPC sync** uses its own identity and permissions. The Clusters
-  drives replicate only between the two sites.
+- **HPC backups** are collectors like any other, one app per cluster, each
+  logging in to its cluster as the researcher with its own key.
 
 Other cluster backups, such as Longhorn, etcd and Gameplane to Garage, and
 Time Machine, are separate from family storage.

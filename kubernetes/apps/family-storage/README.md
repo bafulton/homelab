@@ -2,8 +2,8 @@
 
 The household's replicated, versioned file store: one encrypted 4 TB Btrfs
 drive at each site, home (`gmktec`) and university (`research`), holding the
-same current files. Its first contents are Emilie's research archive and
-clusters, and the household's service backups. This
+same current files. Its first contents are Emilie's research archive and the
+household's backups, including her HPC clusters. This
 chart exposes each drive as retained, node-pinned volumes, ships the guard
 that every consumer of a drive runs, synchronizes the drives with Syncthing,
 keeps each drive's own read-only history with scheduled Btrfs snapshots, and
@@ -55,17 +55,16 @@ this entry after provisioning the drive.
   login for one drive at one site. Grant network access separately. Never hand an integration the
   storage PVCs, guard credentials or a person's password. Only the designated publisher can
   enter `.staging` on its private share.
-- **Finder access.** Emilie mounts Archive, Clusters and Backups separately.
-  Clusters groups independent HPC drives. Backups groups the signed-in
-  person's service drives. Group only compatible permissions. No cross-share
+- **Finder access.** Emilie mounts Archive and Backups separately. Backups
+  groups the signed-in person's service and HPC cluster drives. Group only compatible permissions. No cross-share
   copy optimization is required. Nextcloud should use authorized SMB views.
 - **History.** Pick a named policy or `none`. The initializer receives a
   nonempty policy name even for `none`, so it still creates a subvolume.
   Disabling history stops capture and pruning and preserves existing points.
   Scrubbing continues. Preview retention before re-enabling or shortening it.
 - **Replication.** Omit `writer` for two-way sync or choose a single writer
-  site. External collectors and HPC connections run independently. Never
-  infer their remote write permissions from internal replication.
+  site. External collectors run independently. Never infer their remote
+  write permissions from internal replication.
 
 ## Interfaces
 
@@ -99,15 +98,12 @@ this entry after provisioning the drive.
 ├── data/                        subvolume: data claim
 │   ├── archive/                 subvolume (policy default), sync root, both sites write
 │   │   └── .archive-folder      path=archive
-│   ├── hpc/
-│   │   └── {deac,anticommute}/  separate subvolumes, policy working, both sites write
 │   ├── backups/<user>/          plain directory per user
 │   │   └── <service>/           subvolume (policy backups), one writer site
 │   └── state/syncthing/         Syncthing identity, index, API key; never shared
 ├── snapshots/                   history, root:3000 0750 (the archive group reads it)
 │   ├── .incoming/               captures in progress; root only, never shared
 │   ├── archive/archive.20261225T150000+0000     read-only snapshots of data/archive
-│   ├── hpc/<cluster>/<cluster>.<time>
 │   └── backups/<user>/<service>/<service>.<time>
 └── maintenance/                 the snapshot runner's status and scrub progress; root only
 ```
@@ -191,15 +187,12 @@ Every logical drive is one Syncthing folder. The ID stays stable across display 
 | Folder ID | Path | home | university |
 |--|--|--|--|
 | `archive` | `archive` | send and receive | send and receive |
-| `hpc-<cluster>` | `hpc/<cluster>` | send and receive | send and receive |
-| `backups-<user>-<service>` | `backups/<user>/<service>` | send only | receive only |
+| `backups-<user>-<service>` | `backups/<user>/<service>` | send only at the writer site | receive only |
 
 The service folders today are `backups/emilie/{google,overleaf,zotero,github}`
-and `backups/ben/{google,overleaf,github}`, all written at home.
-
-The DEAC and Anticommute drives replicate between our two sites. Anticommute
-also has one connector, kubernetes/apps/anticommute-sync, at the university
-site. A grant for one cluster implies nothing for another.
+and `backups/ben/{google,overleaf,github}`, written at home, and
+`backups/emilie/anticommute`, written at university by
+kubernetes/apps/anticommute-backup.
 
 Every folder:
 
@@ -343,7 +336,6 @@ subvolumes. These are the commissioned roots.
 | Root | Policy | History |
 |--|--|--|
 | `archive` | default | `snapshots/archive/archive.<time>` |
-| `hpc/<cluster>` | working | `snapshots/hpc/<cluster>/<cluster>.<time>` |
 | `backups/<user>/<service>` | backups | `snapshots/backups/<user>/<service>/<service>.<time>` |
 
 Available schedules (default, backups and working are active):
@@ -512,21 +504,17 @@ Archive/
 ├── Files/
 └── Earlier Versions/Files/
 
-Clusters/
-├── DEAC/
-├── Anticommute/
-└── Earlier Versions/{DEAC,Anticommute}/
-
 Backups/
+├── Anticommute/
 ├── GitHub/
 ├── Google/
 ├── Overleaf/
 ├── Zotero/
-└── Earlier Versions/{GitHub,Google,Overleaf,Zotero}/
+└── Earlier Versions/{Anticommute,GitHub,Google,Overleaf,Zotero}/
 ```
 
 Cross-share copies may travel through the Mac. Copy first and verify
-the destination before removing originals. No HPC connector is active.
+the destination before removing originals.
 
 - **Share roots:** each share's root is a generated skeleton of root-owned
   directories. Every share acts as the archive owner (`owner.uid`), who
@@ -579,8 +567,8 @@ until it receives the update. Remove network access separately when needed.
 Do not enroll a non-household researcher in the household role for SMB.
 That role also grants access to household devices. Review a separate
 tailnet grant limited to the file endpoints on TCP 445 first. Add the SMB
-account only for the needed drives. The external HPC connector has its own
-identity and permissions independent of a person's SMB account.
+account only for the needed drives. Collectors have their own
+identities and permissions, independent of a person's SMB account.
 
 ### Service mounts
 
@@ -588,8 +576,8 @@ Each `services` entry gives a unique machine login one hidden SMB share
 (`svc-<login>`) on its named site. Open `Files` for the live drive. The share root
 is a read-only skeleton with no history. This lets Samba disconnect cleanly
 without extra privileges on the private drive. Both Samba and the container mount enforce read-only grants.
-Slurm uses `svc-slurmarchive` at university, and anticommute-sync uses
-`svc-anticommutesync` there. The server accepts local host
+Slurm uses `svc-slurmarchive` at university, and anticommute-backup uses
+`svc-anticommutebackup` there. The server accepts local host
 traffic because the SMB CSI node plugin mounts as the research host.
 The network rule alone cannot identify an individual Slurm user.
 
@@ -883,7 +871,7 @@ Copy it out of `snapshots/<root>/<point>/` under a new name, check it, then
 replace the live file if appropriate. The replacement synchronizes like any
 other edit. History is read-only, so nothing is ever restored in place. On a
 Mac, the same history is the share's `Earlier Versions` folder ("File
-sharing"): drag the old file into `Archive` or `Clusters`.
+sharing"): drag the old file into `Archive`.
 
 ### Change a policy
 

@@ -26,7 +26,7 @@ sites:
     # Add directories newly listed below to this initialized drive: set to a
     # new token to run it once, then remove. It refuses a populated path
     # without its folder marker.
-    extend: ""
+    extend: anticommute-backup
     # A small guarded writer for validating the guard on this site.
     guardTest: false
   university:
@@ -34,7 +34,7 @@ sites:
     node: research
     filesystemUUID: 1c6a7c10-6fb9-4dbf-b76d-ddcf846b05f8
     initialize: ""
-    extend: ""
+    extend: anticommute-backup
     guardTest: false
 
 # Where Talos mounts each site's drive: UserVolumeConfig "archive" in
@@ -65,25 +65,6 @@ drives:
     services:
       - { site: university, login: slurmarchive, uid: 3003, access: rw }
     policy: default
-  # DEAC, Wake Forest's cluster.
-  - id: hpc-deac
-    path: hpc/deac
-    name: DEAC
-    diskGroup: primary
-    owners: [emilie]
-    users: { emilie: rw }
-    policy: working
-  # anticommute, the Slurm cluster on the research node. kubernetes/apps/
-  # anticommute-sync is its one connector, at the university site only.
-  - id: hpc-anticommute
-    path: hpc/anticommute
-    name: Anticommute
-    diskGroup: primary
-    owners: [emilie]
-    users: { emilie: rw }
-    services:
-      - { site: university, login: anticommutesync, uid: 3004, access: rw }
-    policy: working
   - id: backups-emilie-google
     path: backups/emilie/google
     name: Google
@@ -115,6 +96,19 @@ drives:
     owners: [emilie]
     users: { emilie: ro }
     writer: home
+    policy: backups
+  # anticommute, the Slurm cluster on the research node, backed up daily by
+  # kubernetes/apps/anticommute-backup. HPC collectors write at university,
+  # whose Samba admits the node's SMB mounts.
+  - id: backups-emilie-anticommute
+    path: backups/emilie/anticommute
+    name: Anticommute
+    diskGroup: primary
+    owners: [emilie]
+    users: { emilie: ro }
+    services:
+      - { site: university, login: anticommutebackup, uid: 3005, access: rw }
+    writer: university
     policy: backups
   - id: backups-ben-google
     path: backups/ben/google
@@ -271,10 +265,8 @@ samba:
   shares:
     Archive:
       - { drive: archive, as: Files }
-    Clusters:
-      - { drive: hpc-deac }
-      - { drive: hpc-anticommute }
     Backups:
+      - { drive: backups-emilie-anticommute }
       - { drive: backups-emilie-github }
       - { drive: backups-emilie-google }
       - { drive: backups-emilie-overleaf }
