@@ -76,6 +76,9 @@ network-access:
         # srun launches its steps on slurmd directly.
         - to: [worker]
           ports: [6818]
+        # SSH tunnels to JupyterLab in interactive sessions (jupyter-lab).
+        - to: [worker]
+          ports: ["8800-8899"]
         # sacct and sacctmgr ask slurmdbd.
         - to: [accounting]
           ports: [6819]
@@ -122,6 +125,8 @@ network-access:
       ingress:
         - from: [controller, login]
           ports: [6818]
+        - from: [login]
+          ports: ["8800-8899"]
       egress:
         - to: [controller]
           ports: [6817]
@@ -452,7 +457,7 @@ slurm:
         # Shared scientific tools from images/slurm on login and compute.
         image:
           repository: ghcr.io/bafulton/slurm-login
-          tag: "1.3.0"
+          tag: "1.4.0"
         resources:
           # Shells, editors and VS Code Remote servers for every connected
           # researcher.
@@ -550,7 +555,7 @@ slurm:
       slurmd:
         image:
           repository: ghcr.io/bafulton/slurm-worker
-          tag: "1.3.0"
+          tag: "1.4.0"
         resources:
           requests:
             cpu: "13"
