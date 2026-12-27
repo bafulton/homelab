@@ -106,10 +106,10 @@ CPUs, memory and GPU the session asked for. In `tmux` on the login node:
 
 ```bash
 interact -c 8 -m 16G -t 8:00:00   # add -g for the GPU
-jupyter-lab
+jupyterlab
 ```
 
-`jupyter-lab` picks a free port in 8800-8899 on the worker and prints two
+`jupyterlab` picks a free port in 8800-8899 on the worker and prints two
 lines: an `ssh -N -L 8888:<worker>:<port> ...` command to run on the laptop,
 and the `http://localhost:8888/lab?token=...` address to open there. The
 tunnel goes laptop → login node → worker; the worker admits the login node on
@@ -385,7 +385,7 @@ Every flow the cluster needs, declared by role with network-access in
 | operator, KEDA operator (`keda`) | slurmrestd | 6820 |
 | slurmdbd, dump job | MariaDB | 3306 |
 | slurmctld, compute | login (interactive `srun`) | 60001-60100 |
-| login (SSH tunnels to `jupyter-lab`) | compute | 8800-8899 |
+| login (SSH tunnels to `jupyterlab`) | compute | 8800-8899 |
 | login, compute | the internet (software and data) | 80, 443 |
 | VolSync movers | Garage | 3900 |
 

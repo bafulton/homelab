@@ -76,7 +76,7 @@ network-access:
         # srun launches its steps on slurmd directly.
         - to: [worker]
           ports: [6818]
-        # SSH tunnels to JupyterLab in interactive sessions (jupyter-lab).
+        # SSH tunnels to JupyterLab in interactive sessions (jupyterlab).
         - to: [worker]
           ports: ["8800-8899"]
         # sacct and sacctmgr ask slurmdbd.
