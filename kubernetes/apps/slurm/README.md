@@ -83,6 +83,25 @@ login node. It asks for 4 CPUs, 8 GiB and 4 hours unless told otherwise
 (`interact -c 8 -m 16G -t 8:00:00 -g`; `-g` adds the GPU) and passes any
 other option to `srun`. The session holds the worker until the shell exits.
 
+### JupyterLab
+
+JupyterLab runs inside an interactive session, so notebooks get exactly the
+CPUs, memory and GPU the session asked for. In `tmux` on the login node:
+
+```bash
+interact -c 8 -m 16G -t 8:00:00   # add -g for the GPU
+jupyter-lab
+```
+
+`jupyter-lab` picks a free port in 8800-8899 on the worker and prints two
+lines: an `ssh -N -L 8888:<worker>:<port> ...` command to run on the laptop,
+and the `http://localhost:8888/lab?token=...` address to open there. The
+tunnel goes laptop → login node → worker; the worker admits the login node on
+that port range and nothing else. Kernels get one math-library thread per
+session CPU instead of the TaskProlog's one. Ctrl-C stops JupyterLab, and
+exiting the shell frees the worker; until then the session holds it like any
+other.
+
 ## Autoscaling
 
 The worker runs only while there is work for it. Between jobs the research
@@ -350,6 +369,7 @@ Every flow the cluster needs, declared by role with network-access in
 | operator, KEDA operator (`keda`) | slurmrestd | 6820 |
 | slurmdbd, dump job | MariaDB | 3306 |
 | slurmctld, compute | login (interactive `srun`) | 60001-60100 |
+| login (SSH tunnels to `jupyter-lab`) | compute | 8800-8899 |
 | login, compute | the internet (software and data) | 80, 443 |
 | VolSync movers | Garage | 3900 |
 
