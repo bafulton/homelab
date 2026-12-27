@@ -1,0 +1,34 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ .Release.Name }}
+  labels:
+    {{- include "hpc-sync.labels" . | nindent 4 }}
+data:
+  hpc_sync.py: |
+    {{- .Files.Get "files/hpc_sync.py" | nindent 4 }}
+  config.json: |
+    {{- include "hpc-sync.config" . | nindent 4 }}
+  # rclone runs `ssh -F /config/ssh_config hpc -s sftp`. One master
+  # connection carries every session of a run, so it authenticates once.
+  ssh_config: |
+    Host hpc
+      HostName {{ required "hpc-sync: set remote.host" .Values.remote.host }}
+      Port {{ .Values.remote.port }}
+      User {{ required "hpc-sync: set remote.user" .Values.remote.user }}
+      IdentityFile /tmp/ssh/id
+      IdentitiesOnly yes
+      UserKnownHostsFile /config/known_hosts
+      GlobalKnownHostsFile /dev/null
+      HostKeyAlias {{ required "hpc-sync: set remote.hostKeyAlias" .Values.remote.hostKeyAlias }}
+      StrictHostKeyChecking yes
+      UpdateHostKeys no
+      BatchMode yes
+      ControlMaster auto
+      ControlPath /tmp/ssh/cm-%C
+      ControlPersist 60
+      ConnectTimeout 30
+      ServerAliveInterval 30
+      ServerAliveCountMax 4
+  known_hosts: |
+    {{ .Values.remote.hostKeyAlias }} {{ required "hpc-sync: set remote.hostKey" .Values.remote.hostKey }}

@@ -69,6 +69,14 @@ network-access:
                   tailscale.com/parent-resource-ns: slurm
                   tailscale.com/parent-resource-type: svc
           ports: [22]
+        # anticommute-sync logs in as a researcher, like any SSH client.
+        - from:
+            - pods:
+                namespace: anticommute-sync
+                selector:
+                  app.kubernetes.io/name: hpc-sync
+                  app.kubernetes.io/instance: anticommute-sync
+          ports: [22]
         - from: [controller, worker]
           ports: ["60001-60100"]
       egress:
