@@ -3,6 +3,11 @@
 # hpc-anticommute) at the university site. The runner logs in like any
 # other client of the cluster: SSH to the login node as emiliehuffman,
 # through the same sshd, group and key checks. See charts/hpc-sync/README.md.
+# local-storage's permissions Job creates the state directory with a
+# hostPath mount. The runner itself stays non-root without privileges.
+podSecurity:
+  enforce: privileged
+
 hpc-sync:
   cluster: anticommute
   remote:
@@ -35,7 +40,7 @@ local-storage:
     # bisync's listings and tokens. Losing them costs a resync, never data,
     # so they live on scratch.
     - name: anticommute-sync-state
-      path: /var/mnt/scratch/hpc-sync/anticommute
+      path: /var/mnt/scratch/anticommute-sync
       size: 1Gi
       node: research
       permissions:
