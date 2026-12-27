@@ -78,10 +78,26 @@ minutes for the worker to start (see [Cold start](#autoscaling)). The
 bundled tools and Python setup are in
 [the image README](../../../images/README.md#slurm-images).
 
-For an interactive shell on the worker, run `interact` inside `tmux` on the
-login node. It asks for 4 CPUs, 8 GiB and 4 hours unless told otherwise
-(`interact -c 8 -m 16G -t 8:00:00 -g`; `-g` adds the GPU) and passes any
-other option to `srun`. The session holds the worker until the shell exits.
+For an interactive shell on the worker, run `interact`. It asks for 4 CPUs,
+8 GiB and 4 hours unless told otherwise (`interact -c 8 -m 16G -t 8:00:00 -g`;
+`-g` adds the GPU) and passes any other option to `sbatch`.
+
+The session keeps running when the connection drops or the login pod
+restarts. `interact` submits a batch job named `interact` whose script runs a
+tmux server on the worker, then attaches to it through an overlapping
+`srun --pty` step. Running `interact` again rejoins the open session, and
+`interact -j <jobid>` picks one when there are several. The login notice
+lists the researcher's running and waiting jobs (`squeue --me`), with the
+command that rejoins each `interact` session, and `interact -l` lists just
+the sessions. Ctrl-b d detaches, and Ctrl-b c opens another shell.
+The job ends, freeing the worker, when the last shell exits or at the time
+limit. It is submitted with `--no-requeue`, so a worker failure ends it
+rather than starting an empty session. Job output goes to
+`~/.cache/interact/<jobid>.log`.
+
+`interact` and the login notice are in `files/` and reach the running login
+pod through its ConfigMap directory mount, so changing them doesn't restart
+it.
 
 ### JupyterLab
 
@@ -300,14 +316,14 @@ Researchers see why with `sinfo -R` and in their pending jobs' reason.
 
 What a running job survives:
 
-| Event | Batch jobs | Interactive sessions (`ssh`, `srun --pty`, `salloc`) |
-|---|---|---|
-| Planned maintenance (above) | Run to completion first | Login restarts end them |
-| Laptop sleeps or disconnects | Keep running | End, unless inside `tmux` on the login node |
-| Login pod restart | Keep running | End |
-| slurmctld, slurmdbd or MariaDB restart | Keep running; `sacct` catches up | Keep running |
-| Control-plane or WAN outage | Keep running | Keep running over the tailnet if it still reaches research |
-| research crashes or loses power, or the worker pod is killed | Requeued and rerun from the start | Lost |
+| Event | Batch jobs | `interact` sessions | Other interactive work (`ssh` shells, `srun --pty`, `salloc`) |
+|---|---|---|---|
+| Planned maintenance (above) | Run to completion first | Run to their time limit first; login restarts detach them | Login restarts end them |
+| Laptop sleeps or disconnects | Keep running | Keep running; `interact` rejoins | End |
+| Login pod restart | Keep running | Keep running; `interact` rejoins | End |
+| slurmctld, slurmdbd or MariaDB restart | Keep running; `sacct` catches up | Keep running | Keep running |
+| Control-plane or WAN outage | Keep running | Keep running over the tailnet if it still reaches research | Keep running over the tailnet if it still reaches research |
+| research crashes or loses power, or the worker pod is killed | Requeued and rerun from the start | Lost | Lost |
 
 The Slurm pods tolerate the node being unreachable or not ready, and
 cluster-maintenance's out-of-service taint, with no time limit, so an outage

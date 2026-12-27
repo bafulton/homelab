@@ -26,3 +26,8 @@ chmod 755 /etc/ssh/homelab-authorized-keys
 
 # Accounts before sshd accepts its first connection.
 /opt/homelab/apply-accounts.sh
+
+# interact and the login notice run from the ConfigMap's directory mount, so
+# updates to them reach the running pod without a restart.
+ln -sfn /opt/homelab/interact /usr/local/bin/interact
+ln -sfn /opt/homelab/login-notice.sh /etc/profile.d/homelab-login-notice.sh

@@ -1,0 +1,160 @@
+#!/bin/bash
+# interact: open, or rejoin, an interactive session on a Slurm worker.
+#
+# The session is a batch job whose script runs a tmux server on the worker,
+# so the shells in it belong to the job, not to the SSH connection or the
+# login pod. interact attaches to that tmux through an overlapping srun step.
+# A dropped connection or a login pod restart only detaches; the job ends
+# when the last shell in the session exits, or at its time limit.
+set -euo pipefail
+
+name=interact
+socket=interact
+cpus=4 mem=8G time=4:00:00
+jobid= new=0 resource_opts=0
+extra=()
+
+usage() {
+    cat <<USAGE
+Usage: interact [-c CPUS] [-m MEM] [-t TIME] [-g] [sbatch options...]
+       interact -j JOBID
+       interact -l
+
+Opens a session on a Slurm worker and keeps it running if you disconnect.
+Run interact again to rejoin it. Defaults for a new session: $cpus CPUs,
+$mem memory, $time time limit, no GPU.
+
+  -c CPUS   CPUs for a new session (default $cpus)
+  -m MEM    memory, for example 16G (default $mem)
+  -t TIME   time limit, for example 8:00:00 or 1-00:00:00 (default $time)
+  -g        include the GPU
+  -n        start a new session even if you already have one
+  -j JOBID  rejoin the session in job JOBID
+  -l        list your sessions
+  -h        show this help
+
+The session is tmux: Ctrl-b d detaches and leaves it running, Ctrl-b c opens
+another shell in it. Type exit in every shell to end the session and free
+the worker. Any other options go to sbatch unchanged, for example
+--job-name=explore.
+USAGE
+}
+
+needs_value() {
+    if [ $# -lt 2 ] || [ -z "$2" ]; then
+        echo "interact: $1 needs a value" >&2
+        usage >&2
+        exit 2
+    fi
+}
+
+# Running and pending sessions: "JOBID STATE TIME_LEFT", oldest first.
+sessions() {
+    squeue --me --name="$name" --states=PENDING,RUNNING --noheader \
+        --sort=i --format='%i %T %L'
+}
+
+list_sessions() {
+    local found=0 id state left
+    while read -r id state left; do
+        found=1
+        if [ "$state" = RUNNING ]; then
+            echo "job $id: running, $left left. Rejoin with: interact -j $id"
+        else
+            echo "job $id: waiting to start. Join with: interact -j $id"
+        fi
+    done < <(sessions)
+    [ "$found" = 1 ] || echo "No interactive sessions. Start one with: interact"
+}
+
+while [ $# -gt 0 ]; do
+    case "$1" in
+        -c) needs_value "$@"; cpus=$2; resource_opts=1; shift 2 ;;
+        -m) needs_value "$@"; mem=$2; resource_opts=1; shift 2 ;;
+        -t) needs_value "$@"; time=$2; resource_opts=1; shift 2 ;;
+        -g) extra+=(--gres=gpu:1); resource_opts=1; shift ;;
+        -n) new=1; shift ;;
+        -j) needs_value "$@"; jobid=$2; shift 2 ;;
+        -l) list_sessions; exit 0 ;;
+        -h|--help) usage; exit 0 ;;
+        *) extra+=("$1"); resource_opts=1; shift ;;
+    esac
+done
+
+if [ -n "${SLURM_JOB_ID:-}" ]; then
+    echo "interact: already inside Slurm job $SLURM_JOB_ID." >&2
+    echo "          Ctrl-b c opens another shell in this session." >&2
+    exit 1
+fi
+
+# Rejoin an existing session unless asked for a new one.
+if [ -z "$jobid" ] && [ "$new" = 0 ]; then
+    mapfile -t existing < <(sessions)
+    if [ "${#existing[@]}" -gt 1 ]; then
+        echo "interact: you have more than one session; pick one:" >&2
+        list_sessions >&2
+        echo "          or start another with: interact -n" >&2
+        exit 1
+    fi
+    if [ "${#existing[@]}" = 1 ]; then
+        jobid=${existing[0]%% *}
+        echo "interact: rejoining your session in job $jobid." >&2
+        if [ "$resource_opts" = 1 ]; then
+            echo "          Resource options apply only to new sessions (interact -n)." >&2
+        fi
+    fi
+fi
+
+if [ -z "$jobid" ]; then
+    log_dir=$HOME/.cache/interact
+    mkdir -p "$log_dir"
+    # The job's script keeps the job alive while the tmux session exists.
+    jobid=$(sbatch --parsable --job-name="$name" --no-requeue \
+        --cpus-per-task="$cpus" --mem="$mem" --time="$time" \
+        --output="$log_dir/%j.log" "${extra[@]}" \
+        --wrap="tmux -L $socket new-session -d -s main && while tmux -L $socket has-session -t main 2>/dev/null; do sleep 5; done")
+    jobid=${jobid%%;*}
+    echo "interact: started job $jobid with $cpus CPUs, $mem memory, $time." >&2
+    # Stopping interact before the session starts cancels the job, so no
+    # unused session holds the worker.
+    trap 'echo; echo "interact: cancelling job $jobid." >&2; scancel "$jobid"; exit 130' INT TERM
+fi
+
+state=
+waiting=0
+while :; do
+    state=$(squeue --jobs="$jobid" --noheader --format='%T' 2>/dev/null || true)
+    case "$state" in
+        RUNNING) break ;;
+        PENDING|CONFIGURING)
+            if [ "$waiting" = 0 ]; then
+                echo "interact: waiting for the worker. If it is idle it takes a few minutes to start." >&2
+                waiting=1
+            fi
+            sleep 5 ;;
+        *)
+            echo "interact: job $jobid is not running${state:+ ($state)}." >&2
+            echo "          See: sacct -j $jobid" >&2
+            exit 1 ;;
+    esac
+done
+
+# tmux refuses to attach from inside another tmux unless TMUX is unset.
+unset TMUX
+step=(srun --jobid="$jobid" --overlap --ntasks=1 --quiet)
+for _ in $(seq 1 30); do
+    if "${step[@]}" tmux -L "$socket" has-session -t main 2>/dev/null; then
+        trap - INT TERM
+        echo "interact: Ctrl-b d detaches. Rejoin with: interact -j $jobid" >&2
+        "${step[@]}" --pty tmux -L "$socket" attach-session -t main || true
+        if "${step[@]}" tmux -L "$socket" has-session -t main 2>/dev/null; then
+            echo "interact: session in job $jobid is still running. Rejoin with: interact -j $jobid" >&2
+        fi
+        exit 0
+    fi
+    sleep 2
+done
+
+echo "interact: job $jobid is running but its session did not start." >&2
+echo "          See $HOME/.cache/interact/$jobid.log" >&2
+exit 1
