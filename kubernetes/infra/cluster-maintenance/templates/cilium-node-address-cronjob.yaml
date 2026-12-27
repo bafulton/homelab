@@ -92,8 +92,13 @@ spec:
                 - -c
                 - |
                   set -eu
-                  nodes=$(kubectl get nodes -o json)
-                  ciliumnodes=$(kubectl get ciliumnodes -o json)
+                  # Keep only names and addresses: the full Node list (its
+                  # cached image lists) outgrows the kernel's 128 KiB limit
+                  # on a single argument, which --argjson needs below.
+                  nodes=$(kubectl get nodes -o json | jq -c '{items: [.items[] |
+                    {metadata: {name: .metadata.name}, status: {addresses: .status.addresses}}]}')
+                  ciliumnodes=$(kubectl get ciliumnodes -o json | jq -c '{items: [.items[] |
+                    {metadata: {name: .metadata.name}, spec: {addresses: .spec.addresses}}]}')
                   # "name node-address cilium-address" for each node whose two
                   # InternalIPs are both known and differ.
                   stale=$(jq -rn --argjson n "$nodes" --argjson c "$ciliumnodes" '
