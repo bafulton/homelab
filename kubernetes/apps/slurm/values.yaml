@@ -134,6 +134,14 @@ network-access:
           ports: ["60001-60100"]
         - to: [internet]
           ports: *public-ports
+    power-down:
+      selector:
+        app.kubernetes.io/name: slurm-power-down
+      egress:
+        - to: [kube-apiserver]
+          ports: [6443]
+        - to: [restapi]
+          ports: [6820]
     accounting:
       selector:
         app.kubernetes.io/name: slurmdbd
@@ -157,6 +165,9 @@ network-access:
                 namespace: keda
                 selector:
                   app.kubernetes.io/name: keda-operator
+          ports: [6820]
+        # Marking gpu-0 powered down (templates/power-down.yaml).
+        - from: [power-down]
           ports: [6820]
       egress:
         - to: [controller]
@@ -186,6 +197,19 @@ autoscaling:
   # How long the worker stays after the last busy job.
   idleSeconds: 1800
   tokenLifetime: 24h
+
+# Marks gpu-0 powered down once the worker has scaled to zero, so slurmctld
+# stops pinging its last pod address (templates/power-down.yaml).
+powerDown:
+  schedule: "*/2 * * * *"
+  node: gpu-0
+  workerSelector: app.kubernetes.io/instance=slurm-worker-gpu,app.kubernetes.io/component=worker
+  # How long a ready worker may leave a job waiting on a powered-down gpu-0
+  # before the worker is replaced.
+  stuckSeconds: 300
+  image:
+    repository: ghcr.io/bafulton/homelab-toolbox
+    tag: "1.0.7"
 
 # The job history database (slurmdbd's MariaDB). templates/mariadb.yaml.
 mariadb:
@@ -370,10 +394,13 @@ slurm:
       EnforcePartLimits=ALL
       # Fixed so that network policies can allow interactive srun.
       SrunPortRange=60001-60100
-      # Power saving, so a gpu-0 with no worker can be marked powered down
-      # and slurmctld stops pinging its last pod address. KEDA starts and
-      # stops the worker, so both programs are no-ops; ResumeTimeout covers
-      # a cold start, including evicting ordinary workloads from research.
+      # Power saving, so templates/power-down.yaml can mark a gpu-0 with no
+      # worker powered down and slurmctld stops pinging its last pod address.
+      # KEDA starts and stops the worker, so both programs are no-ops, and
+      # Slurm never powers a node down itself: SuspendTime would also power
+      # down a live idle worker, whose slurmd never registers again, leaving
+      # the next job in CONFIGURING. ResumeTimeout covers a cold start,
+      # including evicting ordinary workloads from research.
       SuspendProgram=/bin/true
       ResumeProgram=/bin/true
       SuspendTime=INFINITE

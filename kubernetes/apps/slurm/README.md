@@ -153,6 +153,23 @@ before deleting the pod. `pruneSlurmNodeRecords: Never` keeps `gpu-0`
 defined while there are zero replicas, so a job asking for more than the node
 has is still rejected at submission.
 
+**Powered down between jobs.** Once the NodeSet is at zero and the pod is
+gone, the `slurm-power-down` CronJob (`templates/power-down.yaml`, every two
+minutes) marks `gpu-0` powered down through slurmrestd and clears the
+operator's DOWN, leaving it `idle~` in `sinfo`. slurmctld then stops pinging
+the last worker pod's address, which Kubernetes can give to another pod (the
+pings would show up as Network Policy Drops). A job submitted now is
+allocated to `gpu-0` at once and waits in CONFIGURING; KEDA counts it as
+running and starts the worker, and the job starts when slurmd registers.
+Slurm's suspend and resume programs are no-ops, since KEDA does the real
+work.
+
+A worker whose slurmd registered just before the record was powered down
+never registers again, and a job allocated to it would wait in CONFIGURING
+for good. If a job waits on a powered-down `gpu-0` while a worker has been
+ready for five minutes (`powerDown.stuckSeconds`), the CronJob replaces the
+worker, and the new slurmd registers.
+
 KEDA owns the NodeSet's replica count: `values.yaml` sets none, and Argo CD
 ignores `/spec/replicas`. Its JWT for slurmrestd is a slurm-operator `Token`
 for `nobody`, rotated daily into the `slurm-token-keda` Secret.

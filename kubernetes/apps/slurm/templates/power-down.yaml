@@ -1,0 +1,175 @@
+# Marks the GPU worker's node record powered down while the NodeSet is at
+# zero, so slurmctld stops pinging the last worker pod's address, which
+# Kubernetes can give to another pod. See README.md ("Autoscaling").
+{{- with .Values.powerDown }}
+{{- $api := printf "http://slurm-restapi.%s.svc.cluster.local:6820/slurm/%s" $.Release.Namespace $.Values.autoscaling.apiVersion }}
+# A JWT for slurmrestd as SlurmUser, which may change node states. Anyone who
+# can read Secrets here can already read slurm-auth-jwt, the key that mints
+# tokens for any user, so this one adds no access.
+apiVersion: slinky.slurm.net/v1beta1
+kind: Token
+metadata:
+  name: power-down
+  namespace: {{ $.Release.Namespace }}
+spec:
+  username: slurm
+  jwtKeyRef:
+    name: slurm-auth-jwt
+    key: jwt.key
+  lifetime: 24h
+  refresh: true
+  secretRef:
+    name: slurm-token-power-down
+    key: SLURM_JWT
+---
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: slurm-power-down
+  namespace: {{ $.Release.Namespace }}
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: slurm-power-down
+  namespace: {{ $.Release.Namespace }}
+rules:
+  - apiGroups: ["slinky.slurm.net"]
+    resources: ["nodesets"]
+    resourceNames: [{{ $.Values.autoscaling.nodeSet | quote }}]
+    verbs: ["get"]
+  - apiGroups: [""]
+    resources: ["pods"]
+    verbs: ["list", "delete"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: slurm-power-down
+  namespace: {{ $.Release.Namespace }}
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: Role
+  name: slurm-power-down
+subjects:
+  - kind: ServiceAccount
+    name: slurm-power-down
+    namespace: {{ $.Release.Namespace }}
+---
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: slurm-power-down
+  namespace: {{ $.Release.Namespace }}
+spec:
+  schedule: {{ .schedule | quote }}
+  concurrencyPolicy: Forbid
+  successfulJobsHistoryLimit: 1
+  failedJobsHistoryLimit: 1
+  jobTemplate:
+    spec:
+      backoffLimit: 0
+      ttlSecondsAfterFinished: 3600
+      template:
+        metadata:
+          labels:
+            app.kubernetes.io/name: slurm-power-down
+        spec:
+          serviceAccountName: slurm-power-down
+          restartPolicy: Never
+          containers:
+            - name: power-down
+              image: "{{ .image.repository }}:{{ .image.tag }}"
+              imagePullPolicy: IfNotPresent
+              env:
+                - name: SLURM_JWT
+                  valueFrom:
+                    secretKeyRef:
+                      name: slurm-token-power-down
+                      key: SLURM_JWT
+              command:
+                - /bin/sh
+                - -c
+                - |
+                  set -eu
+                  api={{ $api | quote }}
+                  node={{ .node | quote }}
+                  ns={{ $.Release.Namespace | quote }}
+                  workers={{ .workerSelector | quote }}
+
+                  # The node's Slurm state flags, one per line.
+                  state() {
+                    curl -fsS -H "Authorization: Bearer $SLURM_JWT" "$api/node/$node" |
+                      jq -er '.nodes[0].state[]'
+                  }
+                  has() { printf '%s\n' "$1" | grep -qx "$2"; }
+                  update() {
+                    curl -fsS -X POST -H "Authorization: Bearer $SLURM_JWT" \
+                      -H 'Content-Type: application/json' -d "$1" "$api/node/$node" |
+                      jq -e '(.errors // []) | length == 0' >/dev/null
+                  }
+
+                  s=$(state)
+                  powered_down=false
+                  if has "$s" POWERED_DOWN || has "$s" POWERING_DOWN || has "$s" POWERING_UP; then
+                    powered_down=true
+                  fi
+                  replicas=$(kubectl -n "$ns" get nodeset {{ $.Values.autoscaling.nodeSet }} \
+                    -o jsonpath='{.spec.replicas}')
+                  pods=$(kubectl -n "$ns" get pods -l "$workers" -o json)
+
+                  if [ "${replicas:-0}" != 0 ] || [ "$(printf '%s' "$pods" | jq '.items | length')" != 0 ]; then
+                    # A worker exists. A slurmd that registered before the
+                    # record was powered down never registers again, so a job
+                    # allocated to the record waits in CONFIGURING for good.
+                    # Replacing the pod makes the new slurmd register.
+                    if $powered_down && { has "$s" ALLOCATED || has "$s" MIXED; }; then
+                      ready=$(printf '%s' "$pods" | jq -r --argjson max {{ .stuckSeconds }} '
+                        [.items[] | .status.conditions[]? |
+                          select(.type == "Ready" and .status == "True") |
+                          select(now - (.lastTransitionTime | fromdateiso8601) > $max)] | length')
+                      if [ "$ready" != 0 ]; then
+                        echo "$node: job waiting on a powered-down record with a ready worker; replacing the worker"
+                        kubectl -n "$ns" delete pods -l "$workers" --wait=false
+                        exit 0
+                      fi
+                    fi
+                    echo "$node: worker present"
+                    exit 0
+                  fi
+
+                  if ! $powered_down; then
+                    if has "$s" ALLOCATED || has "$s" MIXED || has "$s" COMPLETING; then
+                      echo "$node: no worker but jobs still allocated; waiting"
+                      exit 0
+                    fi
+                    echo "$node: no worker; powering down the record"
+                    update '{"state":["POWER_DOWN_FORCE"],"reason":"worker scaled to zero"}'
+                    i=0
+                    until has "$(state)" POWERED_DOWN; do
+                      i=$((i + 1)); [ "$i" -le 30 ] || { echo "$node: not powered down after 90s"; exit 1; }
+                      sleep 3
+                    done
+                    s=$(state)
+                  fi
+
+                  # Powering down keeps the operator's DOWN and drain. A
+                  # powered-down record that is DOWN takes no jobs, so clear
+                  # it: Slurm then allocates jobs to the record, and KEDA
+                  # starts the worker for them.
+                  if has "$s" DOWN || has "$s" DRAIN; then
+                    echo "$node: clearing DOWN on the powered-down record"
+                    update '{"state":["RESUME"]}'
+                  fi
+                  echo "$node: $(state | tr '\n' ' ')"
+              securityContext:
+                allowPrivilegeEscalation: false
+                readOnlyRootFilesystem: true
+                runAsNonRoot: true
+                runAsUser: 1001
+                capabilities:
+                  drop: ["ALL"]
+          securityContext:
+            seccompProfile:
+              type: RuntimeDefault
+{{- end }}
