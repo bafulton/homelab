@@ -1,0 +1,60 @@
+# Emilie's files on anticommute, the Slurm cluster on the research node,
+# copied daily to Backups / Anticommute (family-storage drive
+# backups-emilie-anticommute). The collector logs in like any SSH client of
+# the cluster, as emiliehuffman, with a key that rrsync limits to reading.
+# See charts/collector/README.md.
+collector:
+  source: anticommute
+  remote:
+    # The login node's stable Service (kubernetes/apps/slurm,
+    # templates/login-tailscale.yaml). Its ClusterIP reaches the login pod
+    # directly; the tailnet is only for clients outside the cluster.
+    host: slurm-login-tailscale.slurm.svc.cluster.local
+    user: emiliehuffman
+    # The login node's persistent host key (kubernetes/apps/slurm, on the
+    # slurm-login-state volume).
+    hostKeyAlias: anticommute.fultonhuffman.com
+    hostKey: ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAID8mrZ7K82ZG02v3ueXAnSIXN3mbkexogN0yUsiFoKen
+  storage:
+    # backups-emilie-anticommute's university service login.
+    login: anticommutebackup
+    # family-storage-samba-university's fixed ClusterIP.
+    address: 10.96.0.223
+    node: research
+  paths:
+    - name: home
+      remote: /home/emiliehuffman
+      local: home
+    - name: results
+      remote: /research/results
+      local: results
+
+# The collector only dials the login node's SSH; Slurm's login rules admit
+# it. Its SMB share is mounted by the node, which family-storage's
+# university Samba already admits.
+network-access:
+  workloads:
+    collect:
+      selector:
+        app.kubernetes.io/name: collector
+        app.kubernetes.io/instance: anticommute-backup
+      egress:
+        - to:
+            - pods:
+                namespace: slurm
+                selector:
+                  app.kubernetes.io/name: login
+          ports: [22]
+
+signoz-alerts:
+  alerts:
+    - name: Anticommute Backup Stale
+      description: No anticommute-backup run has succeeded in 26 hours. Check the latest Job's log for path_error (login refused or source unreachable) or source_empty. See charts/collector/README.md ("Operations").
+      severity: warning
+      type: promql
+      query: 'time() - (max(kube_cronjob_status_last_successful_time{namespace="anticommute-backup",cronjob="anticommute-backup"}) or vector(0))'
+      op: ">"
+      threshold: 93600
+      # While the metric is missing, `or vector(0)` reads as never succeeded;
+      # the hold-down rides out scrape gaps.
+      for: 1h0m0s

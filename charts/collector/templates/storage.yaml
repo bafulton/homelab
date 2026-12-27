@@ -1,0 +1,65 @@
+{{- /* The drive's service share, prebound and retained as in
+kubernetes/apps/slurm/templates/archive.yaml. The kubelet's CSI node plugin
+authenticates with the credential that stays in family-storage, so the pod
+never holds it. */ -}}
+{{- $login := required "collector: set storage.login" .Values.storage.login }}
+apiVersion: v1
+kind: PersistentVolume
+metadata:
+  name: {{ .Release.Name }}-storage
+  labels:
+    {{- include "collector.labels" . | nindent 4 }}
+spec:
+  capacity:
+    storage: {{ .Values.storage.size }}
+  accessModes: [ReadWriteOnce]
+  storageClassName: ""
+  persistentVolumeReclaimPolicy: Retain
+  claimRef:
+    namespace: {{ .Release.Namespace }}
+    name: {{ .Release.Name }}-storage
+  nodeAffinity:
+    required:
+      nodeSelectorTerms:
+        - matchExpressions:
+            - key: kubernetes.io/hostname
+              operator: In
+              values: [{{ required "collector: set storage.node" .Values.storage.node }}]
+  mountOptions:
+    - vers=3.1.1
+    - seal
+    - nosharesock
+    - nounix
+    - uid={{ .Values.uid }}
+    - forceuid
+    - gid={{ .Values.uid }}
+    - forcegid
+    - dir_mode=0700
+    - file_mode=0600
+    - nosuid
+    - nodev
+    - noexec
+  csi:
+    driver: smb.csi.k8s.io
+    volumeHandle: {{ .Release.Name }}-{{ $login }}
+    volumeAttributes:
+      source: {{ printf "//%s/svc-%s" (required "collector: set storage.address" .Values.storage.address) $login | quote }}
+    nodeStageSecretRef:
+      name: family-storage-smb-{{ $login }}
+      namespace: family-storage
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: {{ .Release.Name }}-storage
+  labels:
+    {{- include "collector.labels" . | nindent 4 }}
+  annotations:
+    helm.sh/resource-policy: keep
+spec:
+  storageClassName: ""
+  volumeName: {{ .Release.Name }}-storage
+  accessModes: [ReadWriteOnce]
+  resources:
+    requests:
+      storage: {{ .Values.storage.size }}

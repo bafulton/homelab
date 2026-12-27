@@ -1,0 +1,65 @@
+# The source's name, as the logs and alerts call it, e.g. a cluster name.
+source: ""
+
+# Daily by default, at a quiet hour for the source.
+schedule: "0 3 * * *"
+timeZone: America/New_York
+# A run that takes longer is stopped and counts as failed. Everything it
+# copied stays, and the next run continues from there.
+timeoutSeconds: 21600
+# Pause: no new runs start. A run in progress finishes.
+suspend: false
+
+# The source host, reached over SSH as the account whose files are backed
+# up. See README.md ("Connecting a source").
+remote:
+  host: ""
+  port: 22
+  user: ""
+  # The name the host key is pinned under, and the host key itself. ssh
+  # refuses any other key.
+  hostKeyAlias: ""
+  hostKey: ""
+
+# The family-storage service share of the drive being written. See
+# kubernetes/apps/family-storage/README.md ("Service mounts").
+storage:
+  # The drive's `services` login. Its credential stays in family-storage.
+  login: ""
+  # The fixed ClusterIP of family-storage-samba-<writer site>. A fixed address
+  # keeps the mount free of DNS, and an unavailable site never fails over.
+  address: ""
+  # The node the site's Samba accepts host mounts from.
+  node: ""
+  # The share's capacity is binding metadata only.
+  size: 3600Gi
+
+# Each path is one source directory (`remote`, absolute or relative to the
+# login's home) mirrored into a folder of the drive (`local`).
+paths: []
+#  - name: home
+#    remote: /home/someone
+#    local: home
+#    exclude: ["*.tmp"]
+
+# Excluded from every path, as rsync filter patterns.
+excludes: []
+
+# The drive folder that keeps files removed from the source, by date:
+# <removed>/<YYYY-MM-DD>/<local>/<path>. Nothing removes them automatically.
+removed: Removed
+
+# The pod's user: nobody in the image, since ssh needs a passwd entry. It
+# owns the files the SMB mount presents.
+uid: 65534
+
+image:
+  repository: ghcr.io/bafulton/collector
+  tag: "1.0.0"
+
+resources:
+  requests:
+    cpu: 50m
+    memory: 128Mi
+  limits:
+    memory: 512Mi

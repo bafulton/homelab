@@ -69,6 +69,14 @@ network-access:
                   tailscale.com/parent-resource-ns: slurm
                   tailscale.com/parent-resource-type: svc
           ports: [22]
+        # anticommute-backup logs in as a researcher, like any SSH client.
+        - from:
+            - pods:
+                namespace: anticommute-backup
+                selector:
+                  app.kubernetes.io/name: collector
+                  app.kubernetes.io/instance: anticommute-backup
+          ports: [22]
         - from: [controller, worker]
           ports: ["60001-60100"]
       egress:
@@ -228,8 +236,8 @@ mariadb:
 local-storage:
   pvcs:
     # home/ and results/, mounted at /home and /research/results in the login
-    # and compute pods. Not backed up here: anticommute-sync keeps them in
-    # sync with the Clusters drive (docs/research-node-storage.md).
+    # and compute pods. Not backed up here: anticommute-backup copies them
+    # daily to the Backups drive (docs/research-node-storage.md).
     - name: slurm-research
       path: /var/mnt/research
       size: 500Gi

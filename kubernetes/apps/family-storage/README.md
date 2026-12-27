@@ -622,6 +622,10 @@ cover most sources:
   place. Git writes objects before it moves a ref, so a failed fetch keeps
   the previous state and every project already fetched. Fetch with
   `--no-write-fetch-head` so an unchanged run writes nothing.
+- **Mirrored trees**, such as an HPC cluster's directories: copy new and
+  changed files in place without deleting, keep partial transfers in
+  `.staging`, and move files gone from the source to a dated folder instead
+  of deleting them ([collector](../../../charts/collector/README.md)).
 
 Syncthing ignores staging and the snapshot runner strips it before sealing.
 A remote copy or a snapshot can catch a run in progress, so readers verify it
