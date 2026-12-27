@@ -59,11 +59,13 @@ def host():
                    text=True)
     with tempfile.TemporaryDirectory() as tmp:
         values = yaml.safe_load(open(os.path.join(CHART, "values.yaml")))
+        # Snapshot-only copies of the first drive. Service logins are unique
+        # per drive, so the copies have none.
         values["drives"].append(dict(values["drives"][0], id="fixture-nested",
-                                     path=NESTED, name="Fixture"))
+                                     path=NESTED, name="Fixture", services=[]))
         # Hourly control for the interrupted capture and staging scenarios.
         values["drives"].append(dict(values["drives"][0], id="control",
-                                     path="control", name="Control"))
+                                     path="control", name="Control", services=[]))
         with open(os.path.join(tmp, "fixture-values.yaml"), "w") as f:
             yaml.safe_dump({"drives": values["drives"],
                             "snapshots": {"sites": {"home": {"enabled": True}}}}, f)
