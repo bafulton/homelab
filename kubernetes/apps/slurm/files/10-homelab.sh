@@ -8,7 +8,7 @@ keys=/etc/ssh/homelab-host-keys
 for type in ed25519 rsa; do
   if [ ! -s "$keys/ssh_host_${type}_key" ]; then
     rm -f "$keys/ssh_host_${type}_key" "$keys/ssh_host_${type}_key.pub"
-    ssh-keygen -q -t "$type" -N '' -C "slurm.fultonhuffman.com" -f "$keys/ssh_host_${type}_key"
+    ssh-keygen -q -t "$type" -N '' -C "anticommute.fultonhuffman.com" -f "$keys/ssh_host_${type}_key"
   fi
 done
 chmod 600 "$keys"/ssh_host_*_key

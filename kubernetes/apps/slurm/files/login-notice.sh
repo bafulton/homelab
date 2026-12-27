@@ -3,16 +3,19 @@
 case $- in
   *i*)
     cat <<'NOTICE'
+   db    88b 88 888888 88  dP""b8  dP"Yb  8b    d8 8b    d8 88   88 888888 88888
+  dPYb   88Yb88   88   88 dP   `" dP   Yb 88b  d88 88b  d88 88   88   88   88__
+ dP__Yb  88 Y88   88   88 Yb      Yb   dP 88YbdP88 88YbdP88 Y8   8P   88   88""
+dP""""Yb 88  Y8   88   88  YboodP  YbodP  88 YY 88 88 YY 88 `YbodP'   88   88888
+
 Run computations with sbatch, or interactively with interact, not on this
 login node. An interact session keeps running if you disconnect: run
 interact again to rejoin it, and type exit to end it and free the worker.
 
-/research/archive is shared by all researchers. Changes sync to the home
-Archive. Use /scratch for temporary job data.
-
-Nothing in /home, /research/results or /scratch is backed up. /home and
-/research/results persist; /scratch is for temporary files. Keep a copy of
-anything you cannot regenerate.
+/research/archive is the shared Archive drive. /home and /research/results sync
+both ways with the Anticommute folder of the Clusters drive, so a file deleted
+here is deleted there too. Archive and Clusters sync to the home copy and keep
+snapshots. /scratch is for temporary job data and is not backed up.
 NOTICE
     # A slow or unreachable controller must not hold up the login.
     if [ -z "${SLURM_JOB_ID:-}" ]; then
@@ -35,5 +38,6 @@ NOTICE
       fi
       unset homelab_jobs
     fi
+    echo
     ;;
 esac
