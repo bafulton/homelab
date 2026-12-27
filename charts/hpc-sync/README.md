@@ -37,28 +37,34 @@ what happened.
 
 ## Safety behavior
 
-The stops, resync and conflict handling below were checked with rclone
-1.76.1. Recovery after an interrupted run is rclone's documented `--recover`
-behavior. Rerun these checks with disposable pairs before deploying a new
-rclone version.
+A run either syncs or stops without changing anything, and the next run
+retries. The stops and conflict handling below were checked with rclone
+1.76.1 against anticommute. Rerun those checks with disposable pairs before
+deploying a new rclone version.
 
 | Situation | What happens |
 |--|--|
-| No listings (first run, lost state) | The run stops until `resync` is set to a new token |
-| Resync | Creates missing roots and markers, then merges both sides without deleting anything. Where both sides have a file that differs, the newer wins and the other moves to backups |
-| A root's `.hpc-sync` marker is missing (unmounted disk, moved directory, wrong host) | The runner stops that pair before bisync reads it. Nothing is read as a deletion, and the next run retries |
-| More than `maxDeletePercent` of a side's files deleted | The run stops, and keeps stopping, until `force` is set to a new token |
+| Cluster unreachable (network, sshd) | The run stops before listing anything (`pair_error`, "cluster unreachable") and syncs normally once the cluster is back |
+| Login refused (key removed, host key changed) | The same, logged as "login refused". It needs a person |
+| Drive unavailable | The share does not mount, so the run never starts; it resumes when the drive is back |
+| A root's `.hpc-sync` marker is missing (folder deleted in Finder or on the cluster, disk not mounted, wrong host) | That pair pauses before bisync reads it, so a missing tree is never read as deleted files. It resumes when the folder is restored |
+| Files deleted on either side | The deletion syncs. The deleted copy at the other side moves to its backups |
 | Both sides changed a file | The newer wins. The other is kept at both sides as `<name>.sync-conflict-<time>-<cluster>.<ext>`, which family-storage's conflict alert reports |
 | One side edited, the other deleted | The edit wins and the file comes back |
-| A run deletes or overwrites a file | The old version moves to `.hpc-sync/backups/<pair>/<run>/` at that side, kept for `backups.keepDays` |
-| A run dies mid-way | The next run recovers without a resync. A stale lock expires after `maxLock` |
-| Any stop | The Job fails, and the app's stale alert fires after two hours without a successful run |
+| A run deletes or overwrites a file | The old version moves to `.hpc-sync-backups/<pair>/<run>/` at that side, kept for `backups.keepDays` |
+| No listings (lost state) or a changed exclude | The run resyncs on its own: it merges both sides without deleting anything, and each file it overwrites goes to backups. A file deleted just before the state was lost comes back |
+| A run dies mid-way | The next run recovers. A stale lock expires after `maxLock` |
+| Symlinks on the cluster | Skipped: they stay on the cluster untouched and do not appear on the drive |
 
-The drive side also has family-storage's snapshots. The cluster side has
-only the backups directory.
+A new pair needs the `resync` token once, which creates both roots and
+their markers. Runs never create a missing marker on their own.
 
-Changing `excludes` or a pair's `exclude` also stops the run until the next
-resync, because bisync's listings were made under the old filters.
+The app's stale alert fires when no run has succeeded for two hours, so a
+person hears about a stop that has not cleared up by itself. It does not
+change what the runner does.
+
+The drive side has family-storage's snapshots as well. The cluster side has
+only its backups directory.
 
 ## Connecting a cluster
 
@@ -96,17 +102,19 @@ resync, because bisync's listings were made under the old filters.
 6. **First run.** Set `resync` to a new token. Watch the Job log, then check
    the pair's files in Finder, at the other site and on the cluster.
 
-Pair roots on the cluster are relative to the login's home. A root must not
-contain `.hpc-sync/backups`, so do not sync the whole home directory.
+Pair roots on the cluster are relative to the login's home unless they start
+with `/`. A root may be the home directory itself: the backups directory
+(`~/.hpc-sync-backups`) is excluded from every pair.
 
 ## Operations
 
 - **Pause:** set `suspend: true`. A run in progress finishes.
 - **Preview:** set `dryRun: true` to log what a run would change.
-- **After a deletion stop:** check the deletions are intended, then set
-  `force` to a new token. Restore unintended ones from the other side's
-  backups or snapshots first.
-- **After lost state or a filter change:** set `resync` to a new token.
+- **A paused pair (`marker_missing`):** restore the folder, from the other
+  side, its backups or a snapshot. If the deletion was intended, remove the
+  pair from `pairs` and delete the other side by hand.
+- **Recover deleted files:** copy them back from `.hpc-sync-backups/<pair>/<run>/`
+  on the side they were deleted from, or from a drive snapshot.
 - **Conflicts:** compare the `.sync-conflict-` copy with the file, keep
   what's wanted and delete the copy. The deletion syncs like any other.
 - **Revoke:** suspend the app, remove the key from `authorized_keys` on the

@@ -57,6 +57,11 @@ spec:
                 # built-in client only.
                 - name: RCLONE_CONFIG_HPC_KNOWN_HOSTS_FILE
                   value: none
+                # Symlinks stay on the cluster, unsynced. Following one would
+                # copy its target, and a deletion in Finder would then delete
+                # the target's files.
+                - name: RCLONE_CONFIG_HPC_SKIP_LINKS
+                  value: "true"
                 # OpenSSH allows 10 sessions on one connection by default.
                 - name: RCLONE_CONFIG_HPC_CONNECTIONS
                   value: "8"

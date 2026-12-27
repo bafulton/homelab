@@ -8,6 +8,8 @@ run goes stale and the chart's alert fires. See charts/hpc-sync/README.md.
 """
 
 import datetime
+import glob
+import hashlib
 import json
 import os
 import shutil
@@ -91,13 +93,22 @@ def remote_has(path):
     if result.returncode in NOT_FOUND:
         return False
     sys.stdout.write(result.stdout)
-    raise RuntimeError(f"cannot reach the cluster (rclone exit {result.returncode})")
+    raise RuntimeError(f"{connection_problem(result.stdout)} (rclone exit {result.returncode})")
+
+
+def connection_problem(output):
+    """Name why the cluster could not be reached, for the log and alert: a
+    refused login needs a person, anything else clears up on its own."""
+    if "Permission denied" in output or "Host key verification failed" in output:
+        return "login refused: check the key on the cluster and the pinned host key"
+    return "cluster unreachable: retrying next run"
 
 
 def ensure_roots(cfg, pair, local):
-    """Create a missing root and its marker. Only an explicit resync does
-    this, and a resync never deletes, so an empty new side is filled from
-    the other rather than emptying it."""
+    """Create a missing root and its marker for a new pair. Only the resync
+    token does this: a marker that disappears later means the root was
+    deleted or is not mounted, and the pair pauses instead. A resync never
+    deletes, so an empty new side is filled from the other."""
     marker = cfg["marker"]
     os.makedirs(local, exist_ok=True)
     local_marker = os.path.join(local, marker)
@@ -150,6 +161,18 @@ def prune_backups(cfg, pair):
                 log("backup_pruned", pair=pair["name"], run=name, root=root)
 
 
+def resync_reason(workdir, filters_hash, state):
+    """Why this run must resync without a token, or None. A resync is safe
+    to run unattended: it merges both sides without deleting anything, and
+    each file it overwrites goes to that side's backups."""
+    if not (glob.glob(os.path.join(workdir, "*.path1.lst"))
+            and glob.glob(os.path.join(workdir, "*.path2.lst"))):
+        return "no_listings"
+    if read_token(os.path.join(state, "filters-hash")) != filters_hash:
+        return "filters_changed"
+    return None
+
+
 def sync_pair(cfg, pair, stamp):
     name = pair["name"]
     local = os.path.join(STORAGE, pair["local"])
@@ -158,16 +181,22 @@ def sync_pair(cfg, pair, stamp):
     os.makedirs(workdir, exist_ok=True)
     filters = os.path.join(state, "filters.txt")
     write_filters(cfg, pair, filters)
+    with open(filters, "rb") as f:
+        filters_hash = hashlib.sha256(f.read()).hexdigest()
 
     resync_token = cfg.get("resync") or ""
     force_token = cfg.get("force") or ""
-    resync = bool(resync_token) and resync_token != read_token(os.path.join(state, "resync-token"))
+    token_resync = bool(resync_token) and resync_token != read_token(os.path.join(state, "resync-token"))
     force = bool(force_token) and force_token != read_token(os.path.join(state, "force-token"))
 
-    if resync and not cfg.get("dryRun"):
+    if token_resync and not cfg.get("dryRun"):
         ensure_roots(cfg, pair, local)
     elif not markers_present(cfg, pair, local):
         return False
+    reason = "token" if token_resync else resync_reason(workdir, filters_hash, state)
+    resync = reason is not None
+    # 0 turns the deletion limit off; bisync's own default would be 50%.
+    max_delete = cfg["maxDeletePercent"] or 100
 
     args = [
         "bisync", REMOTE + pair["remote"], local,
@@ -179,7 +208,7 @@ def sync_pair(cfg, pair, stamp):
         "--conflict-loser", "num",
         "--conflict-suffix", f"sync-conflict-{{MacFriendlyTime}}-{cfg['cluster']}",
         "--suffix-keep-extension",
-        "--max-delete", str(cfg["maxDeletePercent"]),
+        "--max-delete", str(max_delete),
         "--resilient", "--recover",
         "--max-lock", cfg["maxLock"],
         "--create-empty-src-dirs",
@@ -194,7 +223,7 @@ def sync_pair(cfg, pair, stamp):
     if cfg.get("dryRun"):
         args += ["--dry-run"]
 
-    log("pair_start", pair=name, resync=resync, force=force, dry_run=bool(cfg.get("dryRun")))
+    log("pair_start", pair=name, resync=reason, force=force, dry_run=bool(cfg.get("dryRun")))
     started = time.monotonic()
     code = rclone(*args, check=False).returncode
     log("pair_done", pair=name, exit=code, seconds=round(time.monotonic() - started, 1))
@@ -202,8 +231,9 @@ def sync_pair(cfg, pair, stamp):
         return False
     if cfg.get("dryRun"):
         return True
-    if resync:
+    if token_resync:
         write_token(os.path.join(state, "resync-token"), resync_token)
+    write_token(os.path.join(state, "filters-hash"), filters_hash)
     if force:
         write_token(os.path.join(state, "force-token"), force_token)
     if cfg["backups"]["keepDays"] > 0:

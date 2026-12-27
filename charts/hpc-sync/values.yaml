@@ -48,9 +48,11 @@ pairs: []
 #    local: projects
 #    exclude: ["*.tmp"]
 
-# Excluded from every pair, as rclone filter patterns. Changing any exclude
-# makes bisync stop until the next resync.
+# Excluded from every pair, as rclone filter patterns. A change to any
+# exclude makes the next run resync on its own.
 excludes:
+  # This chart's backups, when a root contains them (a whole home directory).
+  - /.hpc-sync-backups/**
   # family-storage's own files: markers, collector staging, Syncthing state.
   - .archive-folder
   - .staging/**
@@ -63,27 +65,30 @@ excludes:
 # The file that marks each root at both ends. A run stops if it is missing.
 marker: .hpc-sync
 
-# Stop before deleting more than this percentage of a side's files. The stop
-# holds until `force` is set to a new token.
-maxDeletePercent: 25
+# Off (0) by default: deletions sync like any change, and each deleted file
+# moves to backups. Set a percentage to stop a run that would delete more
+# than that share of a side's files; the stop holds until `force` is set to
+# a new token.
+maxDeletePercent: 0
 # A lock left by a run that died expires after this long.
 maxLock: 2h
 
 # Files a run deletes or overwrites move into a timestamped run directory
 # at that side, relative to the login's home and to the drive's root.
 backups:
-  cluster: .hpc-sync/backups
-  storage: .hpc-sync/backups
+  cluster: .hpc-sync-backups
+  storage: .hpc-sync-backups
   # Run directories older than this are removed. 0 keeps them forever.
   keepDays: 30
 
 # One-time actions. Set to a new token to apply once to every pair; the
 # runner records the token after a successful run.
-# `resync` creates missing roots and markers and merges both sides without
+# `resync` creates missing roots and markers, then merges both sides without
 # deleting anything; the newer of two differing files wins and the other
-# goes to backups. Needed before the first run and after lost state.
+# goes to backups. Needed once for a new pair. Runs also resync on their own
+# after lost state or a changed exclude, but never create a missing marker.
 resync: ""
-# `force` lets a run past the deletion limit.
+# `force` lets a run past the deletion limit, when one is set.
 force: ""
 # Report what a run would change without changing anything.
 dryRun: false
