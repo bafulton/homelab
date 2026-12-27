@@ -194,6 +194,28 @@ resource "tailscale_acl" "policy" {
   }
 }
 
+# The Slurm login proxy (kubernetes/apps/slurm, slurm-login-tailscale). Its
+# tailnet address is published as an output for the cloudflare workspace's
+# anticommute.fultonhuffman.com record, so the record follows the device.
+data "tailscale_device" "slurm_login" {
+  count = var.bootstrap ? 0 : 1
+  name  = "anticommute.catfish-mountain.ts.net"
+}
+
+output "slurm_login_ip" {
+  description = "The Slurm login proxy's tailnet IPv4 address."
+  value       = var.bootstrap ? "" : one([for address in data.tailscale_device.slurm_login[0].addresses : address if can(regex("^100\\.", address))])
+
+  precondition {
+    condition = var.bootstrap || (
+      contains(data.tailscale_device.slurm_login[0].tags, "tag:k8s-research") &&
+      data.tailscale_device.slurm_login[0].authorized &&
+      length([for address in data.tailscale_device.slurm_login[0].addresses : address if can(regex("^100\\.", address))]) == 1
+    )
+    error_message = "The Slurm login proxy must be an authorized device tagged tag:k8s-research with one tailnet IPv4 address."
+  }
+}
+
 # anticommute.fultonhuffman.com, the Slurm login, resolves only through the research-dns proxy
 # (kubernetes/infra/research-dns). Its address follows the proxy device.
 data "tailscale_device" "research_dns" {
