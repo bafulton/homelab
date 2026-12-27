@@ -143,6 +143,9 @@ splitDnsCheck:
     - namespace: research-dns
       configMap: research-dns-coredns
       key: slurm.fultonhuffman.com.db
+    - namespace: research-dns
+      configMap: research-dns-coredns
+      key: anticommute.fultonhuffman.com.db
 
 network-access:
   workloads:
