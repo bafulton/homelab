@@ -100,7 +100,7 @@ this entry after provisioning the drive.
 │   ├── archive/                 subvolume (policy default), sync root, both sites write
 │   │   └── .archive-folder      path=archive
 │   ├── hpc/
-│   │   └── {wfu,personal}/      separate subvolumes, policy working, both sites write
+│   │   └── {deac,anticommute}/  separate subvolumes, policy working, both sites write
 │   ├── backups/<user>/          plain directory per user
 │   │   └── <service>/           subvolume (policy backups), one writer site
 │   └── state/syncthing/         Syncthing identity, index, API key; never shared
@@ -197,8 +197,9 @@ Every logical drive is one Syncthing folder. The ID stays stable across display 
 The service folders today are `backups/emilie/{google,overleaf,zotero,github}`
 and `backups/ben/{google,overleaf,github}`, all written at home.
 
-The WFU and personal Slurm drives replicate between our two sites.
-No external HPC connection or service grant is implied.
+The DEAC and Anticommute drives replicate between our two sites. Anticommute
+also has one connector, kubernetes/apps/anticommute-sync, at the university
+site. A grant for one cluster implies nothing for another.
 
 Every folder:
 
@@ -512,9 +513,9 @@ Archive/
 └── Earlier Versions/Files/
 
 Clusters/
-├── WFU/
-├── Personal/
-└── Earlier Versions/{WFU,Personal}/
+├── DEAC/
+├── Anticommute/
+└── Earlier Versions/{DEAC,Anticommute}/
 
 Backups/
 ├── GitHub/
@@ -587,7 +588,8 @@ Each `services` entry gives a unique machine login one hidden SMB share
 (`svc-<login>`) on its named site. Open `Files` for the live drive. The share root
 is a read-only skeleton with no history. This lets Samba disconnect cleanly
 without extra privileges on the private drive. Both Samba and the container mount enforce read-only grants.
-Slurm uses `svc-slurmarchive` at university. The server accepts local host
+Slurm uses `svc-slurmarchive` at university, and anticommute-sync uses
+`svc-anticommutesync` there. The server accepts local host
 traffic because the SMB CSI node plugin mounts as the research host.
 The network rule alone cannot identify an individual Slurm user.
 

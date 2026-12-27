@@ -12,7 +12,7 @@ users' files.
    `smb://storage.catfish-mountain.com`. Use your own SMB login.
    Emilie can select Archive, Clusters and Backups. Ben sees Backups.
    Backups are private and read-only. Open Archive → Files for live files.
-   Clusters contains Personal and WFU. Those folders do not by themselves
+   Clusters contains Anticommute and DEAC. Those folders do not by themselves
    establish a connection to an HPC account.
 2. Open **Earlier Versions** on the same share. Pick the folder, then a
    timestamp in UTC. Copy the file to a local folder outside cloud sync.
