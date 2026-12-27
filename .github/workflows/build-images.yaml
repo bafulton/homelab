@@ -19,7 +19,6 @@ on:
         options:
           - homelab-toolbox
           - btrbk
-          - hpc-sync
           - samba
           - mdns-advertiser
           - geyser-standalone
@@ -70,7 +69,7 @@ jobs:
           fi
 
           selected=()
-          for image in homelab-toolbox btrbk hpc-sync samba mdns-advertiser geyser-standalone game-ports route-mtu slurm; do
+          for image in homelab-toolbox btrbk samba mdns-advertiser geyser-standalone game-ports route-mtu slurm; do
             if [ -z "$(git diff --name-only "$BASE" "$HEAD_SHA" -- "images/$image/")" ]; then
               continue
             fi
