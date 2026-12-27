@@ -401,7 +401,8 @@ signoz-alerts:
       type: promql
       query: 'max by (namespace, deployment) (kube_deployment_status_replicas_available{namespace="family-storage",deployment=~"family-storage-(samba|syncthing|snapshots)-.*"})'
       legend: "{{deployment}}"
-      evalWindow: 1m0s
+      # A node reboot, such as a Talos upgrade, takes a site offline for a few minutes.
+      for: 10m0s
       op: "<"
       threshold: 1
     - name: Family Storage Sync Problem
