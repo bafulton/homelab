@@ -14,7 +14,8 @@ Images built from this repo and published to GHCR by
 | `game-ports` | python + `kubernetes` + `game_ports.py` | game-ports |
 | `route-mtu` | static Go CNI plugin and installer | Cilium agent init container |
 | `slurm-login` | Slinky login with rsync and scientific tools, without sssd startup | slurm (login node) |
-| `slurm-worker` | Slinky slurmd with the same scientific tools | slurm (compute node) |
+| `slurm-worker` | Slinky slurmd with the same scientific tools, without sssd startup | slurm (compute node) |
+| `slurm-controller` | Slinky slurmctld with the PMIx library its MPI plugins load, without sssd startup | slurm (controller) |
 
 ## Slurm images
 
@@ -24,6 +25,7 @@ Changing that directory builds both roles in CI. To test locally from the repo r
 ```sh
 docker build --build-arg ROLE=login -t slurm-login:test images/slurm
 docker build --build-arg ROLE=worker -t slurm-worker:test images/slurm
+docker build --build-arg ROLE=controller -t slurm-controller:test images/slurm
 ```
 
 Use the system Python for the bundled NumPy and SciPy. For isolated projects

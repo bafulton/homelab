@@ -22,11 +22,11 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
-      - name: Check both Slurm bases against the controller release
+      - name: Check the Slurm bases against the chart's release
         run: |
           version=$(yq -er '.dependencies[] | select(.name == "slurm") | .version' kubernetes/apps/slurm/Chart.yaml)
           release=$(helm show chart oci://ghcr.io/slinkyproject/charts/slurm --version "$version" | yq -er '.appVersion')
-          for role in login slurmd; do
+          for role in login slurmd slurmctld; do
             base=$(awk -v image="ghcr.io/slinkyproject/$role:" '$1=="FROM" && index($2,image)==1 {print $2}' images/slurm/Dockerfile)
             if [[ "$base" != "ghcr.io/slinkyproject/$role:$release-"* ]]; then
               echo "::error::Slurm chart $version requires $role $release, found $base"

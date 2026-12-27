@@ -1,14 +1,29 @@
-# Build both roles from the same recipe, keeping Slinky's entrypoints and MPI.
+# Build the three roles from the same recipe, keeping Slinky's entrypoints and
+# MPI. login and worker get the research tools; controller does not.
 ARG ROLE=login
 FROM ghcr.io/astral-sh/uv:0.14.0 AS uv
-FROM ghcr.io/slinkyproject/login:26.05-ubuntu26.04 AS login
-# Local accounts are maintained by apply-accounts.sh. Unconfigured sssd
-# would otherwise fail repeatedly under supervisord.
+# Local accounts are maintained by apply-accounts.sh (jobs resolve theirs
+# through nss_slurm). Unconfigured sssd would otherwise fail repeatedly under
+# supervisord.
+FROM ghcr.io/slinkyproject/login:26.05-ubuntu26.04 AS login-base
 RUN rm /etc/supervisor/conf.d/sssd.conf
 
-FROM ghcr.io/slinkyproject/slurmd:26.05-ubuntu26.04 AS worker
+FROM ghcr.io/slinkyproject/slurmd:26.05-ubuntu26.04 AS worker-base
+RUN rm /etc/supervisor/conf.d/sssd.conf
 
-FROM ${ROLE}
+# slurmctld loads every MPI plugin the packages ship, and the pmix ones need
+# the PMIx library, which only Slinky's slurmd image carries.
+FROM ghcr.io/slinkyproject/slurmctld:26.05-ubuntu26.04 AS controller
+RUN apt-get update \
+    && DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends libpmix2t64 \
+    && rm -rf /var/lib/apt/lists/* \
+    && rm /etc/supervisor/conf.d/sssd.conf \
+    && ldconfig -p | grep -q 'libpmix\.so\.2 '
+# Only so that ${ROLE}-base resolves for every role; the controller never
+# reaches the research stage.
+FROM controller AS controller-base
+
+FROM ${ROLE}-base AS research
 RUN apt-get update \
     && DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \
         build-essential git gfortran cmake pkg-config libopenmpi-dev \
@@ -39,3 +54,8 @@ COPY modules/ /etc/environment-modules/modules/
 COPY --chmod=0755 bin/interact bin/jupyterlab /usr/local/bin/
 RUN bash -lc 'module load single-threaded && test "$OPENBLAS_NUM_THREADS" = 1 && module unload single-threaded' \
     && interact -h >/dev/null && jupyterlab -h >/dev/null
+
+FROM research AS login
+FROM research AS worker
+
+FROM ${ROLE}
