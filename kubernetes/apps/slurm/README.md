@@ -277,9 +277,9 @@ Paths are the same in the login and compute pods:
 
 | Path | Volume | Backed up |
 |---|---|---|
-| `/home/<username>` | `research` volume, `home/` | not yet |
+| `/home/<username>` | `research` volume, `home/` | two-way sync to the Clusters drive's Anticommute folder |
 | `/research/archive` | University SMB Archive, shared by all researchers | Syncthing and local snapshots |
-| `/research/results` | `research` volume, `results/`, shared by `role-researchers` | not yet |
+| `/research/results` | `research` volume, `results/`, shared by `role-researchers` | two-way sync to the Clusters drive's Anticommute folder |
 | `/scratch` | NVMe scratch, `slurm/` | no |
 | slurmctld state, MariaDB dump, SSH host keys | `slurm-state` volume | daily, to Garage |
 
@@ -309,7 +309,8 @@ The volume layout, scratch policy and backup scope are in
 ## Backups
 
 This app backs up the cluster's own state, not research data. Home
-directories and results are not backed up yet (see
+directories and results sync both ways with the Anticommute folder of the
+Clusters drive through [anticommute-sync](../anticommute-sync/README.md) (see
 [docs/research-node-storage.md](../../../docs/research-node-storage.md#backups)),
 and `files/login-notice.sh` tells researchers so at every interactive login.
 
