@@ -37,8 +37,9 @@ spec:
               env:
                 - name: HOME
                   value: /tmp
+                # No config file: the remote is defined by the variables below.
                 - name: RCLONE_CONFIG
-                  value: /tmp/rclone.conf
+                  value: /dev/null
                 - name: RCLONE_CACHE_DIR
                   value: /tmp/rclone
                 # The cluster side: SFTP through the system ssh client, which
@@ -52,6 +53,10 @@ spec:
                   value: none
                 - name: RCLONE_CONFIG_HPC_DISABLE_HASHCHECK
                   value: "true"
+                # ssh checks the host key; rclone's own check is for its
+                # built-in client only.
+                - name: RCLONE_CONFIG_HPC_KNOWN_HOSTS_FILE
+                  value: none
                 # OpenSSH allows 10 sessions on one connection by default.
                 - name: RCLONE_CONFIG_HPC_CONNECTIONS
                   value: "8"

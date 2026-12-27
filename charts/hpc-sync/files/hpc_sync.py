@@ -78,8 +78,20 @@ def write_filters(cfg, pair, path):
         f.write("\n".join(lines) + "\n")
 
 
+# rclone's exit codes for a path that does not exist.
+NOT_FOUND = (3, 4)
+
+
 def remote_has(path):
-    return rclone("lsjson", "--stat", REMOTE + path, check=False, quiet=True).returncode == 0
+    """Whether a path exists on the cluster. Failing to reach the cluster is
+    an error, never an answer: it must not read as a missing marker."""
+    result = rclone("lsjson", "--stat", REMOTE + path, check=False, quiet=True)
+    if result.returncode == 0:
+        return True
+    if result.returncode in NOT_FOUND:
+        return False
+    sys.stdout.write(result.stdout)
+    raise RuntimeError(f"cannot reach the cluster (rclone exit {result.returncode})")
 
 
 def ensure_roots(cfg, pair, local):
