@@ -3,6 +3,7 @@
 case $- in
   *i*)
     cat <<'NOTICE'
+
    db    88b 88 888888 88  dP""b8  dP"Yb  8b    d8 8b    d8 88   88 888888 88888
   dPYb   88Yb88   88   88 dP   `" dP   Yb 88b  d88 88b  d88 88   88   88   88__
  dP__Yb  88 Y88   88   88 Yb      Yb   dP 88YbdP88 88YbdP88 Y8   8P   88   88""
