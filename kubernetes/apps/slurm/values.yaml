@@ -255,9 +255,12 @@ local-storage:
         cache:
           path: /var/mnt/scratch/volsync/slurm-state
         excludeCaches: true
+        # Temporary: one backup now, keeping only that snapshot, so no
+        # snapshot from before the cluster rename remains. Restore daily: 3,
+        # weekly: 2 and drop manual once it has run.
+        manual: anticommute-rename-1
         retain:
-          daily: 3
-          weekly: 2
+          last: "1"
     # slurmctld's StateSaveLocation. slurmctld runs as slurm (401).
     - name: slurm-controller-state
       path: /var/mnt/slurm-state/slurmctld
