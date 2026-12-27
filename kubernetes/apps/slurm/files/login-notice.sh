@@ -12,11 +12,10 @@ Run computations with sbatch, or interactively with interact, not on this
 login node. An interact session keeps running if you disconnect: run
 interact again to rejoin it, and type exit to end it and free the worker.
 
-/research/archive is the shared Archive. /home and /research/results sync
-both ways with the Anticommute folder of the Clusters drive in Finder, so a
-file deleted here is deleted there too. Archive and Clusters sync to the home
-copy and keep snapshots. /scratch is for temporary job data and is not backed
-up.
+/research/archive is the shared Archive drive. /home and /research/results sync
+both ways with the Anticommute folder of the Clusters drive, so a file deleted
+here is deleted there too. Archive and Clusters sync to the home copy and keep
+snapshots. /scratch is for temporary job data and is not backed up.
 NOTICE
     # A slow or unreachable controller must not hold up the login.
     if [ -z "${SLURM_JOB_ID:-}" ]; then
