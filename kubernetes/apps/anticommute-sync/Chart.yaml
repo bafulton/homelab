@@ -1,0 +1,18 @@
+apiVersion: v2
+name: anticommute-sync
+description: Two-way sync of Emilie's anticommute working files with her Clusters drive
+type: application
+version: 1.0.0
+dependencies:
+  - name: hpc-sync
+    version: 1.0.0
+    repository: file://../../../charts/hpc-sync
+  - name: local-storage
+    version: 1.0.0
+    repository: file://../../../charts/local-storage
+  - name: network-access
+    version: 1.0.0
+    repository: file://../../../charts/network-access
+  - name: signoz-alerts
+    version: 1.0.0
+    repository: file://../../../charts/signoz-alerts
