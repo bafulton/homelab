@@ -361,7 +361,11 @@ signoz-alerts:
       for: 10m0s
 
 slurm:
-  clusterName: research
+  # Fermion operators anticommute, and logging in from home is the opposite
+  # of commuting. slurmctld keeps its state under a directory of this name and
+  # slurmdbd its job history in tables prefixed with it, so a new name starts
+  # an empty cluster unless both are renamed with it.
+  clusterName: anticommute
 
   # Every Slurm pod runs above ordinary workloads, so the worker preempts
   # them on the research node, and never preempts the controller it needs.

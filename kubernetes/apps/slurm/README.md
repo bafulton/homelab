@@ -4,6 +4,9 @@ A small Slurm cluster on the research node, for multi-hour and multi-day
 simulations. Researchers SSH to the login node and use the standard Slurm
 tools (`sbatch`, `srun`, `squeue`, `scancel`, `sacct`).
 
+The Slurm cluster is named `anticommute` (`ClusterName`, and the cluster in
+`sacct` and `sacctmgr`).
+
 Slinky's [slurm-operator](../../infra/slurm-operator/README.md) turns the
 resources this chart's `slurm` dependency renders into pods. Everything here
 runs on `research`, pinned there by `nodeSelector`:
