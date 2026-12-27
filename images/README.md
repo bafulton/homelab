@@ -45,8 +45,9 @@ export OMP_NUM_THREADS=$SLURM_CPUS_PER_TASK OPENBLAS_NUM_THREADS=$SLURM_CPUS_PER
 srun python3 simulation.py
 ```
 
-`interact` opens a shell on a worker through `srun --pty` with defaults of 4
-CPUs, 8 GiB and 4 hours; `interact -h` lists its options.
+On the login node, `interact` opens a session on a worker that survives
+disconnects; it comes from the Slurm chart (see
+[the Slurm README](../kubernetes/apps/slurm/README.md#compute)).
 
 `jupyter-lab`, run inside an `interact` shell, starts the bundled JupyterLab
 on the worker and prints the `ssh -L` tunnel to run on a laptop. JupyterLab

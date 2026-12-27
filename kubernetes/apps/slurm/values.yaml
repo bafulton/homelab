@@ -489,15 +489,12 @@ slurm:
             mountPath: /etc/supervisor/conf.d/homelab-accounts.conf
             subPath: supervisord.conf
             readOnly: true
-          # A directory mount, unlike the subPath files above, so a changed
-          # apply-accounts.sh reaches the running pod. The sshd and
+          # A directory mount, unlike the subPath files above, so changes to
+          # apply-accounts.sh, interact and the login notice reach the running
+          # pod (10-homelab.sh links the last two into place). The sshd and
           # supervisord files only change on a login pod restart.
           - name: login-config-files
             mountPath: /opt/homelab
-            readOnly: true
-          - name: login-config-files
-            mountPath: /etc/profile.d/homelab-login-notice.sh
-            subPath: login-notice.sh
             readOnly: true
       podSpec:
         nodeSelector: *research-node
