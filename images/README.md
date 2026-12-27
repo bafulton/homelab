@@ -48,6 +48,12 @@ srun python3 simulation.py
 `interact` opens a shell on a worker through `srun --pty` with defaults of 4
 CPUs, 8 GiB and 4 hours; `interact -h` lists its options.
 
+`jupyter-lab`, run inside an `interact` shell, starts the bundled JupyterLab
+on the worker and prints the `ssh -L` tunnel to run on a laptop. JupyterLab
+lives in `/opt/jupyterlab` over the system NumPy and SciPy; a project venv
+becomes a kernel with `python -m ipykernel install --user --name my-project`
+after installing `ipykernel` into it.
+
 The `single-threaded` module sets the same one-thread default in a login
 shell, for running code on the login node.
 
