@@ -171,6 +171,10 @@ workspaces:
   - name: tailscale
     path: ./opentofu/tailscale
     spec:
+      # The Slurm login's tailnet address, for the cloudflare workspace.
+      writeOutputsToSecret:
+        name: tailscale-outputs
+        outputs: [slurm_login_ip]
       vars:
         - name: memberships_file
           value: /people/memberships.json

@@ -13,10 +13,11 @@ mock_provider "tailscale" {
       json = "{\"groups\":{\"group:role-household\":[\"admin@example.test\",\"member@example.test\"],\"group:role-researchers\":[\"admin@example.test\",\"member@example.test\",\"researcher@example.test\"]}}"
     }
   }
+  # Every device the module reads (research-dns, the Slurm login) gets these.
   mock_data "tailscale_device" {
     defaults = {
       addresses  = ["100.100.100.53", "fd7a:115c:a1e0::35"]
-      tags       = ["tag:k8s-research-dns", "tag:k8s"]
+      tags       = ["tag:k8s-research-dns", "tag:k8s-research", "tag:k8s"]
       authorized = true
     }
   }
