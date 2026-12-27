@@ -201,6 +201,12 @@ data "tailscale_device" "research_dns" {
   name  = "research-dns.catfish-mountain.ts.net"
 }
 
+import {
+  for_each = var.import_existing && !var.bootstrap ? toset(["anticommute.fultonhuffman.com"]) : toset([])
+  to       = tailscale_dns_split_nameservers.anticommute[0]
+  id       = each.value
+}
+
 resource "tailscale_dns_split_nameservers" "anticommute" {
   count       = var.bootstrap ? 0 : 1
   domain      = "anticommute.fultonhuffman.com"

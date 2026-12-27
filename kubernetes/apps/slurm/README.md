@@ -200,27 +200,27 @@ a 3 GiB memory limit shared by every connected researcher's shells, editors
 and VS Code Remote servers, and the scheduler can't see the CPU it uses. A
 test of a few seconds is fine; anything longer belongs on the worker.
 
-The login node is `slurm.catfish-mountain.ts.net`, a Tailscale Service tagged
-`tag:k8s-research` that forwards TCP 22 to the login pods' SSH port. Only
-`group:role-researchers` (and administrators) can reach it; see
-[the tailnet policy README](../../../opentofu/tailscale/README.md#research-access).
+The login node is `anticommute.fultonhuffman.com`:
 
-`slurm.fultonhuffman.com` names the same proxy on the tailnet through
-[research-dns](../../infra/research-dns/README.md), which publishes this
-Service's Tailscale IPv4 address. The Service lives in this chart, separate
-from the Slurm chart's own login Service, so its tailnet device and address
-stay the same across Slurm upgrades. Recreating it (renaming it, or deleting
-the namespace) creates a new device: update the research-dns record to match.
+```sh
+ssh <username>@anticommute.fultonhuffman.com
+```
+
+The name resolves only on the tailnet. It is the `slurm-login-tailscale`
+Service, the `anticommute` tailnet device tagged `tag:k8s-research`, which
+forwards TCP 22 to the login pods' SSH port. Only `group:role-researchers` (and
+administrators) can reach it; see
+[the tailnet policy README](../../../opentofu/tailscale/README.md#research-access).
+[research-dns](../../infra/research-dns/README.md) publishes this Service's
+Tailscale IPv4 address under that name.
+
+The Service lives in this chart, separate from the Slurm chart's own login
+Service, so its tailnet device and address stay the same across Slurm
+upgrades. Recreating it (renaming the Service, or deleting the namespace)
+creates a new device: update the research-dns record to match.
 
 Its selector targets the `slurm-login-main` LoginSet, the Slurm chart's
 `loginsets.main`. Keep `login.loginSetName` in `values.yaml` matching that key.
-
-Researchers can also connect by the MagicDNS name directly, for example with:
-
-```sshconfig
-Host slurm slurm.fultonhuffman.com
-    HostName slurm.catfish-mountain.ts.net
-```
 
 ## Accounts and SSH
 
