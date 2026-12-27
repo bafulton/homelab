@@ -19,7 +19,7 @@ RUN apt-get update \
 COPY --from=uv /uv /uvx /usr/local/bin/
 
 # JupyterLab in its own environment, over the system NumPy and SciPy, for the
-# jupyter-lab wrapper. Researchers' own venvs join it as kernels via ipykernel.
+# jupyterlab wrapper. Researchers' own venvs join it as kernels via ipykernel.
 # renovate: datasource=pypi depName=jupyterlab
 ARG JUPYTERLAB_VERSION=4.7.0
 RUN uv venv --python /usr/bin/python3 --system-site-packages /opt/jupyterlab \
@@ -36,6 +36,6 @@ RUN uv --version && rsync --version >/dev/null \
     && rm -rf /tmp/check-venv /tmp/check-mpi
 
 COPY modules/ /etc/environment-modules/modules/
-COPY --chmod=0755 bin/interact bin/jupyter-lab /usr/local/bin/
+COPY --chmod=0755 bin/interact bin/jupyterlab /usr/local/bin/
 RUN bash -lc 'module load single-threaded && test "$OPENBLAS_NUM_THREADS" = 1 && module unload single-threaded' \
-    && interact -h >/dev/null && jupyter-lab -h >/dev/null
+    && interact -h >/dev/null && jupyterlab -h >/dev/null

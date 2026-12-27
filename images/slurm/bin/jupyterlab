@@ -1,5 +1,5 @@
 #!/bin/bash
-# jupyter-lab: start JupyterLab inside an interactive Slurm session and print
+# jupyterlab: start JupyterLab inside an interactive Slurm session and print
 # the SSH tunnel that reaches it from a laptop.
 set -euo pipefail
 
@@ -11,14 +11,14 @@ local_port=8888
 
 usage() {
     cat <<USAGE
-Usage: jupyter-lab [-p LOCAL_PORT] [jupyter-lab options...]
+Usage: jupyterlab [-p LOCAL_PORT] [JupyterLab options...]
 
 Starts JupyterLab on this Slurm worker, inside the current interactive
 session, and prints the ssh command to run on your laptop. Run it from an
 interact shell:
 
   interact -c 8 -m 16G -t 8:00:00
-  jupyter-lab
+  jupyterlab
 
   -p PORT   laptop port the printed tunnel uses (default $local_port)
   -h        show this help
@@ -34,7 +34,7 @@ while [ $# -gt 0 ]; do
     case "$1" in
         -p)
             if [ $# -lt 2 ] || [ -z "$2" ]; then
-                echo "jupyter-lab: -p needs a value" >&2
+                echo "jupyterlab: -p needs a value" >&2
                 exit 2
             fi
             local_port=$2; shift 2 ;;
@@ -44,8 +44,8 @@ while [ $# -gt 0 ]; do
 done
 
 if [ -z "${SLURM_JOB_ID:-}" ]; then
-    echo "jupyter-lab: not inside a Slurm session. Run interact first, then" >&2
-    echo "             jupyter-lab in the shell it opens." >&2
+    echo "jupyterlab: not inside a Slurm session. Run interact first, then" >&2
+    echo "            jupyterlab in the shell it opens." >&2
     exit 1
 fi
 
@@ -64,7 +64,7 @@ for port in range(first, last + 1):
 PY
 )
 if [ -z "$port" ]; then
-    echo "jupyter-lab: ports $first_port-$last_port are all in use on this worker" >&2
+    echo "jupyterlab: ports $first_port-$last_port are all in use on this worker" >&2
     exit 1
 fi
 
