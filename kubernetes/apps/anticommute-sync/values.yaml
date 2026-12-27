@@ -34,6 +34,7 @@ hpc-sync:
       remote: hpc-sync-pilot
       local: pilot
   resync: pilot-1
+  force: pilot-1
 
 local-storage:
   pvcs:
