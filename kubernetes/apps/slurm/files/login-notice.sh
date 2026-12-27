@@ -3,6 +3,15 @@
 case $- in
   *i*)
     cat <<'NOTICE'
+               _   _                                      _
+    __ _ _ __ | |_(_) ___  ___  _ __ ___  _ __ ___  _   _| |_  ___
+   / _` | '_ \| __| |/ __|/ _ \| '_ ` _ \| '_ ` _ \| | | | __|/ _ \
+  | (_| | | | | |_| | (__| (_) | | | | | | | | | | | |_| | |_|  __/
+   \__,_|_| |_|\__|_|\___|\___/|_| |_| |_|_| |_| |_|\__,_|\__|\___|
+
+      {ψ, ψ†} = 1   ·   research computing, no commute required
+  ─────────────────────────────────────────────────────────────────
+
 Run computations with sbatch, or interactively with interact, not on this
 login node. An interact session keeps running if you disconnect: run
 interact again to rejoin it, and type exit to end it and free the worker.
