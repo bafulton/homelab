@@ -1,5 +1,5 @@
-# Tailnet resolver for slurm.fultonhuffman.com, exposed as
-# research-dns.catfish-mountain.ts.net (tag:k8s-research-dns). It serves that one
+# Tailnet resolver for anticommute.fultonhuffman.com, the Slurm login, exposed
+# as the research-dns tailnet device (tag:k8s-research-dns). It serves that one
 # name and refuses every other query, so researchers can be granted DNS without
 # reaching the shared cluster-dns resolver. See README.md.
 
@@ -22,10 +22,11 @@ coredns:
     create: false
     name: default
 
-  # A single server block: queries outside slurm.fultonhuffman.com get REFUSED.
+  # A single server block: queries outside anticommute.fultonhuffman.com get
+  # REFUSED.
   servers:
     - zones:
-        - zone: slurm.fultonhuffman.com
+        - zone: anticommute.fultonhuffman.com
           use_tcp: true
       port: 53
       plugins:
@@ -37,38 +38,13 @@ coredns:
             lameduck 5s
         - name: ready
         - name: file
-          parameters: /etc/coredns/slurm.fultonhuffman.com.db
-        - name: reload
-    # anticommute.fultonhuffman.com replaces slurm.fultonhuffman.com; both are
-    # served until the split DNS route moves.
-    - zones:
-        - zone: anticommute.fultonhuffman.com
-          use_tcp: true
-      port: 53
-      plugins:
-        - name: errors
-        - name: log
-        - name: file
           parameters: /etc/coredns/anticommute.fultonhuffman.com.db
         - name: reload
 
-  # The apex is the Tailscale IPv4 address of the Slurm login proxy,
-  # slurm.catfish-mountain.ts.net (slurm/slurm-login-tailscale, tag:k8s-research).
+  # The apex is the Tailscale IPv4 address of the Slurm login proxy, the
+  # anticommute device (slurm/slurm-login-tailscale, tag:k8s-research).
   # The short negative TTL lets clients pick up a changed record within a minute.
   zoneFiles:
-    - filename: slurm.fultonhuffman.com.db
-      domain: slurm.fultonhuffman.com
-      contents: |
-        $ORIGIN slurm.fultonhuffman.com.
-        @       3600 IN SOA sns.dns.icann.org. noc.dns.icann.org. (
-                                2026121403 ; serial
-                                7200       ; refresh (2 hours)
-                                3600       ; retry (1 hour)
-                                1209600    ; expire (2 weeks)
-                                60         ; minimum (negative-answer TTL)
-                                )
-
-        @       60 IN A 100.127.36.22
     - filename: anticommute.fultonhuffman.com.db
       domain: anticommute.fultonhuffman.com
       contents: |

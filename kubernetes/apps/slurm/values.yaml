@@ -1,5 +1,5 @@
 # Slurm for the research node. Researchers reach the login node with
-# ordinary OpenSSH at slurm.fultonhuffman.com. See README.md.
+# ordinary OpenSSH at anticommute.fultonhuffman.com. See README.md.
 
 # slurmd runs privileged (Slinky's design: it manages job cgroups and
 # devices), and local disks use hostPaths.
@@ -40,8 +40,8 @@ ignoreDifferences:
 login:
   # The tailnet entry point, the anticommute device. The tag is the target of
   # opentofu/tailscale/policy.hujson.tftpl's group:role-researchers TCP 22
-  # grant, and research-dns points slurm.fultonhuffman.com at this proxy's
-  # address.
+  # grant, and research-dns points anticommute.fultonhuffman.com at this
+  # proxy's address.
   tailscale:
     hostname: anticommute
     tags: tag:k8s-research
