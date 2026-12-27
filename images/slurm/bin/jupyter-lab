@@ -80,7 +80,7 @@ cat >&2 <<EOF
 
 On your laptop, run:
 
-    ssh -N -L $local_port:$ip:$port $USER@$login_host
+    ssh -N -L $local_port:$ip:$port ${USER:-$(id -un)}@$login_host
 
 then open:
 
