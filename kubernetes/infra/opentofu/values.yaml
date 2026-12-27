@@ -21,15 +21,19 @@ workspaces:
       dependsOn:
         - name: oci-forwarder
         - name: cloudflare-tunnel
+        - name: tailscale
       readInputsFromSecrets:
         - name: oci-forwarder-outputs
           as: edge
         - name: cloudflare-tunnel-outputs
           as: tunnel
+        - name: tailscale-outputs
+          as: tailnet
       values:
         public_ip: '${{ .edge.public_ip }}'
         game_count: '${{ len .edge.game_subdomains }}'
         tunnel_id: '${{ .tunnel.tunnel_id }}'
+        slurm_login_ip: '${{ .tailnet.slurm_login_ip }}'
       varsFrom:
         - kind: Secret
           name: oci-forwarder-outputs
@@ -171,10 +175,6 @@ workspaces:
   - name: tailscale
     path: ./opentofu/tailscale
     spec:
-      # The Slurm login's tailnet address, for the cloudflare workspace.
-      writeOutputsToSecret:
-        name: tailscale-outputs
-        outputs: [slurm_login_ip]
       vars:
         - name: memberships_file
           value: /people/memberships.json
