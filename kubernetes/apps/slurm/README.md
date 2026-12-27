@@ -87,8 +87,9 @@ restarts. `interact` submits a batch job named `interact` whose script runs a
 tmux server on the worker, then attaches to it through an overlapping
 `srun --pty` step. Running `interact` again rejoins the open session, and
 `interact -j <jobid>` picks one when there are several. The login notice
-lists open sessions with the command that rejoins each, and `interact -l`
-prints the same list. Ctrl-b d detaches, and Ctrl-b c opens another shell.
+lists the researcher's running and waiting jobs (`squeue --me`), with the
+command that rejoins each `interact` session, and `interact -l` lists just
+the sessions. Ctrl-b d detaches, and Ctrl-b c opens another shell.
 The job ends, freeing the worker, when the last shell exits or at the time
 limit. It is submitted with `--no-requeue`, so a worker failure ends it
 rather than starting an empty session. Job output goes to
