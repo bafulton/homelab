@@ -161,8 +161,8 @@ Solid lines run today. Dotted lines are planned.
 - **Internal replication** runs only between the two disks of the group. Its
   direction comes from each drive's `writer`.
 - **External integrations** are separate from replication. A collector writes
-  to one drive through its own SMB login and publishes each run from
-  `.staging`. Syncthing then copies the result like any other change. A
+  to one drive through its own SMB login, so that a failed run loses
+  nothing. Syncthing then copies the result like any other change. A
   collector's remote write permissions are never inferred from replication.
 - **Nextcloud** will reach drives only through authorized SMB views, using
   the in-cluster Samba Services (`10.96.0.222` home, `10.96.0.223` university).

@@ -225,7 +225,7 @@ ends on every start. These paths never synchronize:
 | Pattern | Holds |
 |--|--|
 | `.archive-folder` (any depth) | Each drive's own folder markers, at every policy root |
-| `.staging` (any depth) | Collector staging. Write there, validate, then publish by renaming out of it |
+| `.staging` (any depth) | Collector work that is not ready to publish (see [Service mounts](#service-mounts)) |
 | `/.guard-test` | The guard's validation writer |
 
 History and application state never enter a folder at all: snapshots are
@@ -234,9 +234,9 @@ folder. Syncthing also keeps its in-flight `.syncthing.<name>.tmp` files
 local, and never synchronizes `.stignore` itself. File shares should hide `.stignore`,
 `.archive-folder` and `.syncthing.*.tmp`.
 
-A peer does not receive a multi-file change atomically. Collectors publish a
-finished run by renaming it out of `.staging`, and readers at the peer treat
-a run as complete only after verifying the manifest and all its files.
+A peer does not receive a multi-file change atomically. Readers at the peer
+verify a run before trusting it, with the run's manifest or the store's own
+check (see [Service mounts](#service-mounts)).
 A completion marker can arrive before the data.
 
 ### Identity and addresses
@@ -421,9 +421,9 @@ A capture snapshots the root's live subvolume into `snapshots/.incoming`
 (writable), removes every `.staging` directory from that copy at any depth,
 then renames it into the root's history and seals it read-only. History never
 contains staging or a partial capture. A symlink named `.staging` is kept as
-a link and never followed. Collectors stage under `.staging` and publish by
-renaming out of it, within one root (a rename across roots crosses
-subvolumes and fails).
+a link and never followed. A collector that stages publishes by renaming out
+of `.staging` within one root (a rename across roots crosses subvolumes and
+fails).
 
 A capture records files as they are at that moment. A Syncthing transfer in
 flight appears as its `.syncthing.<name>.tmp` file; file shares should hide
@@ -619,13 +619,26 @@ for CSI clients. CSI traffic originates on the host, so only enable the
 host path at approved sites. Slurm grants **all researchers** RW on live
 Archive, including deletion. Revisit before enrolling another researcher.
 
-**Publish.** Allow one RW login on a writer drive. Connect to `svc-<login>/Files`,
-create `.staging/<unique-run>/`, close and validate the files and write a
-manifest of lengths and checksums. Rename the directory to a new final name
-within that share. Never replace the last good run on failure. Skip unchanged
-content. Syncthing ignores staging and the snapshot runner strips it before
-sealing. A remote copy or its local snapshot may be incomplete until the
-manifest verifies. Report failure and retry instead of reading partial data.
+**Publish.** Allow one RW login on a writer drive. Connect to `svc-<login>/Files`.
+A failed run loses nothing: the drive keeps what it held before the run and
+what the run had already stored when it failed. Each collector writes in the
+way that does this for its source, and skips unchanged content. Two patterns
+cover most sources:
+
+- **Whole exports**, such as an archive that replaces the previous one: build
+  the run in `.staging/<unique-run>/`, keep the parts that finished so a
+  retry resumes from them, validate the files against a manifest of lengths
+  and checksums, then rename the directory to a new final name within the
+  share. The last good run stays until the new one verifies.
+- **Incremental stores**, such as a git repository per project: update in
+  place. Git writes objects before it moves a ref, so a failed fetch keeps
+  the previous state and every project already fetched. Fetch with
+  `--no-write-fetch-head` so an unchanged run writes nothing.
+
+Syncthing ignores staging and the snapshot runner strips it before sealing.
+A remote copy or a snapshot can catch a run in progress, so readers verify it
+first (the manifest, or `git fsck`) and fall back to the previous snapshot.
+Report failure and retry instead of reading partial data.
 
 **Rotate or revoke.** Stop the consumer and unmount first. For rotation,
 replace the login and UID in the grant and update the client's Secret reference
@@ -732,8 +745,9 @@ After Talos has formatted and mounted a new drive:
    succeed, then remove the tokens. Never use `initialize` on these disks.
    Confirm subvolumes, markers and ownership before resuming the runners.
 4. Verify convergence, local history where enabled and access controls before
-   granting service access. A collector stages in `.staging` inside its drive,
-   then publishes by rename. Consumers must tolerate partial delivery at the peer.
+   granting service access. A collector writes so that a failed run loses
+   nothing (see [Service mounts](#service-mounts)). Consumers must tolerate
+   partial delivery at the peer.
 5. To retire, revoke access and stop consumers first. After convergence and
    a verified inventory, remove the entry. This drops sync and snapshot
    configuration without deleting files or snapshots. Restore the same
