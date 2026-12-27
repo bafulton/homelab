@@ -3,6 +3,10 @@
 # accounts of its own, and a room's name is all it asks for. It serves no game
 # files and keeps rooms in memory, so there is one pod and a restart ends every
 # game in progress (the same trade-off as the app's own Deployment).
+#
+# Rooms are public (name-only entry): the Pocket ID sign-in in front of the
+# relay is the access control. The relay defaults to private rooms, which need
+# a signed invitation and refuse to start without BOTTLESHIP_LAN_INVITE_KEY.
 apiVersion: v1
 kind: ConfigMap
 metadata:
@@ -11,7 +15,7 @@ metadata:
     reloader.stakater.com/match: "true"
 data:
   server.json: |
-    {{- dict "host" "0.0.0.0" "port" 9001 "allowedOrigins" .Values.lanRelay.allowedOrigins | toPrettyJson | nindent 4 }}
+    {{- dict "host" "0.0.0.0" "port" 9001 "allowedOrigins" .Values.lanRelay.allowedOrigins "roomAccess" (dict "defaultVisibility" "public") | toPrettyJson | nindent 4 }}
 ---
 apiVersion: v1
 kind: Service
