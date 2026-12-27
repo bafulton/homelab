@@ -38,11 +38,12 @@ ignoreDifferences:
       - /spec/replicas
 
 login:
-  # The tailnet entry point: slurm.catfish-mountain.ts.net. The tag is the
-  # target of opentofu/tailscale/policy.hujson.tftpl's group:role-researchers TCP 22 grant, and
-  # research-dns points slurm.fultonhuffman.com at this proxy's address.
+  # The tailnet entry point, the anticommute device. The tag is the target of
+  # opentofu/tailscale/policy.hujson.tftpl's group:role-researchers TCP 22
+  # grant, and research-dns points slurm.fultonhuffman.com at this proxy's
+  # address.
   tailscale:
-    hostname: slurm
+    hostname: anticommute
     tags: tag:k8s-research
   # The LoginSet whose pods serve SSH. The slurm chart names it
   # <release>-login-<loginsets key>, so this is the "main" LoginSet.
