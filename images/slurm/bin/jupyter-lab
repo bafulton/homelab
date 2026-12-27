@@ -1,0 +1,94 @@
+#!/bin/bash
+# jupyter-lab: start JupyterLab inside an interactive Slurm session and print
+# the SSH tunnel that reaches it from a laptop.
+set -euo pipefail
+
+jupyter=/opt/jupyterlab/bin/jupyter-lab
+# The worker's network policy admits the login node on these ports only.
+first_port=8800 last_port=8899
+login_host=slurm.fultonhuffman.com
+local_port=8888
+
+usage() {
+    cat <<USAGE
+Usage: jupyter-lab [-p LOCAL_PORT] [jupyter-lab options...]
+
+Starts JupyterLab on this Slurm worker, inside the current interactive
+session, and prints the ssh command to run on your laptop. Run it from an
+interact shell:
+
+  interact -c 8 -m 16G -t 8:00:00
+  jupyter-lab
+
+  -p PORT   laptop port the printed tunnel uses (default $local_port)
+  -h        show this help
+
+Kernels get one math-library thread per CPU of the session. Any other
+options go to JupyterLab unchanged. Stop it with Ctrl-C, then exit the shell
+to free the worker.
+USAGE
+}
+
+args=()
+while [ $# -gt 0 ]; do
+    case "$1" in
+        -p)
+            if [ $# -lt 2 ] || [ -z "$2" ]; then
+                echo "jupyter-lab: -p needs a value" >&2
+                exit 2
+            fi
+            local_port=$2; shift 2 ;;
+        -h|--help) usage; exit 0 ;;
+        *) args+=("$1"); shift ;;
+    esac
+done
+
+if [ -z "${SLURM_JOB_ID:-}" ]; then
+    echo "jupyter-lab: not inside a Slurm session. Run interact first, then" >&2
+    echo "             jupyter-lab in the shell it opens." >&2
+    exit 1
+fi
+
+ip=$(hostname -i | awk '{print $1}')
+port=$(python3 - "$ip" "$first_port" "$last_port" <<'PY'
+import socket, sys
+ip, first, last = sys.argv[1], int(sys.argv[2]), int(sys.argv[3])
+for port in range(first, last + 1):
+    with socket.socket() as s:
+        try:
+            s.bind((ip, port))
+        except OSError:
+            continue
+        print(port)
+        break
+PY
+)
+if [ -z "$port" ]; then
+    echo "jupyter-lab: ports $first_port-$last_port are all in use on this worker" >&2
+    exit 1
+fi
+
+# A notebook is one process, so its math libraries get every CPU of the job
+# rather than the one thread the TaskProlog gives each task.
+threads=${SLURM_CPUS_PER_TASK:-1}
+export OMP_NUM_THREADS=$threads OPENBLAS_NUM_THREADS=$threads MKL_NUM_THREADS=$threads
+
+JUPYTER_TOKEN=$(python3 -c 'import secrets; print(secrets.token_hex(24))')
+export JUPYTER_TOKEN
+
+cat >&2 <<EOF
+
+On your laptop, run:
+
+    ssh -N -L $local_port:$ip:$port $USER@$login_host
+
+then open:
+
+    http://localhost:$local_port/lab?token=$JUPYTER_TOKEN
+
+Ctrl-C here stops JupyterLab; exit the shell afterwards to free the worker.
+
+EOF
+
+exec "$jupyter" --no-browser --ip="$ip" --port="$port" \
+    --ServerApp.port_retries=0 "${args[@]}"

@@ -18,15 +18,24 @@ RUN apt-get update \
     && rm -rf /var/lib/apt/lists/*
 COPY --from=uv /uv /uvx /usr/local/bin/
 
+# JupyterLab in its own environment, over the system NumPy and SciPy, for the
+# jupyter-lab wrapper. Researchers' own venvs join it as kernels via ipykernel.
+# renovate: datasource=pypi depName=jupyterlab
+ARG JUPYTERLAB_VERSION=4.7.0
+RUN uv venv --python /usr/bin/python3 --system-site-packages /opt/jupyterlab \
+    && uv pip install --no-cache --python /opt/jupyterlab/bin/python \
+        "jupyterlab==${JUPYTERLAB_VERSION}"
+
 # Exercise the tools without a controller, GPU or running MPI cluster.
 RUN uv --version && rsync --version >/dev/null \
     && python3 -c 'from scipy.linalg import solve; import numpy as np; assert np.allclose(solve(np.eye(2), [1, 2]), [1, 2])' \
     && python3 -m venv /tmp/check-venv && /tmp/check-venv/bin/pip --version \
+    && /opt/jupyterlab/bin/python -c 'import jupyterlab, ipykernel, numpy' \
     && pkg-config --exists gsl hdf5 openblas lapack \
     && printf '#include <mpi.h>\nint main(void) { return MPI_Finalize(); }\n' | mpicc -x c - -o /tmp/check-mpi \
     && rm -rf /tmp/check-venv /tmp/check-mpi
 
 COPY modules/ /etc/environment-modules/modules/
-COPY --chmod=0755 bin/interact /usr/local/bin/interact
+COPY --chmod=0755 bin/interact bin/jupyter-lab /usr/local/bin/
 RUN bash -lc 'module load single-threaded && test "$OPENBLAS_NUM_THREADS" = 1 && module unload single-threaded' \
-    && interact -h >/dev/null
+    && interact -h >/dev/null && jupyter-lab -h >/dev/null
