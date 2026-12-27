@@ -3,25 +3,19 @@
 case $- in
   *i*)
     cat <<'NOTICE'
-                  888    d8b                                                       888
-                  888    Y8P                                                       888
-                  888                                                              888
- 8888b.  88888b.  888888 888  .d8888b .d88b.  88888b.d88b.  88888b.d88b.  888  888 888888 .d88b.
-    "88b 888 "88b 888    888 d88P"   d88""88b 888 "888 "88b 888 "888 "88b 888  888 888   d8P  Y8b
-.d888888 888  888 888    888 888     888  888 888  888  888 888  888  888 888  888 888   88888888
-888  888 888  888 Y88b.  888 Y88b.   Y88..88P 888  888  888 888  888  888 Y88b 888 Y88b. Y8b.
-"Y888888 888  888  "Y888 888  "Y8888P "Y88P"  888  888  888 888  888  888  "Y88888  "Y888 "Y8888
+   db    88b 88 888888 88  dP""b8  dP"Yb  8b    d8 8b    d8 88   88 888888 888888
+  dPYb   88Yb88   88   88 dP   `" dP   Yb 88b  d88 88b  d88 88   88   88   88__
+ dP__Yb  88 Y88   88   88 Yb      Yb   dP 88YbdP88 88YbdP88 Y8   8P   88   88""
+dP""""Yb 88  Y8   88   88  YboodP  YbodP  88 YY 88 88 YY 88 `YbodP'   88   888888
 
 Run computations with sbatch, or interactively with interact, not on this
 login node. An interact session keeps running if you disconnect: run
 interact again to rejoin it, and type exit to end it and free the worker.
 
-/research/archive is shared by all researchers. Changes sync to the home
-Archive. Use /scratch for temporary job data.
-
-Nothing in /home, /research/results or /scratch is backed up. /home and
-/research/results persist; /scratch is for temporary files. Keep a copy of
-anything you cannot regenerate.
+/research/archive is the shared Archive: it syncs to the home copy and keeps
+snapshots. /home and /research/results persist but are not backed up yet, and
+/scratch is for temporary job data. Keep a copy of anything you cannot
+regenerate.
 NOTICE
     # A slow or unreachable controller must not hold up the login.
     if [ -z "${SLURM_JOB_ID:-}" ]; then
@@ -44,5 +38,6 @@ NOTICE
       fi
       unset homelab_jobs
     fi
+    echo
     ;;
 esac
