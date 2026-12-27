@@ -15,8 +15,9 @@ This OpenTofu configuration manages the Cloudflare Tunnel's ingress rules and th
 tofu-controller reads the Cloudflare API token from Bitwarden through
 `cloudflare-credentials`. This is the Homelab Terraform token, distinct from
 cert-manager's DNS-only token. The workspace depends on `oci-forwarder` and
-receives only the published IP and game labels, and on `cloudflare-tunnel`
-for `tunnel_id`. `readInputsFromSecrets` parses
+receives only the published IP and game labels, on `cloudflare-tunnel` for
+`tunnel_id`, and on `tailscale` for `slurm_login_ip`, the tailnet address of
+the Slurm login behind the DNS-only `anticommute.fultonhuffman.com` record. `readInputsFromSecrets` parses
 the list with its type metadata. The controller's `values` template renders
 text, so we take the typed count there and pass the list through `varsFrom`
 as JSON. The count and input validation keep a missing or corrupt list from
@@ -28,7 +29,7 @@ Substitute the verified current forwarder and tunnel outputs, including any
 wildcard names.
 
 ```bash
-export TF_VAR_values='{"public_ip":"192.0.2.1","game_count":2,"tunnel_id":"00000000-0000-4000-8000-000000000001"}'
+export TF_VAR_values='{"public_ip":"192.0.2.1","game_count":2,"tunnel_id":"00000000-0000-4000-8000-000000000001","slurm_login_ip":"100.64.0.1"}'
 export TF_VAR_game_subdomains_json='["minecraft","*.minecraft"]'
 ../workspace cloudflare --cluster homelab -- plan
 ```

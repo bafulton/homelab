@@ -84,3 +84,18 @@ resource "cloudflare_dns_record" "game_direct" {
   proxied = false
   ttl     = 300
 }
+
+# anticommute.fultonhuffman.com, the Slurm login: its tailnet address, from the
+# tailscale workspace, so the record follows the device. DNS only, so any
+# resolver answers it, but the address is reachable only on the tailnet, where
+# only researchers and administrators may use TCP 22
+# (opentofu/tailscale/policy.hujson.tftpl). A specific record beats the "*"
+# CNAME above, which would send this name to the tunnel.
+resource "cloudflare_dns_record" "slurm_login" {
+  zone_id = data.cloudflare_zone.zones["fultonhuffman-com"].id
+  name    = "anticommute"
+  type    = "A"
+  content = var.values.slurm_login_ip
+  proxied = false
+  ttl     = 300
+}

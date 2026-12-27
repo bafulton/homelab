@@ -1,12 +1,14 @@
 # The controller renders spec.values as text. Take the IP and the size of
 # the typed list there, and read the actual list as lossless JSON via varsFrom.
 # An absent list must never turn into a request to delete all game records.
-# tunnel_id comes from the cloudflare-tunnel workspace's outputs.
+# tunnel_id comes from the cloudflare-tunnel workspace's outputs, and
+# slurm_login_ip from the tailscale workspace's.
 variable "values" {
   type = object({
-    public_ip  = string
-    game_count = number
-    tunnel_id  = string
+    public_ip      = string
+    game_count     = number
+    tunnel_id      = string
+    slurm_login_ip = string
   })
   nullable = false
 
@@ -18,6 +20,11 @@ variable "values" {
   validation {
     condition     = try(cidrhost("${var.values.public_ip}/32", 0) == var.values.public_ip && can(cidrnetmask("${var.values.public_ip}/32")), false)
     error_message = "The forwarder must supply an IPv4 address."
+  }
+
+  validation {
+    condition     = try(cidrhost("${var.values.slurm_login_ip}/32", 0) == var.values.slurm_login_ip && cidrhost("100.64.0.0/10", 0) == cidrhost("${var.values.slurm_login_ip}/10", 0), false)
+    error_message = "The tailscale workspace must supply the Slurm login's tailnet IPv4 address (100.64.0.0/10)."
   }
 }
 
