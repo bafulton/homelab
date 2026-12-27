@@ -432,6 +432,11 @@ slurm:
     persistence:
       existingClaim: slurm-controller-state
     slurmctld:
+      # Slinky's slurmctld with the PMIx library its MPI plugins load, and no
+      # sssd (images/slurm, the controller role).
+      image:
+        repository: ghcr.io/bafulton/slurm-controller
+        tag: "1.4.4"
       resources:
         requests:
           cpu: 100m
@@ -451,18 +456,14 @@ slurm:
           mountPath: /etc/group
           subPath: group
           readOnly: true
-        - name: homelab-config
-          mountPath: /etc/supervisor/conf.d/sssd.conf
-          subPath: no-sssd.conf
-          readOnly: true
     podSpec:
       # Writes the image's passwd and group plus the researchers from the
       # slurm-accounts Secret every 30 seconds (files/apply-accounts.sh with
       # ACCOUNTS_NSS_DIR). The same image as slurmctld, so the system entries
-      # match; keep the tag at the chart's slurmctld image.
+      # match; keep the tag at slurmctld's.
       initContainers:
         - name: accounts
-          image: ghcr.io/slinkyproject/slurmctld:26.05-ubuntu26.04
+          image: ghcr.io/bafulton/slurm-controller:1.4.4
           restartPolicy: Always
           command: ["/bin/sh", "-c", "while :; do /opt/homelab/apply-accounts.sh; sleep 30; done"]
           env:
