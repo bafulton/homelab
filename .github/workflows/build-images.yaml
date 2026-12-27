@@ -27,6 +27,7 @@ on:
           - route-mtu
           - slurm-login
           - slurm-worker
+          - slurm-controller
 
 concurrency:
   # Serialize releases across refs so two manual/push runs cannot both pass
@@ -79,9 +80,9 @@ jobs:
               echo "::error file=images/$image/VERSION::images/$image changed without a new VERSION"
               exit 1
             fi
-            # Both Slurm roles share one recipe and release version.
+            # The Slurm roles share one recipe and release version.
             if [ "$image" = slurm ]; then
-              selected+=(slurm-login slurm-worker)
+              selected+=(slurm-login slurm-worker slurm-controller)
             else
               selected+=("$image")
             fi
@@ -117,7 +118,7 @@ jobs:
         run: |
           image="${{ matrix.image }}"
           case "$image" in
-            slurm-login|slurm-worker)
+            slurm-login|slurm-worker|slurm-controller)
               echo "args=ROLE=${image#slurm-}" >> "$GITHUB_OUTPUT"
               image=slurm
               ;;
