@@ -105,56 +105,112 @@ if [ -z "$jobid" ] && [ "$new" = 0 ]; then
     fi
 fi
 
-if [ -z "$jobid" ]; then
-    log_dir=$HOME/.cache/interact
+log_dir=$HOME/.cache/interact
+submitted=0
+
+# Submits a new session and sets jobid. The job's script keeps the job alive
+# while the tmux session exists.
+submit() {
     mkdir -p "$log_dir"
-    # The job's script keeps the job alive while the tmux session exists.
     jobid=$(sbatch --parsable --job-name="$name" --no-requeue \
         --cpus-per-task="$cpus" --mem="$mem" --time="$time" \
         --output="$log_dir/%j.log" "${extra[@]}" \
         --wrap="tmux -L $socket new-session -d -s main && while tmux -L $socket has-session -t main 2>/dev/null; do sleep 5; done")
     jobid=${jobid%%;*}
+    submitted=1
     echo "interact: started job $jobid with $cpus CPUs, $mem memory, $time." >&2
     # Stopping interact before the session starts cancels the job, so no
     # unused session holds the worker.
     trap 'echo; echo "interact: cancelling job $jobid." >&2; scancel "$jobid"; exit 130' INT TERM
-fi
+}
 
-state=
-waiting=0
-while :; do
-    state=$(squeue --jobs="$jobid" --noheader --format='%T' 2>/dev/null || true)
-    case "$state" in
-        RUNNING) break ;;
-        PENDING|CONFIGURING)
-            if [ "$waiting" = 0 ]; then
-                echo "interact: waiting for the worker. If it is idle it takes a few minutes to start." >&2
-                waiting=1
-            fi
-            sleep 5 ;;
-        *)
-            echo "interact: job $jobid is not running${state:+ ($state)}." >&2
-            echo "          See: sacct -j $jobid" >&2
-            exit 1 ;;
-    esac
-done
+wait_running() {
+    local state waiting=0
+    while :; do
+        state=$(squeue --jobs="$jobid" --noheader --format='%T' 2>/dev/null || true)
+        case "$state" in
+            RUNNING) return 0 ;;
+            PENDING|CONFIGURING)
+                if [ "$waiting" = 0 ]; then
+                    echo "interact: waiting for the worker. If it is idle it takes a few minutes to start." >&2
+                    waiting=1
+                fi
+                sleep 5 ;;
+            *)
+                echo "interact: job $jobid is not running${state:+ ($state)}." >&2
+                echo "          See: sacct -j $jobid" >&2
+                exit 1 ;;
+        esac
+    done
+}
+
+# Waits for the job's tmux session. Returns 0 once it is up, 1 if it has not
+# started after a minute, and 2 if Slurm cannot launch steps in the job at
+# all. step_error holds srun's output from the last try.
+step_error=
+wait_session() {
+    local launch_failures=0
+    for _ in $(seq 1 30); do
+        if step_error=$("${step[@]}" tmux -L "$socket" has-session -t main 2>&1 >/dev/null); then
+            return 0
+        fi
+        case "$step_error" in
+            *"launch failed"*)
+                launch_failures=$((launch_failures + 1))
+                [ "$launch_failures" -lt 3 ] || return 2 ;;
+        esac
+        sleep 2
+    done
+    return 1
+}
+
+show_step_error() {
+    [ -z "$step_error" ] || printf '%s\n' "$step_error" | sed 's/^/          /' >&2
+}
+
+[ -n "$jobid" ] || submit
+wait_running
 
 # tmux refuses to attach from inside another tmux unless TMUX is unset.
 unset TMUX
 step=(srun --jobid="$jobid" --overlap --ntasks=1 --quiet)
-for _ in $(seq 1 30); do
-    if "${step[@]}" tmux -L "$socket" has-session -t main 2>/dev/null; then
+status=0
+wait_session || status=$?
+
+# A job placed on gpu-0 while the worker is scaled to zero keeps the address
+# of the worker's previous pod, so srun cannot reach the new one (Slurm
+# before 26.11 gives such jobs no fresh address for dynamic nodes). The
+# worker is up by now, so a session submitted again gets its current address.
+if [ "$status" = 2 ] && [ "$submitted" = 1 ]; then
+    echo "interact: job $jobid can't be reached on the freshly started worker; replacing it." >&2
+    scancel "$jobid"
+    submit
+    wait_running
+    step=(srun --jobid="$jobid" --overlap --ntasks=1 --quiet)
+    status=0
+    wait_session || status=$?
+fi
+
+case "$status" in
+    0)
         trap - INT TERM
         echo "interact: Ctrl-b d detaches. Rejoin with: interact -j $jobid" >&2
         "${step[@]}" --pty tmux -L "$socket" attach-session -t main || true
         if "${step[@]}" tmux -L "$socket" has-session -t main 2>/dev/null; then
             echo "interact: session in job $jobid is still running. Rejoin with: interact -j $jobid" >&2
         fi
-        exit 0
-    fi
-    sleep 2
-done
-
-echo "interact: job $jobid is running but its session did not start." >&2
-echo "          See $HOME/.cache/interact/$jobid.log" >&2
-exit 1
+        exit 0 ;;
+    2)
+        echo "interact: Slurm cannot start a shell in job $jobid:" >&2
+        show_step_error
+        if [ "$submitted" = 0 ]; then
+            echo "          End it with: scancel $jobid" >&2
+            echo "          then run interact to start a new session." >&2
+        fi
+        exit 1 ;;
+    *)
+        echo "interact: job $jobid is running but its session did not start." >&2
+        show_step_error
+        echo "          See $log_dir/$jobid.log" >&2
+        exit 1 ;;
+esac

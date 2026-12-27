@@ -98,6 +98,15 @@ limit. It is submitted with `--no-requeue`, so a worker failure ends it
 rather than starting an empty session. Job output goes to
 `~/.cache/interact/<jobid>.log`.
 
+A job placed on `gpu-0` while the worker is scaled to zero keeps the
+address of the worker's previous pod, so no `srun` step can reach it (Slurm
+26.11's `SlurmctldParameters=dynamic_node_dns` resolves the node name
+instead). The batch script itself still runs, since slurmctld starts it.
+When a session `interact` just submitted can't take steps, it cancels it and
+submits a new one, which gets the running worker's address. When it can't
+reach a session it is rejoining, it prints srun's error and the `scancel`
+that ends it.
+
 `interact` and the login notice are in `files/` and reach the running login
 pod through its ConfigMap directory mount, so changing them doesn't restart
 it.
