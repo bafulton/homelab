@@ -49,7 +49,7 @@ On the login node, `interact` opens a session on a worker that survives
 disconnects; it comes from the Slurm chart (see
 [the Slurm README](../kubernetes/apps/slurm/README.md#compute)).
 
-`jupyter-lab`, run inside an `interact` shell, starts the bundled JupyterLab
+`jupyterlab`, run inside an `interact` shell, starts the bundled JupyterLab
 on the worker and prints the `ssh -L` tunnel to run on a laptop. JupyterLab
 lives in `/opt/jupyterlab` over the system NumPy and SciPy; a project venv
 becomes a kernel with `python -m ipykernel install --user --name my-project`
