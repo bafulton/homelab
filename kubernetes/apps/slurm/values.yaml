@@ -378,12 +378,6 @@ slurm:
   # Settings the operator does not generate. Resources are tracked by cgroups
   # and allocated per CPU thread and MiB, so the 16 CPUs match `nproc`.
   controller:
-    # Slinky's webhook rejects a ClusterName change on an existing Controller,
-    # so this sync deletes and recreates it. Its StatefulSet keeps the state
-    # volume. Remove once the rename has synced: every sync would recreate it.
-    metadata:
-      annotations:
-        argocd.argoproj.io/sync-options: Force=true,Replace=true
     extraConf: |
       SelectType=select/cons_tres
       SelectTypeParameters=CR_CPU_Memory
