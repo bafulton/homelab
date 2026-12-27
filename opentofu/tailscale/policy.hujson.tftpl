@@ -67,7 +67,7 @@
       "dst": ["tag:k8s-research"],
       "ip": ["tcp:22"],
     },
-    // slurm.fultonhuffman.com split DNS: only the people who may use Slurm
+    // anticommute.fultonhuffman.com split DNS: only the people who may use Slurm
     // can query its resolver, which answers for that one name only
     // (kubernetes/infra/research-dns). Administrators reach it through their
     // operations grant.
@@ -314,7 +314,7 @@
     "tag:k8s-admin": ["tag:k8s-operator"],
     "tag:k8s-apps": ["tag:k8s-operator"],
     "tag:k8s-games": ["tag:k8s-operator"],
-    // Slurm login SSH proxy, and the resolver for slurm.fultonhuffman.com
+    // Slurm login SSH proxy, and the resolver for anticommute.fultonhuffman.com
     "tag:k8s-research": ["tag:k8s-operator"],
     "tag:k8s-research-dns": ["tag:k8s-operator"],
     // Family storage SMB endpoints, one per site

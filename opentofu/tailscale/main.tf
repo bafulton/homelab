@@ -194,22 +194,16 @@ resource "tailscale_acl" "policy" {
   }
 }
 
-# slurm.fultonhuffman.com resolves only through the research-dns proxy
+# anticommute.fultonhuffman.com, the Slurm login, resolves only through the research-dns proxy
 # (kubernetes/infra/research-dns). Its address follows the proxy device.
 data "tailscale_device" "research_dns" {
   count = var.bootstrap ? 0 : 1
   name  = "research-dns.catfish-mountain.ts.net"
 }
 
-import {
-  for_each = var.import_existing && !var.bootstrap ? toset(["slurm.fultonhuffman.com"]) : toset([])
-  to       = tailscale_dns_split_nameservers.research[0]
-  id       = each.value
-}
-
-resource "tailscale_dns_split_nameservers" "research" {
+resource "tailscale_dns_split_nameservers" "anticommute" {
   count       = var.bootstrap ? 0 : 1
-  domain      = "slurm.fultonhuffman.com"
+  domain      = "anticommute.fultonhuffman.com"
   nameservers = [for address in data.tailscale_device.research_dns[0].addresses : address if can(regex("^100\\.", address))]
 
   lifecycle {

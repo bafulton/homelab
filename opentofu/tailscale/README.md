@@ -1,6 +1,6 @@
 # Tailnet policy
 
-The tailnet policy file and both split DNS routes (`catfish-mountain.com` and `slurm.fultonhuffman.com`),
+The tailnet policy file and both split DNS routes (`catfish-mountain.com` and `anticommute.fultonhuffman.com`),
 applied from the cluster. The policy is
 [`policy.hujson.tftpl`](policy.hujson.tftpl); its group members come from
 Pocket ID. The admin console's policy editor is locked, and changes made
@@ -10,7 +10,7 @@ there or through the API are reverted within the hour.
 |---|---|
 | `tailscale_acl.policy` | The whole policy file |
 | `tailscale_dns_split_nameservers.cluster` | `catfish-mountain.com` → the `cluster-dns` proxy’s tailnet IPv4 address, read from that device |
-| `tailscale_dns_split_nameservers.research` | `slurm.fultonhuffman.com` → the `research-dns` proxy's tailnet IPv4 address, read from that device |
+| `tailscale_dns_split_nameservers.anticommute` | `anticommute.fultonhuffman.com` → the `research-dns` proxy's tailnet IPv4 address, read from that device |
 
 Every other DNS setting (MagicDNS, global
 nameservers, search paths) stays as set in the admin console.
@@ -68,33 +68,26 @@ their groups' grants, from the next run.
 ## Research access
 
 Researchers get one network path into the cluster: ordinary OpenSSH on TCP 22 to
-the Slurm login Service, exposed by the operator as
-`slurm.catfish-mountain.ts.net` under `tag:k8s-research`. Slurm daemon ports,
-Talos and Kubernetes APIs, dashboards, the household gateway and game servers
-stay unreachable from that group, and there is no public SSH listener, tunnel or
-edge forwarding. Tailnet grants stop at the proxy; isolating shell and job
-traffic inside the cluster is a network-policy concern.
+the Slurm login, `anticommute.fultonhuffman.com`, a Tailscale Service under
+`tag:k8s-research`. Slurm daemon ports, Talos and Kubernetes APIs, dashboards,
+the household gateway and game servers stay unreachable from that group, and
+there is no public SSH listener, tunnel or edge forwarding. Tailnet grants stop
+at the proxy; isolating shell and job traffic inside the cluster is a
+network-policy concern.
 
-`slurm.fultonhuffman.com` is a private name for the same proxy:
+`anticommute.fultonhuffman.com` resolves only on the tailnet. This module sends
+exactly that name to the `research-dns` device, a resolver that answers for
+that one name and refuses everything else (see
+[research-dns](../../kubernetes/infra/research-dns/README.md)). Researchers get
+port 53 to that resolver only, never to the shared `cluster-dns`, and nobody
+else but administrators can query it. Split DNS applies tailnet-wide, so on
+anyone else's device the name simply goes unanswered. The plan fails unless
+that device is authorized, tagged `tag:k8s-research-dns` and has one tailnet
+IPv4 address.
 
-- **Split DNS.** This module sends exactly `slurm.fultonhuffman.com` to the
-  `research-dns.catfish-mountain.ts.net` device, a resolver that answers for
-  that one name and refuses everything else (see
-  [research-dns](../../kubernetes/infra/research-dns/README.md)). Researchers
-  get port 53 to that resolver only, never to the shared `cluster-dns`, and
-  nobody else but administrators can query it. Split DNS applies tailnet-wide,
-  so on anyone else's device the name simply goes unanswered. The
-  plan fails unless that device is authorized, tagged `tag:k8s-research-dns`
-  and has one tailnet IPv4 address.
-- **SSH alias.** Works without DNS, for SSH, scp and rsync:
-
-  ```sshconfig
-  Host slurm slurm.fultonhuffman.com
-      HostName slurm.catfish-mountain.ts.net
-  ```
-
-The public `*.fultonhuffman.com` wildcard sends `slurm.fultonhuffman.com` to
-Cloudflare, which proxies only HTTP(S), so the public name never reaches SSH.
+The public `*.fultonhuffman.com` wildcard sends `anticommute.fultonhuffman.com`
+to Cloudflare, which proxies only HTTP(S), so the public name never reaches
+SSH.
 
 ## Family storage access
 
