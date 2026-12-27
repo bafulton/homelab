@@ -101,7 +101,6 @@ locals {
             "tag:edge:22",
             "tag:k8s-games:25565",
             "tag:k8s-research:22",
-            "tag:k8s-research-dns:53",
           ],
           contains(local.household, email) ? ["tag:k8s-apps:80"] : [],
           contains(local.household, email) ? ["tag:k8s-archive:445"] : [],
@@ -117,7 +116,7 @@ locals {
         src = email
         accept = concat(
           contains(local.household, email) ? ["tag:k8s-apps:80", "tag:k8s:53"] : [],
-          contains(local.researchers, email) ? ["tag:k8s-research:22", "tag:k8s-research-dns:53"] : [],
+          contains(local.researchers, email) ? ["tag:k8s-research:22"] : [],
           contains(local.household, email) ? ["tag:k8s-archive:445"] : [],
         )
         deny = concat(
@@ -133,13 +132,12 @@ locals {
             "tag:k8s-research:80",
             "tag:k8s-research:6817",
             "tag:k8s-research:6818",
-            "tag:k8s-research-dns:22",
             "tag:k8s-archive:139",
             "tag:k8s-archive:22",
           ],
           contains(local.household, email) ? [] : ["tag:k8s-archive:445"],
           contains(local.household, email) ? [] : ["tag:k8s-apps:80", "tag:k8s:53"],
-          contains(local.researchers, email) ? [] : ["tag:k8s-research:22", "tag:k8s-research-dns:53"],
+          contains(local.researchers, email) ? [] : ["tag:k8s-research:22"],
         )
       }
     ],
@@ -213,38 +211,6 @@ output "slurm_login_ip" {
       length([for address in data.tailscale_device.slurm_login[0].addresses : address if can(regex("^100\\.", address))]) == 1
     )
     error_message = "The Slurm login proxy must be an authorized device tagged tag:k8s-research with one tailnet IPv4 address."
-  }
-}
-
-# anticommute.fultonhuffman.com, the Slurm login, resolves only through the research-dns proxy
-# (kubernetes/infra/research-dns). Its address follows the proxy device.
-data "tailscale_device" "research_dns" {
-  count = var.bootstrap ? 0 : 1
-  name  = "research-dns.catfish-mountain.ts.net"
-}
-
-import {
-  for_each = var.import_existing && !var.bootstrap ? toset(["anticommute.fultonhuffman.com"]) : toset([])
-  to       = tailscale_dns_split_nameservers.anticommute[0]
-  id       = each.value
-}
-
-resource "tailscale_dns_split_nameservers" "anticommute" {
-  count       = var.bootstrap ? 0 : 1
-  domain      = "anticommute.fultonhuffman.com"
-  nameservers = [for address in data.tailscale_device.research_dns[0].addresses : address if can(regex("^100\\.", address))]
-
-  lifecycle {
-    prevent_destroy = true
-
-    precondition {
-      condition = (
-        contains(data.tailscale_device.research_dns[0].tags, "tag:k8s-research-dns") &&
-        data.tailscale_device.research_dns[0].authorized &&
-        length([for address in data.tailscale_device.research_dns[0].addresses : address if can(regex("^100\\.", address))]) == 1
-      )
-      error_message = "research-dns must be an authorized device tagged tag:k8s-research-dns with one tailnet IPv4 address."
-    }
   }
 }
 

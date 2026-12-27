@@ -1,10 +1,9 @@
 {{- if .Values.splitDnsCheck.enabled }}
-# The split DNS zones (kubernetes/infra/coredns, kubernetes/infra/research-dns)
-# name gateway tailnet addresses by hand. Those stay put across restarts but
-# change if a Tailscale proxy is recreated, so this fails when any A record no
-# longer points at a current Tailscale LoadBalancer address, and the Split DNS
-# Zone Stale alert fires. Fix with scripts/update-ingress-dns.py (coredns) or
-# by editing the research-dns zone.
+# The split DNS zone (kubernetes/infra/coredns) names gateway tailnet
+# addresses by hand. Those stay put across restarts but change if a Tailscale
+# proxy is recreated, so this fails when any A record no longer points at a
+# current Tailscale LoadBalancer address, and the Split DNS Zone Stale alert
+# fires. Fix with scripts/update-ingress-dns.py.
 apiVersion: rbac.authorization.k8s.io/v1
 kind: ClusterRole
 metadata:

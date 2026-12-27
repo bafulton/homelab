@@ -43,7 +43,6 @@
         "tag:edge",
         "tag:k8s-games",
         "tag:k8s-research",
-        "tag:k8s-research-dns",
       ],
       "ip": ["*"],
     },
@@ -66,15 +65,6 @@
       "src": ["group:role-researchers"],
       "dst": ["tag:k8s-research"],
       "ip": ["tcp:22"],
-    },
-    // anticommute.fultonhuffman.com split DNS: only the people who may use Slurm
-    // can query its resolver, which answers for that one name only
-    // (kubernetes/infra/research-dns). Administrators reach it through their
-    // operations grant.
-    {
-      "src": ["group:role-researchers"],
-      "dst": ["tag:k8s-research-dns"],
-      "ip": ["udp:53", "tcp:53"],
     },
     // The family storage file servers, one endpoint per site
     // (kubernetes/apps/family-storage, "File sharing"): SMB on TCP 445 only.
@@ -166,7 +156,6 @@
         "group:role-household:22",
       ],
       "deny": [
-        "tag:k8s-research-dns:53",
         "tag:k8s-archive:139",
         "tag:k8s-archive:22",
         "tag:k8s-archive:80",
@@ -179,13 +168,12 @@
         "tag:edge:22",
         "tag:k8s-games:25565",
         "tag:k8s-research:22",
-        "tag:k8s-research-dns:22",
       ],
     },
-    // Researchers: Slurm SSH and its resolver, and nothing else.
+    // Researchers: Slurm SSH, and nothing else.
     {
       "src": "group:role-researchers",
-      "accept": ["tag:k8s-research:22", "tag:k8s-research-dns:53"],
+      "accept": ["tag:k8s-research:22"],
       "deny": [
         "tag:k8s-archive:445",
         "tag:k8s-archive:139",
@@ -211,7 +199,6 @@
         "tag:k8s-games:22",
         "tag:k8s-games:8443",
         "tag:k8s-research:22",
-        "tag:k8s-research-dns:53",
         "tag:k8s-archive:445",
       ],
     },
@@ -314,8 +301,9 @@
     "tag:k8s-admin": ["tag:k8s-operator"],
     "tag:k8s-apps": ["tag:k8s-operator"],
     "tag:k8s-games": ["tag:k8s-operator"],
-    // Slurm login SSH proxy, and the resolver for anticommute.fultonhuffman.com
+    // Slurm login SSH proxy
     "tag:k8s-research": ["tag:k8s-operator"],
+    // Retired with research-dns; removed once its device is gone.
     "tag:k8s-research-dns": ["tag:k8s-operator"],
     // Family storage SMB endpoints, one per site
     "tag:k8s-archive": ["tag:k8s-operator"],

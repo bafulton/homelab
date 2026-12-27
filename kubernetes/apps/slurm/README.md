@@ -215,18 +215,19 @@ The login node is `anticommute.fultonhuffman.com`:
 ssh <username>@anticommute.fultonhuffman.com
 ```
 
-The name resolves only on the tailnet. It is the `slurm-login-tailscale`
-Service, the `anticommute` tailnet device tagged `tag:k8s-research`, which
-forwards TCP 22 to the login pods' SSH port. Only `group:role-researchers` (and
-administrators) can reach it; see
+The name is a public DNS record for the login's tailnet address, so it
+resolves anywhere but connects only from the tailnet. It is the
+`slurm-login-tailscale` Service, the `anticommute` tailnet device tagged
+`tag:k8s-research`, which forwards TCP 22 to the login pods' SSH port. Only
+`group:role-researchers` (and administrators) can reach it; see
 [the tailnet policy README](../../../opentofu/tailscale/README.md#research-access).
-[research-dns](../../infra/research-dns/README.md) publishes this Service's
-Tailscale IPv4 address under that name.
+The record follows the device's address on its own.
 
 The Service lives in this chart, separate from the Slurm chart's own login
 Service, so its tailnet device and address stay the same across Slurm
 upgrades. Recreating it (renaming the Service, or deleting the namespace)
-creates a new device: update the research-dns record to match.
+creates a new device with a new address, which the DNS record picks up within
+about two hours (the tailscale and cloudflare workspaces' hourly runs).
 
 Its selector targets the `slurm-login-main` LoginSet, the Slurm chart's
 `loginsets.main`. Keep `login.loginSetName` in `values.yaml` matching that key.

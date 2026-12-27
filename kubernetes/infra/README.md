@@ -24,7 +24,6 @@ This directory contains Helm charts for cluster infrastructure, deployed via Arg
 | [node-exporter](./node-exporter) | Node hardware metrics (CPU, memory, disk, temperature) | - |
 | [node-health](./node-health) | Cluster health monitoring via healthchecks.io | - |
 | [priority-classes](./priority-classes) | Cluster-wide pod priorities: what the scheduler may preempt | - |
-| [research-dns](./research-dns) | Split DNS for anticommute.fultonhuffman.com, the Slurm login, via Tailscale | Tailscale |
 | [reloader](./reloader) | Auto-restarts pods when ConfigMaps/Secrets change | - |
 | [signoz](./signoz) | Observability platform (metrics, logs, traces) | *.catfish-mountain.com |
 | [signoz-k8s-infra](./signoz-k8s-infra) | Kubernetes metrics collection for SigNoz | - |
@@ -73,9 +72,6 @@ target the assigned `cluster-apps` IP. The DNS helper keeps these records aligne
 with their assigned proxy addresses. Both are shared gateway proxies, not
 individual application machines. See [CoreDNS](coredns/README.md).
 
-Routes exactly `anticommute.fultonhuffman.com` to `research-dns`, a separate resolver
-that answers only that name, so researchers need no access to `cluster-dns`. See
-[research-dns](research-dns/README.md).
 Ordinary LAN clients cannot reach administrative interfaces through the apps VIP,
 even when supplying their hostnames.
 

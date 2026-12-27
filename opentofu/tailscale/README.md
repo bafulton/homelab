@@ -1,6 +1,6 @@
 # Tailnet policy
 
-The tailnet policy file and both split DNS routes (`catfish-mountain.com` and `anticommute.fultonhuffman.com`),
+The tailnet policy file, the `catfish-mountain.com` split DNS route and the Slurm login's tailnet address,
 applied from the cluster. The policy is
 [`policy.hujson.tftpl`](policy.hujson.tftpl); its group members come from
 Pocket ID. The admin console's policy editor is locked, and changes made
@@ -10,7 +10,7 @@ there or through the API are reverted within the hour.
 |---|---|
 | `tailscale_acl.policy` | The whole policy file |
 | `tailscale_dns_split_nameservers.cluster` | `catfish-mountain.com` → the `cluster-dns` proxy’s tailnet IPv4 address, read from that device |
-| `tailscale_dns_split_nameservers.anticommute` | `anticommute.fultonhuffman.com` → the `research-dns` proxy's tailnet IPv4 address, read from that device |
+| `output.slurm_login_ip` | The Slurm login proxy's tailnet IPv4 address, read from that device, in the `tailscale-outputs` Secret for the cloudflare workspace |
 
 Every other DNS setting (MagicDNS, global
 nameservers, search paths) stays as set in the admin console.
@@ -43,7 +43,6 @@ reach network policy.
 | `group:role-household`, cluster nodes | CoreDNS's existing `tag:k8s` | TCP/UDP 53 |
 | `group:role-researchers` | `tag:k8s-research` (Slurm login proxy) | TCP 22 |
 | `group:role-household` | `tag:k8s-archive` (family storage file servers) | TCP 445 |
-| `group:role-researchers` | `tag:k8s-research-dns` | TCP/UDP 53 |
 | `tag:edge` | `tag:k8s-apps` | TCP 8443 |
 | `tag:edge` | `tag:k8s-games` | the forwarded game ports |
 
@@ -75,19 +74,13 @@ there is no public SSH listener, tunnel or edge forwarding. Tailnet grants stop
 at the proxy; isolating shell and job traffic inside the cluster is a
 network-policy concern.
 
-`anticommute.fultonhuffman.com` resolves only on the tailnet. This module sends
-exactly that name to the `research-dns` device, a resolver that answers for
-that one name and refuses everything else (see
-[research-dns](../../kubernetes/infra/research-dns/README.md)). Researchers get
-port 53 to that resolver only, never to the shared `cluster-dns`, and nobody
-else but administrators can query it. Split DNS applies tailnet-wide, so on
-anyone else's device the name simply goes unanswered. The plan fails unless
-that device is authorized, tagged `tag:k8s-research-dns` and has one tailnet
-IPv4 address.
-
-The public `*.fultonhuffman.com` wildcard sends `anticommute.fultonhuffman.com`
-to Cloudflare, which proxies only HTTP(S), so the public name never reaches
-SSH.
+`anticommute.fultonhuffman.com` is a public, DNS-only Cloudflare record for
+the proxy's tailnet address, so it resolves on any device without Tailscale
+DNS, and only the tailnet can reach it. This module reads that address from
+the device and publishes it as `slurm_login_ip`; the
+[cloudflare workspace](../cloudflare/README.md) sets the record from it, so
+the record follows the device. The plan fails unless the device is authorized,
+tagged `tag:k8s-research` and has one tailnet IPv4 address.
 
 ## Family storage access
 

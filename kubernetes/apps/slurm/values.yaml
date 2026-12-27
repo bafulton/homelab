@@ -40,8 +40,8 @@ ignoreDifferences:
 login:
   # The tailnet entry point, the anticommute device. The tag is the target of
   # opentofu/tailscale/policy.hujson.tftpl's group:role-researchers TCP 22
-  # grant, and research-dns points anticommute.fultonhuffman.com at this
-  # proxy's address.
+  # grant, and anticommute.fultonhuffman.com points at this proxy's address
+  # (opentofu/tailscale, opentofu/cloudflare).
   tailscale:
     hostname: anticommute
     tags: tag:k8s-research
