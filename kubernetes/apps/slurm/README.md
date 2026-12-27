@@ -274,7 +274,8 @@ runs the same script with `ACCOUNTS_NSS_DIR`, writing only `passwd` and
 slurmctld mounts them as its `/etc/passwd` and `/etc/group`.
 
 The Slinky images also start sssd, for directory-backed accounts. With no
-directory, `files/no-sssd.conf` keeps it off in the login and controller pods.
+directory, the controller, login and worker images (`images/slurm`) drop it,
+and `files/no-sssd.conf` keeps it off in the login pod as well.
 
 Compute pods need no accounts: Slurm hands each job its user's details
 (`LaunchParameters=enable_nss_slurm`).
