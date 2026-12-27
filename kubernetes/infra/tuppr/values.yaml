@@ -69,10 +69,12 @@ tuppr:
 # (50000) for its version and health. Before each node's upgrade it checks
 # that the node's installer image exists on Image Factory (factory.talos.dev).
 # The API server calls its webhook, from beelink's tailnet address when it
-# runs on a remote node. Each upgrade Job
-# runs talosctl against the target node and a control-plane endpoint, and
-# talosctl upgrade-k8s also drives the API server. The Slurm hooks drain and
-# return the research node through the API server.
+# runs on a remote node. Each upgrade Job runs talosctl against the target
+# node and a control-plane endpoint, and drives the API server through the
+# kubeconfig it fetches there (to drain, and for upgrade-k8s). That kubeconfig
+# names beelink's tailnet address, so the Jobs also reach 6443 on the home
+# nodes' tailnet addresses. The Slurm hooks drain and return the research
+# node through the API server.
 network-access:
   workloads:
     controller:
@@ -94,7 +96,7 @@ network-access:
       selector:
         app.kubernetes.io/name: talos-upgrade
       egress:
-        - to: [kube-apiserver]
+        - to: [kube-apiserver, home-node-tailnet]
           ports: [6443]
         - to: *nodes
           ports: [50000]
@@ -102,7 +104,7 @@ network-access:
       selector:
         app.kubernetes.io/name: kubernetes-upgrade
       egress:
-        - to: [kube-apiserver]
+        - to: [kube-apiserver, home-node-tailnet]
           ports: [6443]
         - to: *nodes
           ports: [50000]
