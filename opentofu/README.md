@@ -18,7 +18,7 @@ to add one.
 | [`pocket-id/`](pocket-id/README.md) | Cluster | The Pocket ID OIDC clients: callbacks, client type, PKCE and allowed groups |
 | [`oci-node/`](oci-node/README.md) | Cluster | The Oracle Cloud Talos workers, today `ocifree` (Ampere A1), that join the cluster over Tailscale |
 | [`slurm-accounts/`](slurm-accounts/README.md) | Cluster | The Slurm login node's researcher accounts, from Pocket ID's `role-researchers` group |
-| [`tailscale/`](tailscale/README.md) | Cluster | The tailnet policy, with groups synced from Pocket ID, and both split DNS routes (`catfish-mountain.com` and `anticommute.fultonhuffman.com`) |
+| [`tailscale/`](tailscale/README.md) | Cluster | The tailnet policy, with groups synced from Pocket ID, the `catfish-mountain.com` split DNS route, and the Slurm login's tailnet address |
 
 See the [workstation and recovery guide](recovery.md) before handing state to the cluster.
 

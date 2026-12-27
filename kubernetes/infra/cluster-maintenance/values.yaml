@@ -140,9 +140,6 @@ splitDnsCheck:
     - namespace: coredns
       configMap: coredns
       key: catfish-mountain.com.db
-    - namespace: research-dns
-      configMap: research-dns-coredns
-      key: anticommute.fultonhuffman.com.db
 
 network-access:
   workloads:
@@ -170,7 +167,7 @@ network-access:
 signoz-alerts:
   alerts:
     - name: Split DNS Zone Stale
-      description: A split DNS record (catfish-mountain.com or anticommute.fultonhuffman.com) no longer points at a current Tailscale gateway address, or the hourly check has not succeeded in 2 hours. See cluster-maintenance splitDnsCheck.
+      description: A split DNS record (catfish-mountain.com) no longer points at a current Tailscale gateway address, or the hourly check has not succeeded in 2 hours. See cluster-maintenance splitDnsCheck.
       severity: warning
       type: promql
       query: 'time() - (max(kube_cronjob_status_last_successful_time{namespace="kube-system",cronjob="split-dns-check"}) or vector(0))'

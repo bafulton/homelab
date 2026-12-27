@@ -1,6 +1,7 @@
 # The Slurm login node's tailnet Service. It is defined here rather than through
 # the LoginSet's own Service so that its tailnet device, and the address
-# research-dns publishes, stay the same across Slurm chart upgrades.
+# anticommute.fultonhuffman.com points at, stay the same across Slurm chart
+# upgrades.
 apiVersion: v1
 kind: Service
 metadata:
