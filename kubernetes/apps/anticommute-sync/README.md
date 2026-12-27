@@ -1,8 +1,8 @@
 # anticommute-sync
 
 Two-way sync of Emilie's working files on anticommute, the Slurm cluster on
-the research node ([slurm](../slurm/README.md)), with her Anticommute drive
-in Finder's Clusters folder (family-storage drive `hpc-anticommute`). It uses
+the research node ([slurm](../slurm/README.md)), with the Anticommute folder
+of her Clusters drive in Finder (family-storage drive `hpc-anticommute`). It uses
 the shared [hpc-sync chart](../../../charts/hpc-sync/README.md), which covers
 how runs work, the safety behavior and operations.
 

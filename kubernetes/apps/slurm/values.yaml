@@ -236,8 +236,8 @@ mariadb:
 local-storage:
   pvcs:
     # home/ and results/, mounted at /home and /research/results in the login
-    # and compute pods. Not backed up yet: research data belongs to the
-    # research archive's backups (docs/research-node-storage.md).
+    # and compute pods. Not backed up here: anticommute-sync keeps them in
+    # sync with the Clusters drive (docs/research-node-storage.md).
     - name: slurm-research
       path: /var/mnt/research
       size: 500Gi
