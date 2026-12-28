@@ -22,7 +22,9 @@ people:
       - { path: /Archive, login: ncemiliearchive }
       - { path: /Backups/Anticommute, login: ncemilieanticommute, readOnly: true }
       - { path: /Backups/GitHub, login: ncemiliegithub, readOnly: true }
-      - { path: /Backups/Google, login: ncemiliegoogle, readOnly: true }
+      - { path: /Backups/Google Drive - Personal, login: ncemiliegoogledrive, readOnly: true }
+      - { path: /Backups/Google Drive - WFU, login: ncemiliegoogledrivewfu, readOnly: true }
+      - { path: /Backups/Google Takeout, login: ncemiliegoogletakeout, readOnly: true }
       - { path: /Backups/Overleaf, login: ncemilieoverleaf, readOnly: true }
       - { path: /Backups/Zotero, login: ncemiliezotero, readOnly: true }
 

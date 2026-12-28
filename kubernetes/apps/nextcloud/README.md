@@ -25,14 +25,17 @@ Emilie signs in with Pocket ID and sees the same drives as in Finder:
 | Folder | Drive | Access |
 |---|---|---|
 | `Archive/` | `archive` | read-write |
-| `Backups/Anticommute/`, `GitHub/`, `Google/`, `Overleaf/`, `Zotero/` | `backups-emilie-*` | read-only |
+| `Backups/Anticommute/`, `GitHub/`, `Google Drive - Personal/`, `Google Drive - WFU/`, `Google Takeout/`, `Overleaf/`, `Zotero/` | `backups-emilie-*` | read-only |
 
 Every mount is a family-storage service login with `client: nextcloud`
 (`ncemilie<drive>`), applicable to that one account. Samba enforces each
 login's access. Nextcloud also marks the Backups mounts read-only, so the web
 interface does not offer edits that Samba would refuse. Her own Nextcloud
 storage has a zero quota and no starter files, so nothing lands outside the
-drives. `Backups/` itself is only a container for the mounts.
+drives. `Backups/` itself is only a container for the mounts. Nextcloud
+creates it the first time the account's top folder is listed, which the web
+interface and the sync clients always do first; until then, a link straight
+to a folder inside it fails once.
 
 History ("Earlier Versions") is not shown: service logins see live data
 only. Restore from Finder.
@@ -148,7 +151,7 @@ DNS points the name at the forwarder. Its route serves only
 ## Checks after enabling
 
 - Sign in as Emilie from outside the tailnet. The account is her Pocket ID
-  user ID, and she sees Archive and the five Backups folders.
+  user ID, and she sees Archive and the seven Backups folders.
 - A Pocket ID account outside `app-nextcloud` is refused.
 - Upload to Backups is refused (403) and Samba's `smbstatus` shows each
   `ncemilie*` login reading only its own share.
