@@ -139,6 +139,8 @@ def main():
     check("baseline", values(INFRA / "network-baseline")["podCIDR"], pod)
     proxy = (INFRA / "pocket-id/templates/deployment.yaml").read_text()
     check("Pocket ID", re.findall(r'name: TRUST_PROXY\s+value: "([^"]+)"', proxy), [pod])
+    edge = values(INFRA / "traefik-apps")["traefik"]["ports"]["edge"]
+    check("edge PROXY protocol", edge["proxyProtocol"]["trustedIPs"], [pod])
     check("Gameplane API", values(APPS / "gameplane")["gameplane"]["networkPolicies"]["apiServerCIDRs"],
           [f"{api.ip}/32"])
     controller = values(APPS / "slurm")["network-access"]["workloads"]["controller"]

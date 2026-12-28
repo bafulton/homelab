@@ -374,7 +374,7 @@ def scenarios(G, by_path):
     dated = {
         "archive": hours("2026-12-28 00:00:00", "2027-01-01 00:00:00")
                    + hours("2024-11-01 00:00:00", "2026-12-27 00:00:00", 86400),
-        "backups/emilie/google": hours("2020-11-01 00:00:00", "2027-01-01 00:00:00", 86400),
+        "backups/emilie/overleaf": hours("2020-11-01 00:00:00", "2027-01-01 00:00:00", 86400),
     }
     for path, times in dated.items():
         fixture_snapshots(path, times)
