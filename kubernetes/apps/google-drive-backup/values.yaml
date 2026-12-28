@@ -5,11 +5,12 @@
 # Each account is its own CronJob (google-drive-backup-<name>) with its own
 # drive mount and credentials Secret (google-drive-backup-<name>-credentials,
 # keys clientId, clientSecret and token), so one account's failure never
-# holds up another.
+# holds up another. A person's main account is named for the person; any
+# other account adds its organization.
 accounts:
   - name: ben
     storage:
-      # backups-ben-google's home service login (family-storage).
+      # backups-ben-google-drive's home service login (family-storage).
       login: googledrivebenbackup
       # The site's own Samba Service, never the default alias, so an
       # unavailable site never fails over.
@@ -18,8 +19,14 @@ accounts:
       node: gmktec
   - name: emilie
     storage:
-      # backups-emilie-google's home service login (family-storage).
+      # backups-emilie-google-drive's home service login (family-storage).
       login: googledriveemiliebackup
+      address: family-storage-samba-home.family-storage.svc.cluster.local
+      node: gmktec
+  - name: emilie-wfu
+    storage:
+      # backups-emilie-google-drive-wfu's home service login (family-storage).
+      login: googledriveemiliewfubackup
       address: family-storage-samba-home.family-storage.svc.cluster.local
       node: gmktec
 
@@ -82,6 +89,12 @@ bitwarden-secret:
         clientId: "TODO-bitwarden-id"
         clientSecret: "TODO-bitwarden-id"
         # google-drive-emilie-token
+        token: "TODO-bitwarden-id"
+    - name: google-drive-backup-emilie-wfu-credentials
+      data:
+        clientId: "TODO-bitwarden-id"
+        clientSecret: "TODO-bitwarden-id"
+        # google-drive-emilie-wfu-token
         token: "TODO-bitwarden-id"
 
 # Every account's collector reaches only Google's token endpoint, the Drive

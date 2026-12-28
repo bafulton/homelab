@@ -2,7 +2,8 @@
 
 Hourly mirrors of Google accounts' My Drive in their family-storage Backups
 drives ([family-storage](../family-storage/README.md)), read-only for people
-in Finder as Backups / Google Drive:
+in Finder as Backups / Google Drive (Google Drive - WFU for Emilie's WFU
+account):
 
 ```
 Drive/                    My Drive, as files and folders
@@ -80,9 +81,14 @@ access in the Google account, or six months without use.
 
 ## Adding an account
 
-1. **Storage grant.** Add a `services` login with `access: rw` at the
-   account drive's writer site in `kubernetes/apps/family-storage/values.yaml`.
-   That site's Samba must admit node mounts (`entities: [host]`).
+1. **Drive and storage grant.** A person's main account has the drive
+   `backups-<person>-google-drive`. Any other account adds its organization:
+   `backups-<person>-google-drive-<org>`, shown as Google Drive - <ORG>, with
+   the account named `<person>-<org>` here. Add the drive as family-storage's
+   "Add, retire or move a logical drive" describes, with a `services` login
+   (`access: rw`) at its writer site in
+   `kubernetes/apps/family-storage/values.yaml`. That site's Samba must admit
+   node mounts (`entities: [host]`).
 2. **Credentials.** Authorize the account as above and add a
    `google-drive-backup-<name>-credentials` entry to `bitwarden-secret`.
 3. **Account.** Add it to `accounts` with the login, the site's Samba
