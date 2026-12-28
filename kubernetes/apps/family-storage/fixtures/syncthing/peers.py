@@ -301,7 +301,7 @@ def scenarios(p):
            "every folder: no versioning, unlimited conflicts, archive marker")
     record(folders["archive"]["type"] == "sendreceive" and all(folders["hpc-" + key]["type"] == "sendreceive"
                                                        for key in ("wfu", "personal"))
-           and folders["backups-emilie-google"]["type"] == "sendonly",
+           and folders["backups-emilie-overleaf"]["type"] == "sendonly",
            "home folder types follow directories", ", ".join(f"{k}={v['type']}" for k, v in sorted(folders.items())))
     gui = p.api("home", "/rest/config/gui")
     record(gui["address"] == "127.0.0.1:8384", "management API listens only inside the pod")
@@ -382,28 +382,28 @@ def scenarios(p):
     record(bool(peer_down) and peer_down[0]["level"] == "warn", "reporter flags the disconnected peer")
 
     # One-way folders: a destination edit stays local and shows as drift.
-    p.write("home", "backups/emilie/google/export.txt", "v1")
-    record(wait(lambda: p.read("university", "backups/emilie/google/export.txt") == "v1", 90) is not None,
+    p.write("home", "backups/emilie/overleaf/export.txt", "v1")
+    record(wait(lambda: p.read("university", "backups/emilie/overleaf/export.txt") == "v1", 90) is not None,
            "one-way: the writer's file reaches the receive-only peer")
-    p.idle("backups-emilie-google")
-    p.write("university", "backups/emilie/google/export.txt", "tampered")
-    p.write("university", "backups/emilie/google/rogue.txt", "rogue")
-    p.scan("university", "backups-emilie-google")
-    drift = wait(lambda: p.status("university", "backups-emilie-google")["receiveOnlyChangedFiles"] >= 2, 60)
+    p.idle("backups-emilie-overleaf")
+    p.write("university", "backups/emilie/overleaf/export.txt", "tampered")
+    p.write("university", "backups/emilie/overleaf/rogue.txt", "rogue")
+    p.scan("university", "backups-emilie-overleaf")
+    drift = wait(lambda: p.status("university", "backups-emilie-overleaf")["receiveOnlyChangedFiles"] >= 2, 60)
     time.sleep(5)
-    record(bool(drift) and p.read("home", "backups/emilie/google/export.txt") == "v1"
-           and p.read("home", "backups/emilie/google/rogue.txt") is None,
+    record(bool(drift) and p.read("home", "backups/emilie/overleaf/export.txt") == "v1"
+           and p.read("home", "backups/emilie/overleaf/rogue.txt") is None,
            "one-way: an unauthorized destination edit stays local")
     rep = wait(lambda: [l for l in p.reporter_lines("university")
-                        if l.get("folder") == "backups-emilie-google" and l.get("localChangedFiles", 0) >= 2], 60)
+                        if l.get("folder") == "backups-emilie-overleaf" and l.get("localChangedFiles", 0) >= 2], 60)
     record(bool(rep) and rep[-1]["level"] == "warn", "one-way: reporter emits drift evidence",
            f"localChangedFiles={rep[-1]['localChangedFiles']}" if rep else "")
-    p.write("home", "backups/emilie/google/export.txt", "v2")
+    p.write("home", "backups/emilie/overleaf/export.txt", "v2")
     time.sleep(30)
-    after = {"university copy": p.read("university", "backups/emilie/google/export.txt"),
-             "rogue kept": p.read("university", "backups/emilie/google/rogue.txt") is not None,
-             "drift": p.status("university", "backups-emilie-google")["receiveOnlyChangedFiles"],
-             "writer needs": p.status("home", "backups-emilie-google")["needTotalItems"]}
+    after = {"university copy": p.read("university", "backups/emilie/overleaf/export.txt"),
+             "rogue kept": p.read("university", "backups/emilie/overleaf/rogue.txt") is not None,
+             "drift": p.status("university", "backups-emilie-overleaf")["receiveOnlyChangedFiles"],
+             "writer needs": p.status("home", "backups-emilie-overleaf")["needTotalItems"]}
     record(after["rogue kept"] and after["drift"] >= 1, "one-way: drift is held, never reverted automatically",
            json.dumps(after))
 

@@ -72,8 +72,8 @@ resource "cloudflare_dns_record" "games_direct" {
 
 # files.fultonhuffman.com (Nextcloud) takes the same path, so research data
 # stays encrypted end to end and is not capped by the tunnel's request size.
-# Removing this record withdraws it: the tunnel path serves files only on the
-# edge listener, so the wildcard answers 404.
+# Withdraw the Nextcloud HTTPRoute first (publicRoute: false). Removing DNS
+# alone leaves the route reachable through the shared edge listener.
 resource "cloudflare_dns_record" "files_direct" {
   zone_id = data.cloudflare_zone.zones["fultonhuffman-com"].id
   name    = "files"

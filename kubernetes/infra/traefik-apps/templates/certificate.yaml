@@ -48,7 +48,8 @@ spec:
 ---
 # files.fultonhuffman.com (Nextcloud) takes the same path, so research data
 # stays encrypted until it reaches this cluster and is not limited by the
-# tunnel's request size.
+# tunnel's request size. Issued ahead of its edge listener reference: a
+# listener whose certificate is not Ready stops serving every edge host.
 apiVersion: cert-manager.io/v1
 kind: Certificate
 metadata:

@@ -138,8 +138,11 @@ spec:
               memory: 1Gi
           securityContext:
             # SETUID and SETGID to act as each signed-in person and then as
-            # the archive owner; NET_BIND_SERVICE for port 445.
-            {{- include "family-storage.sambaSecurityContext" (list "SETUID" "SETGID" "NET_BIND_SERVICE") | nindent 12 }}
+            # the archive owner; NET_BIND_SERVICE for port 445. DAC_READ_SEARCH
+            # lets root's notify daemon watch the owner's 0750 folders, so
+            # Finder sees changes from the other site without reopening a
+            # folder. It reads directories only; writes stay the owner's.
+            {{- include "family-storage.sambaSecurityContext" (list "SETUID" "SETGID" "NET_BIND_SERVICE" "DAC_READ_SEARCH") | nindent 12 }}
           volumeMounts:
             - { name: config, mountPath: /etc/samba/smb.conf, subPath: smb.conf, readOnly: true }
             - { name: config, mountPath: /etc/passwd, subPath: passwd, readOnly: true }

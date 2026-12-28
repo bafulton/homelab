@@ -1,0 +1,14 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ .Release.Name }}
+  labels:
+    app.kubernetes.io/name: google-takeout-backup
+    app.kubernetes.io/instance: {{ .Release.Name }}
+data:
+  takeout.py: |
+    {{- .Files.Get "files/takeout.py" | nindent 4 }}
+  {{- range .Values.accounts }}
+  {{ required "google-takeout-backup: every account needs a name" .name }}.json: |
+    {{- include "google-takeout-backup.config" (dict "root" $ "account" .) | nindent 4 }}
+  {{- end }}
