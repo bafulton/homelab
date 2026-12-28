@@ -17,3 +17,7 @@ app.kubernetes.io/instance: {{ .Release.Name }}
       "removed" $v.removed
     | toPrettyJson }}
 {{- end }}
+
+{{- define "collector.bindingName" -}}
+{{- default (printf "%s-storage" .Release.Name) .Values.storage.bindingName -}}
+{{- end }}
