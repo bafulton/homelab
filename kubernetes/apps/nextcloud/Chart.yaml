@@ -1,0 +1,32 @@
+apiVersion: v2
+name: nextcloud
+description: Nextcloud at files.fultonhuffman.com - family-storage drives on the web, behind Pocket ID
+type: application
+version: 1.0.0
+# Every dependency renders only once `enabled` is true (values.yaml), except
+# the volumes, which have their own switch so disabling keeps them.
+dependencies:
+  - name: nextcloud
+    version: 9.4.7
+    repository: https://nextcloud.github.io/helm/
+    condition: enabled
+  - name: gateway-route
+    version: 1.0.0
+    repository: file://../../../charts/gateway-route
+    condition: enabled
+  - name: network-access
+    version: 1.0.0
+    repository: file://../../../charts/network-access
+    condition: enabled
+  - name: bitwarden-secret
+    version: 1.0.0
+    repository: file://../../../charts/bitwarden-secret
+    condition: enabled
+  - name: longhorn-storage
+    version: 1.0.0
+    repository: file://../../../charts/longhorn-storage
+    condition: longhorn-storage.enabled
+  - name: signoz-alerts
+    version: 1.0.0
+    repository: file://../../../charts/signoz-alerts
+    condition: enabled
