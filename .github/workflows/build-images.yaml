@@ -21,6 +21,7 @@ on:
           - btrbk
           - collector
           - samba
+          - nextcloud
           - mdns-advertiser
           - geyser-standalone
           - game-ports
@@ -70,7 +71,7 @@ jobs:
           fi
 
           selected=()
-          for image in homelab-toolbox btrbk collector samba mdns-advertiser geyser-standalone game-ports route-mtu slurm; do
+          for image in homelab-toolbox btrbk collector samba nextcloud mdns-advertiser geyser-standalone game-ports route-mtu slurm; do
             if [ -z "$(git diff --name-only "$BASE" "$HEAD_SHA" -- "images/$image/")" ]; then
               continue
             fi
