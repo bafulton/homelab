@@ -1,7 +1,3 @@
-# Pause only while replacing the retained archive binding.
-syncPolicy:
-  autoSync: false
-
 # Slurm for the research node. Researchers reach the login node with
 # ordinary OpenSSH at anticommute.fultonhuffman.com. See README.md.
 
