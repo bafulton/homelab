@@ -24,7 +24,7 @@ accounts:
       login: overleafemiliebackup
       address: family-storage-samba-home.family-storage.svc.cluster.local
       node: gmktec
-    gitTokenExpires: ""
+    gitTokenExpires: "2027-12-28"
 
 # Daily, at a quiet hour.
 schedule: "30 3 * * *"
