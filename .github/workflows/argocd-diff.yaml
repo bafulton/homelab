@@ -29,6 +29,15 @@ jobs:
 
       - name: Generate Diff
         run: |
+          # Capture scheduling and image pull failures before preview deletes Kind.
+          (
+            until node=$(docker ps --format '{{.Names}}' | grep 'control-plane$' | head -1) && [[ -n "$node" ]]; do sleep 2; done
+            until docker exec "$node" kubectl --kubeconfig /etc/kubernetes/admin.conf \
+              -n argocd get events --watch; do
+              docker inspect "$node" >/dev/null 2>&1 || break
+              sleep 3
+            done
+          ) &
           docker run \
             --network=host \
             -v /var/run/docker.sock:/var/run/docker.sock \
