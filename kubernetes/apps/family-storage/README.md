@@ -594,7 +594,9 @@ For each integration, configure a site and one login per required drive.
 Use `family-storage-samba.family-storage.svc.cluster.local` for the default
 (`samba.defaultSite`, currently home) or the explicit site Service below.
 The default is a DNS alias, never failover. Pin publishers and disconnected
-clients to their granted site. For node staging use the site's fixed address.
+clients to their granted site. For node staging use the site Service's
+name (`family-storage-samba-<site>.family-storage.svc.cluster.local`): the
+SMB CSI node plugin resolves cluster names (`ClusterFirstWithHostNet`).
 A second drive or site needs a separate grant and credential. Grant history
 separately through a human view if needed. Service logins see only live data.
 
