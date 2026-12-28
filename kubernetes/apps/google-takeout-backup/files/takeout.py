@@ -38,9 +38,10 @@ STAGED = os.path.join(STORAGE, STAGING, "takeout")
 INDEX = "Exports.csv"
 # Every path in an export starts with this folder.
 ROOT = "Takeout"
-# takeout-20261228T153012Z-001.tgz, or with a batch number before the part:
-# takeout-20261228T153012Z-3-001.tgz.
-PART = re.compile(r"^(?P<export>takeout-(?P<time>\d{8}T\d{6}Z)(?:-\d+)?)-(?P<part>\d{3})\.(?P<ext>tgz|zip)$")
+# takeout-20261228T153012Z-001.tgz, or, for an export Takeout splits into
+# batches, takeout-20261228T153012Z-3-001.tgz. Every file with the same time
+# belongs to one export.
+PART = re.compile(r"^(?P<export>takeout-(?P<time>\d{8}T\d{6}Z))(?:-(?P<batch>\d+))?-(?P<part>\d{3})\.(?P<ext>tgz|zip)$")
 CHUNK = 1 << 20
 
 
@@ -137,7 +138,9 @@ def list_parts(cfg):
             other.append(entry["Name"])
             continue
         entry["ext"] = match["ext"]
-        exports.setdefault(match["export"], {})[int(match["part"])] = entry
+        # One export, numbered by batch (0 when unbatched) and part.
+        number = (int(match["batch"] or 0), int(match["part"]))
+        exports.setdefault(match["export"], {})[number] = entry
     return exports, other
 
 
@@ -149,11 +152,19 @@ def modtime(entry):
 
 
 def settled(cfg, export, parts, pending, started):
-    """An export is complete once its parts are numbered 1..n, none changed
-    for settleHours, and the previous run saw the same parts."""
-    numbers = sorted(parts)
-    if numbers != list(range(1, len(numbers) + 1)):
-        return False, f"parts {numbers} are not numbered 1..{len(numbers)}"
+    """An export is complete once its batches are numbered 1..m and each
+    batch's parts 1..n, none changed for settleHours, and the previous run
+    saw the same parts."""
+    batches = {}
+    for batch, part in parts:
+        batches.setdefault(batch, []).append(part)
+    numbers = sorted(batches)
+    if numbers != [0] and numbers != list(range(1, len(numbers) + 1)):
+        return False, f"batches {numbers} are not numbered 1..{len(numbers)}"
+    for batch, found in sorted(batches.items()):
+        found.sort()
+        if found != list(range(1, len(found) + 1)):
+            return False, f"batch {batch} parts {found} are not numbered 1..{len(found)}"
     newest = max(modtime(entry) for entry in parts.values())
     if started - newest < datetime.timedelta(hours=cfg["settleHours"]):
         return False, "parts still arriving"
