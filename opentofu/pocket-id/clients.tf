@@ -6,6 +6,7 @@ locals {
     app-gameplane     = "a8acdae8-9c45-4de1-a2b2-5add9e4fb492"
     app-homeassistant = "4c9c113b-992e-413d-91db-a8bc4ada811a"
     app-jellyfin      = "6b96a913-38fa-466c-bf97-38694480a304"
+    app-nextcloud     = "e1c4f17e-29d2-48f8-8bf0-7df4d38fa671"
     role-admins       = "51134ee5-4ce4-42fe-98e8-04fe1029d89e"
   }
 
@@ -83,6 +84,16 @@ locals {
         "http://127.0.0.1:8765/callback",
         "http://localhost:8765/callback",
         "http://127.0.0.1:8766/callback",
+      ]
+    }
+    nextcloud = {
+      id     = "f811d391-fc37-4787-af3b-9c7fbaa7ea5f"
+      name   = "Nextcloud"
+      public = false
+      pkce   = true
+      group  = "app-nextcloud"
+      callbacks = [
+        "https://files.fultonhuffman.com/apps/user_oidc/code",
       ]
     }
   }
