@@ -12,7 +12,16 @@ csi-driver-smb:
     enableInlineVolume: false
   windows:
     enabled: false
+  # One node plugin on each family-storage site's node: research
+  # (university) and gmktec (home). A collector runs on its drive's writer
+  # node and mounts that site's Samba locally.
   node:
-    nodeSelector:
-      kubernetes.io/hostname: research
+    affinity:
+      nodeAffinity:
+        requiredDuringSchedulingIgnoredDuringExecution:
+          nodeSelectorTerms:
+            - matchExpressions:
+                - key: kubernetes.io/hostname
+                  operator: In
+                  values: [research, gmktec]
     logLevel: 2

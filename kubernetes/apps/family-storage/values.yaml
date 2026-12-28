@@ -98,8 +98,8 @@ drives:
     writer: home
     policy: backups
   # anticommute, the Slurm cluster on the research node, backed up daily by
-  # kubernetes/apps/anticommute-backup. HPC collectors write at university,
-  # whose Samba admits the node's SMB mounts.
+  # kubernetes/apps/anticommute-backup, which runs on research and writes at
+  # university.
   - id: backups-emilie-anticommute
     path: backups/emilie/anticommute
     name: Anticommute
@@ -346,13 +346,17 @@ network-access:
       egress:
         - to: [kube-apiserver]
           ports: [6443]
-    # Each site admits its own proxy. University also accepts local CSI mounts. It
-    # makes no connections of its own; its guard reaches the API.
+    # Each site admits its own proxy, and SMB mounts made by its own node: the
+    # kubelet's host-network CSI node plugin mounts CIFS for pods on that
+    # node. It makes no connections of its own; its guard reaches the API.
     samba-home:
       selector:
         app.kubernetes.io/name: family-storage-samba
         archive.homelab.io/site: home
       ingress:
+        - from:
+            - entities: [host]
+          ports: [445]
         - from:
             - pods:
                 namespace: tailscale
@@ -369,7 +373,6 @@ network-access:
         app.kubernetes.io/name: family-storage-samba
         archive.homelab.io/site: university
       ingress:
-        # CIFS is mounted by kubelet's host-network CSI node plugin.
         - from:
             - entities: [host]
           ports: [445]

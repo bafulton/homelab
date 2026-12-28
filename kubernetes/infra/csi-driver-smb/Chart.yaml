@@ -1,6 +1,6 @@
 apiVersion: v2
 name: csi-driver-smb
-description: Static SMB mounts for research workloads
+description: Static SMB mounts of family-storage shares, on each site's node
 version: 1.0.0
 dependencies:
   - name: csi-driver-smb

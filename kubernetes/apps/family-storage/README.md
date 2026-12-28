@@ -577,9 +577,11 @@ Each `services` entry gives a unique machine login one hidden SMB share
 is a read-only skeleton with no history. This lets Samba disconnect cleanly
 without extra privileges on the private drive. Both Samba and the container mount enforce read-only grants.
 Slurm uses `svc-slurmarchive` at university, and anticommute-backup uses
-`svc-anticommutebackup` there. The server accepts local host
-traffic because the SMB CSI node plugin mounts as the research host.
-The network rule alone cannot identify an individual Slurm user.
+`svc-anticommutebackup` there. Each site's server accepts SMB from its own
+node, because the SMB CSI node plugin (on research and gmktec) mounts as
+the host. A client that mounts a share runs on that site's node, so its
+traffic stays on the machine with the disk. The network rule alone cannot
+identify an individual Slurm user.
 
 External Secrets generates one password per login with `CreatedOnce`.
 Samba setup reads it from the projected volume. The static PV names the
@@ -603,8 +605,8 @@ with namespace `family-storage`, `app.kubernetes.io/name: family-storage-samba`
 and `archive.homelab.io/site: <site>`. Use a dedicated namespace with trusted
 workload creators. Do not give agent workloads Secret or PVC access. Prefer
 the prebound Retain PV pattern in [Slurm](../slurm/templates/archive.yaml)
-for CSI clients. CSI traffic originates on the host, so only enable the
-host path at approved sites. Slurm grants **all researchers** RW on live
+for CSI clients. CSI traffic originates on the host, and each site admits
+only its own node's. Slurm grants **all researchers** RW on live
 Archive, including deletion. Revisit before enrolling another researcher.
 
 **Publish.** Allow one RW login on a writer drive. Connect to `svc-<login>/Files`.

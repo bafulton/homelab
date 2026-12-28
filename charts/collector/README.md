@@ -70,8 +70,11 @@ grep '^-..x' .collector/manifests/home.txt  # files executable by their owner
 1. **Storage grant.** Add a Backups drive in
    `kubernetes/apps/family-storage/values.yaml` with `users: { <person>: ro }`,
    a `writer` site, and a `services` login with `access: rw` at that site.
-   HPC collectors write at university, whose Samba admits the node's SMB
-   mounts. Note the site Service's fixed ClusterIP.
+   Pick the site the collector should run at: university (research) for
+   sources reached from there, such as HPC clusters, home (gmktec) for
+   the rest. Set `storage.node` to that site's node and `storage.address`
+   to its Samba Service's fixed ClusterIP, so the copy writes to the local
+   disk.
 2. **Network path.** Allow the collector TCP 22 to the source in the app's
    `network-access` values: `fqdns: [<host>]` for a source on the internet,
    or the source's pods for one in this cluster, which then admit the
