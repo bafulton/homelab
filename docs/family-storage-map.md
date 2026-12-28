@@ -53,11 +53,13 @@ the display name can change.
 | `archive` | `archive` | Archive / Files | emilie | emilie `rw`; `slurmarchive` `rw` at university | two-way | `default` |
 | `backups-emilie-anticommute` | `backups/emilie/anticommute` | Backups / Anticommute | emilie | emilie `ro`; `anticommutebackup` `rw` at university | university → home | `backups` |
 | `backups-emilie-github` | `backups/emilie/github` | Backups / GitHub | emilie | emilie `ro` | home → university | `backups` |
-| `backups-emilie-google` | `backups/emilie/google` | Backups / Google | emilie | emilie `ro` | home → university | `backups` |
+| `backups-emilie-google` | `backups/emilie/google` | Backups / Google Drive | emilie | emilie `ro`; `googledriveemiliebackup` `rw` at home | home → university | `default` |
+| `backups-emilie-google-takeout` | `backups/emilie/google-takeout` | Backups / Google Takeout | emilie | emilie `ro`; `googletakeoutemiliebackup` `rw` at home | home → university | `backups` |
 | `backups-emilie-overleaf` | `backups/emilie/overleaf` | Backups / Overleaf | emilie | emilie `ro` | home → university | `backups` |
 | `backups-emilie-zotero` | `backups/emilie/zotero` | Backups / Zotero | emilie | emilie `ro` | home → university | `backups` |
 | `backups-ben-github` | `backups/ben/github` | Backups / GitHub | ben | ben `ro` | home → university | `backups` |
-| `backups-ben-google` | `backups/ben/google` | Backups / Google | ben | ben `ro` | home → university | `backups` |
+| `backups-ben-google` | `backups/ben/google` | Backups / Google Drive | ben | ben `ro`; `googledrivebenbackup` `rw` at home | home → university | `default` |
+| `backups-ben-google-takeout` | `backups/ben/google-takeout` | Backups / Google Takeout | ben | ben `ro`; `googletakeoutbenbackup` `rw` at home | home → university | `backups` |
 | `backups-ben-overleaf` | `backups/ben/overleaf` | Backups / Overleaf | ben | ben `ro` | home → university | `backups` |
 
 "home → university" means the drive has `writer: home`. Home sends, and the
@@ -80,15 +82,16 @@ Archive/                      emilie
 
 Backups/                      each person sees only their own drives
 ├── GitHub/                   backups-<person>-github
-├── Google/                   backups-<person>-google
+├── Google Drive/             backups-<person>-google
+├── Google Takeout/           backups-<person>-google-takeout
 ├── Overleaf/                 backups-<person>-overleaf
 ├── Zotero/                   backups-emilie-zotero (Emilie only)
 └── Earlier Versions/…
 ```
 
 Emilie mounts all three shares. Ben opens only Backups, which holds his
-GitHub, Google and Overleaf drives. Both sites serve the same shares, and each
-site serves them from its own disk. `Earlier Versions` is that site's own
+GitHub, Google Drive, Google Takeout and Overleaf drives. Both sites serve the
+same shares, and each site serves them from its own disk. `Earlier Versions` is that site's own
 snapshot history, read-only.
 
 ## Grants
