@@ -85,8 +85,9 @@ Takeout made:
 rclone authorize drive "<client id>" "<client secret>" --drive-scope drive
 ```
 
-Store the JSON it prints in Bitwarden as `google-takeout-<name>-token` and
-map it, with `google-backup-client-id` and `google-backup-client-secret`, to
+Store the JSON it prints in Bitwarden as "Google Takeout Token (<Person>)"
+and map it, with "Google Backup App Client ID" and "Google Backup App Client
+Secret", to
 the Secret `google-takeout-backup-<name>-credentials` (keys `clientId`,
 `clientSecret`, `token`) in `bitwarden-secret`.
 

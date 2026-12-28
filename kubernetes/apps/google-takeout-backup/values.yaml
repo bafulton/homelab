@@ -51,17 +51,17 @@ bitwarden-secret:
   secrets:
     - name: google-takeout-backup-ben-credentials
       data:
-        # google-backup-client-id, google-backup-client-secret
-        clientId: "TODO-bitwarden-id"
-        clientSecret: "TODO-bitwarden-id"
-        # google-takeout-ben-token
-        token: "TODO-bitwarden-id"
+        # Google Backup App Client ID and Client Secret
+        clientId: "7e4c1fd3-b872-443f-88a9-b52e015973b7"
+        clientSecret: "e6e44049-fa23-4738-aa76-b52e0159a6fb"
+        # Google Takeout Token (Ben)
+        token: "4c84c3ea-ed82-4bba-bc0b-b52e015e5a9e"
     - name: google-takeout-backup-emilie-credentials
       data:
-        clientId: "TODO-bitwarden-id"
-        clientSecret: "TODO-bitwarden-id"
-        # google-takeout-emilie-token
-        token: "TODO-bitwarden-id"
+        clientId: "7e4c1fd3-b872-443f-88a9-b52e015973b7"
+        clientSecret: "e6e44049-fa23-4738-aa76-b52e0159a6fb"
+        # Google Takeout Token (Emilie)
+        token: "7b005d80-1349-498b-a735-b52e015e6fd4"
 
 network-access:
   workloads:
