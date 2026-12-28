@@ -1,0 +1,113 @@
+# Each Google account's My Drive, mirrored hourly into its Backups / Google
+# Drive drive with rclone and a read-only token. The Takeout folder is
+# google-takeout-backup's. See README.md.
+
+# Each account is its own CronJob (google-drive-backup-<name>) with its own
+# drive mount and credentials Secret (google-drive-backup-<name>-credentials,
+# keys clientId, clientSecret and token), so one account's failure never
+# holds up another.
+accounts:
+  - name: ben
+    storage:
+      # backups-ben-google's home service login (family-storage).
+      login: googledrivebenbackup
+      # The site's own Samba Service, never the default alias, so an
+      # unavailable site never fails over.
+      address: family-storage-samba-home.family-storage.svc.cluster.local
+      # The node the site's Samba accepts host mounts from.
+      node: gmktec
+  - name: emilie
+    storage:
+      # backups-emilie-google's home service login (family-storage).
+      login: googledriveemiliebackup
+      address: family-storage-samba-home.family-storage.svc.cluster.local
+      node: gmktec
+
+# Hourly, off the hour. A run still going when the next is due makes that
+# one wait (concurrencyPolicy Forbid).
+schedule: "23 * * * *"
+timeZone: America/New_York
+# A run that takes longer is stopped and counts as failed. Everything it
+# copied stays, and the next run continues from there. Only the first run,
+# which copies everything, should come near it.
+timeoutSeconds: 21600
+# Pause: no new runs start. A run in progress finishes.
+suspend: false
+
+# The token's OAuth scope. Read-only: this collector never changes Drive.
+scope: drive.readonly
+# Drive paths left out, as rclone filter patterns (the Takeout folder always
+# is).
+excludes: []
+# The drive folder that keeps files removed from Drive, by date:
+# <removed>/<YYYY-MM-DD>/<path>. Nothing removes them automatically.
+removed: Removed
+# rclone's parallel listings and downloads.
+checkers: 8
+transfers: 4
+
+# The share's capacity is binding metadata only.
+storageSize: 3600Gi
+
+# The pod's user: nobody in the image. It owns the files the SMB mount
+# presents.
+uid: 65534
+
+image:
+  repository: ghcr.io/bafulton/collector
+  tag: "1.2.0"
+
+resources:
+  requests:
+    cpu: 50m
+    memory: 128Mi
+  limits:
+    # rclone holds the whole listing in memory with --fast-list.
+    memory: 1Gi
+
+bitwarden-secret:
+  secrets:
+    - name: google-drive-backup-ben-credentials
+      data:
+        # google-backup-client-id and google-backup-client-secret: the
+        # household's Google OAuth client, shared by every account and by
+        # google-takeout-backup.
+        clientId: "TODO-bitwarden-id"
+        clientSecret: "TODO-bitwarden-id"
+        # google-drive-ben-token: the account's drive.readonly token from
+        # `rclone authorize` (README, Credentials).
+        token: "TODO-bitwarden-id"
+    - name: google-drive-backup-emilie-credentials
+      data:
+        clientId: "TODO-bitwarden-id"
+        clientSecret: "TODO-bitwarden-id"
+        # google-drive-emilie-token
+        token: "TODO-bitwarden-id"
+
+# Every account's collector reaches only Google's token endpoint, the Drive
+# API (listings and downloads) and Docs (exports of Google Docs, Sheets and
+# Slides). Its SMB share is mounted by the node, which the site's Samba
+# admits.
+network-access:
+  workloads:
+    collect:
+      selector:
+        app.kubernetes.io/name: google-drive-backup
+      egress:
+        - to:
+            - fqdns: [oauth2.googleapis.com, www.googleapis.com, docs.google.com]
+          ports: [443]
+
+signoz-alerts:
+  alerts:
+    - name: Google Drive Backup Stale
+      description: A google-drive-backup account has had no successful run in 6 hours. The latest Job's run_done line names the problem (a refused token, or a failed copy). See kubernetes/apps/google-drive-backup/README.md.
+      severity: warning
+      type: promql
+      # Per account. An account that has never succeeded counts from its
+      # CronJob's creation.
+      query: 'time() - max by (cronjob) (kube_cronjob_status_last_successful_time{namespace="google-drive-backup"} or kube_cronjob_created{namespace="google-drive-backup"})'
+      op: ">"
+      threshold: 21600
+      # The hold-down rides out scrape gaps.
+      for: 1h0m0s

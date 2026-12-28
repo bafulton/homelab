@@ -1,0 +1,112 @@
+# Google Drive backup
+
+Hourly mirrors of Google accounts' My Drive in their family-storage Backups
+drives ([family-storage](../family-storage/README.md)), read-only for people
+in Finder as Backups / Google Drive:
+
+```
+Drive/                    My Drive, as files and folders
+Removed/<date>/           files gone from Drive, in their original place
+```
+
+Each account in `accounts` is its own CronJob, `google-drive-backup-<name>`,
+with its own drive mount and credentials, so one account's failure never
+holds up another. The runner is [`files/drive.py`](files/drive.py), in the
+[`collector`](../../../images/collector/Dockerfile) image, which has rclone.
+
+## What is copied
+
+Everything in My Drive except the `Takeout` folder, which
+[google-takeout-backup](../google-takeout-backup/README.md) collects and
+empties. Google Docs, Sheets, Slides and Drawings are exported as `.docx`,
+`.xlsx`, `.pptx` and `.svg` (rclone's defaults). Files Google cannot export,
+such as Forms, Sites and My Maps, are skipped; Takeout carries those.
+
+Not copied: shortcuts, files shared with the account that are not in its My
+Drive, shared drives, and the Drive trash. Drive allows two files with the
+same name in one folder; rclone copies one and logs a `Duplicate object
+found` notice for the other, so rename one in Drive to back up both.
+
+## How a run works
+
+1. `rclone copy` brings new and changed files into `Drive/`. It never
+   removes anything. rclone writes each file beside its destination as
+   `<name>.rclone-partial` and renames it into place once complete; a run
+   stopped mid-file leaves one, which the next run clears.
+2. If the copy succeeded, `rclone sync` moves whatever Drive no longer has
+   to `Removed/<date>/`. rclone skips every move if any part of the pass
+   failed, so a partial listing never reads as deletions.
+
+A failed run loses nothing: the mirror keeps everything from before the run
+and everything the run copied. The drive's snapshots (the `default` policy:
+hourly for 3 days, daily for 90 days, monthly for 2 years) keep earlier
+versions of changed files.
+
+`.collector/status.json` records the last attempt, last success, last error
+and each pass's counts. The JSON log lines (`rclone` for each notice and
+error, `run_done` with each pass's transfers and deletes) say what a run did.
+
+| Situation | What happens |
+|--|--|
+| Token expired or revoked | The run fails with "the token was refused". It needs a person |
+| Google unreachable or throttling | rclone retries; otherwise the run fails and the next one continues |
+| A file changes during the run | It is copied on the next run |
+| Files deleted or moved in Drive | The old copies move to `Removed/<date>/`, and moved files are copied to their new place |
+| Files changed in Drive | The mirror gets the new version. Snapshots keep the old one |
+| A run is stopped (timeout, node restart) | Everything copied so far stays |
+
+The Google Drive Backup Stale alert fires for an account with no successful
+run in 6 hours. The first run copies everything and can take longer.
+
+## Credentials
+
+One Google Cloud OAuth client (Desktop app) serves every account and both
+Google collectors. Its consent screen is External and **In production**:
+Google expires a Testing app's refresh tokens after 7 days. It is not
+verified, so signing in shows an "unverified app" warning to click through.
+Enable the Google Drive API in its project.
+
+Each account's token comes from signing in on a computer with a browser:
+
+```sh
+rclone authorize drive "<client id>" "<client secret>" --drive-scope drive.readonly
+```
+
+Store the JSON it prints (`{"access_token":...}`) in Bitwarden and map it, with
+the client ID and secret, to the Secret `google-drive-backup-<name>-credentials`
+(keys `clientId`, `clientSecret`, `token`) in `bitwarden-secret`. The refresh
+token lasts until it is revoked: a password change, removing the app's
+access in the Google account, or six months without use.
+
+## Adding an account
+
+1. **Storage grant.** Add a `services` login with `access: rw` at the
+   account drive's writer site in `kubernetes/apps/family-storage/values.yaml`.
+   That site's Samba must admit node mounts (`entities: [host]`).
+2. **Credentials.** Authorize the account as above and add a
+   `google-drive-backup-<name>-credentials` entry to `bitwarden-secret`.
+3. **Account.** Add it to `accounts` with the login, the site's Samba
+   Service (`family-storage-samba-<site>.family-storage.svc.cluster.local`)
+   and node.
+4. **First run.** Start one by hand and watch it:
+
+   ```sh
+   kubectl -n google-drive-backup create job first-<name> --from=cronjob/google-drive-backup-<name>
+   kubectl -n google-drive-backup logs -f job/first-<name>
+   ```
+
+## Operations
+
+- **Pause:** set `suspend: true`. A run in progress finishes.
+- **Run now:** `kubectl create job --from=cronjob/google-drive-backup-<name>` as above.
+- **Refused token:** authorize the account again and replace its token in
+  Bitwarden.
+- **Restore:** copy from `Drive/`, `Removed/<date>/` or the drive's Earlier
+  Versions. Exported Docs, Sheets and Slides upload back to Drive as
+  Office files and convert on opening.
+- **Free space:** `Removed/` is never pruned automatically. Delete old dates
+  from it through an administrator's maintenance access when they are no
+  longer wanted.
+- **Remove an account:** suspend or remove its entry, remove the app's
+  access in the Google account, then follow family-storage's "Rotate or
+  revoke" for the storage login. The drive's contents stay in place.
