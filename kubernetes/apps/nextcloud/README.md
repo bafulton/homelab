@@ -64,7 +64,10 @@ file. Rename shared files in Nextcloud, or re-share them.
   re-checked each time someone opens it. Changes deeper in the tree reach
   search, sync clients and parent folders at the hourly rescan (cron
   container, `files:scan --all`, never overlapping, stopped after 55
-  minutes). A 10,000-file tree rescans in about 4 seconds. SMB change
+  minutes). A 10,000-file tree rescans in about 4 seconds. A failed or timed-out scan leaves the previous success timestamp in place.
+  SigNoz alerts after an hour of staleness sustained for two hours. A new
+  pod starts with no timestamp and has two hours to complete its first scan.
+  SMB change
   notification is not used: Nextcloud documents it as reliable only against
   Windows servers.
 - **Deletes from the web are permanent** on the drive. Nextcloud's trash and
@@ -102,7 +105,8 @@ after use.
 The pod reaches Postgres, Redis, its Samba site's server (445) and Pocket ID's
 public address (443), and nothing else: no app store, update checks or
 federation (`appstoreenabled`, `has_internet_connection`). Only the apps
-gateway's edge listener reaches it. family-storage admits it on 445.
+gateway’s edge listener reaches the web port when published. The metrics
+collector can read the last successful scan timestamp on port 9100. family-storage admits it on 445.
 
 Viewers' addresses arrive by PROXY protocol at the edge listener, and
 Nextcloud trusts Traefik's pods (`TRUSTED_PROXIES`, the pod network) to report
@@ -136,15 +140,29 @@ account `breakglass` signs in at `/login?direct=1` with the password in
    `nextcloud-oidc-client-secret` and set its Bitwarden ID under
    `bitwarden-secret`. The client (`oidc.clientId`) and the `app-nextcloud`
    group are in [`opentofu/pocket-id`](../../../opentofu/pocket-id/README.md).
-4. Set `enabled: true` and `longhorn-storage.enabled: true`.
+4. Set `enabled: true` and `longhorn-storage.enabled: true`. Leave
+   `publicRoute: false`. The web Service has no HTTPRoute or gateway ingress.
 
-Enabling installs Nextcloud and mounts the drives, but nothing reaches it
-until the go-live step: the edge listener references the
-`files-fultonhuffman-com-tls` certificate, the forwarder accepts the SNI and
-DNS points the name at the forwarder. Its route serves only
-`files.fultonhuffman.com`, on the edge listener only.
+## Checks before publication
 
-## Checks after enabling
+Run `helm dependency update` and `python3 fixtures/test_render.py` from
+this directory. After Argo sync, check the three PVCs are Bound, all
+ExternalSecrets are Ready, the app and cron containers started and the
+reconciler logged eight mounts. Confirm no HTTPRoute exists in nextcloud.
+Use a temporary local `kubectl -n nextcloud port-forward svc/nextcloud 18080:8080`
+and request `/status.php` with Host `files.fultonhuffman.com`. Check installed,
+no upgrade pending, and maintenance off. Verify the redirect from `/login`.
+Check the scan timestamp after the first scheduled run.
+
+Wait for the files certificate and the PROXY protocol rollout. Verify
+media and games still load and the upstream sees real client addresses.
+Add the certificate reference, SNI and DNS with the app route still off.
+Check TLS for files and confirm the gateway returns 404. DNS and the
+forwarder SNI list alone cannot isolate a route on the shared listener.
+Publish only by a separate commit setting `publicRoute: true`. Monitor
+the following checks immediately and withdraw the route on failure.
+
+## Checks after publication
 
 - Sign in as Emilie from outside the tailnet. The account is her Pocket ID
   user ID, and she sees Archive and the seven Backups folders.
@@ -160,6 +178,17 @@ DNS points the name at the forwarder. Its route serves only
 - Failed sign-ins from one address are throttled while another address signs
   in normally.
 
+## Revocation drill
+
+Use a disposable account and synthetic data. Record whether an existing
+browser, WebDAV app password and public link still work after removing the
+Pocket ID group membership. Check a new login is refused. Group membership
+alone does not revoke independent Nextcloud credentials. Disable the account
+in Nextcloud, revoke its sessions and app passwords, and delete its public
+links. Recheck all three from a separate client. Remove the mounts and
+service logins as below. Verify direct SMB access is then refused and the
+original files remain. Withdraw the public route during urgent revocation.
+
 ## Add or remove a person or drive
 
 Add the drive's `client: nextcloud` service login in family-storage first,
@@ -169,12 +198,13 @@ Neither touches the drive.
 
 ## Rollback and disable
 
-- **Stop Nextcloud:** set `enabled: false`. Argo CD removes the workloads,
+- **Stop Nextcloud:** set `publicRoute: false` and `enabled: false` together. Argo CD removes the workloads,
   route and policies. The three PVCs and the generated passwords follow
   `longhorn-storage.enabled` and stay, as do the drives, so re-enabling
   picks up the same state. Never turn off `longhorn-storage.enabled`: that
   deletes the claims and the passwords.
 - **Disconnect the drives only:** empty `people[].mounts`. The next start
   removes the mounts; Nextcloud keeps running with nothing mounted.
-- **Withdraw public access:** remove the DNS record (opentofu/cloudflare) or
-  the forwarder SNI. Nothing else changes.
+- **Withdraw public access:** set `publicRoute: false`, confirm Argo pruned
+  the HTTPRoute and both route policies, and check a fresh external request
+  returns 404. Remove the DNS record and forwarder SNI if retiring the name.

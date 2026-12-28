@@ -7,6 +7,8 @@
 # exists, so nothing renders until this is true. Enable it only after the
 # operator steps in README.md ("Before enabling").
 enabled: false
+# Enable only after private validation. Turn off first to withdraw access.
+publicRoute: false
 
 # People, by their Pocket ID user ID: the `sub` claim, which Nextcloud uses
 # as the account name, so renaming someone in Pocket ID keeps their account.
@@ -150,6 +152,9 @@ nextcloud:
     tag: "1.0.0"
   # Reloader restarts the pod when the reconciliation's input or a credential
   # it reads changes, so the next start applies it.
+  podAnnotations:
+    prometheus.io/scrape: "true"
+    prometheus.io/port: "9100"
   deploymentAnnotations:
     reloader.stakater.com/search: "true"
   nextcloud:
@@ -211,7 +216,27 @@ nextcloud:
           php /var/www/html/occ upgrade --no-interaction
         fi
         php /opt/homelab/reconcile.php
+    # Serve only the scan timestamp. No credentials or Nextcloud volumes.
+    extraSidecarContainers:
+      - name: scan-metrics
+        image: busybox:1.38.0@sha256:850f8d5ddea5167d5818f023fbbf809d9dcffc9d3c844e597e26b27b401ab7d5
+        command: [httpd, -f, -p, "9100", -h, /stats]
+        ports:
+          - { name: scan-metrics, containerPort: 9100 }
+        securityContext:
+          runAsUser: 65534
+          runAsNonRoot: true
+          readOnlyRootFilesystem: true
+          allowPrivilegeEscalation: false
+          capabilities: { drop: [ALL] }
+        resources:
+          requests: { cpu: 1m, memory: 4Mi }
+          limits: { memory: 16Mi }
+        volumeMounts:
+          - { name: scan-stats, mountPath: /stats, readOnly: true }
     extraVolumes:
+      - name: scan-stats
+        emptyDir: { sizeLimit: 1Mi }
       - name: homelab-reconcile
         configMap:
           name: nextcloud-reconcile
@@ -231,6 +256,7 @@ nextcloud:
           medium: Memory
           sizeLimit: 1Mi
     extraVolumeMounts:
+      - { name: scan-stats, mountPath: /run/scan-stats }
       - { name: homelab-reconcile, mountPath: /opt/homelab/reconcile.php, subPath: reconcile.php, readOnly: true }
       - { name: homelab-reconcile, mountPath: /etc/nextcloud-homelab/desired.json, subPath: desired.json, readOnly: true }
       - { name: smb-credentials, mountPath: /var/run/nextcloud-smb, readOnly: true }
@@ -273,9 +299,13 @@ nextcloud:
         - /bin/sh
         - -c
         - |
+          set -eu
+          if [ ! -f /run/scan-stats/metrics ]; then
+            echo 'nextcloud_scan_last_success_timestamp_seconds 0' > /run/scan-stats/metrics
+          fi
           printf '%s\n' \
             '*/5 * * * * php -f /var/www/html/cron.php' \
-            '17 * * * * flock -n /tmp/nextcloud-scan.lock timeout 3300 php /var/www/html/occ files:scan --all --quiet' \
+            '17 * * * * flock -n /tmp/nextcloud-scan.lock timeout 3300 php /var/www/html/occ files:scan --all --quiet && echo "nextcloud_scan_last_success_timestamp_seconds $(php -r "echo time();")" > /run/scan-stats/new && mv /run/scan-stats/new /run/scan-stats/metrics' \
             > /var/spool/cron/crontabs/www-data
           exec /cron.sh
       resources:
@@ -339,7 +369,7 @@ bitwarden-secret:
           reloader.stakater.com/match: "true"
       data:
         # nextcloud-oidc-client-secret
-        clientSecret: ""
+        clientSecret: 12e4471c-94c0-497b-80ee-b52e016b5b45
 
 network-access:
   workloads:
@@ -349,9 +379,10 @@ network-access:
       selector:
         app.kubernetes.io/name: nextcloud
         app.kubernetes.io/component: app
+      # gateway-route supplies web ingress only when published.
       ingress:
-        - from: [apps-gateway]
-          ports: [80]
+        - from: [metrics]
+          ports: [9100]
       egress:
         - to: [postgres]
           ports: [5432]
@@ -391,3 +422,11 @@ signoz-alerts:
       threshold: 1
       # A node drain or an upgrade restarts it.
       for: 15m0s
+    - name: Nextcloud Scan Overdue
+      description: No successful hourly scan in three hours. Check cron and home Samba before relying on the file index.
+      severity: warning
+      type: promql
+      query: 'time() - (max(nextcloud_scan_last_success_timestamp_seconds) or vector(0))'
+      op: ">"
+      threshold: 3600
+      for: 2h0m0s
