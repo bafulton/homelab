@@ -1,63 +1,44 @@
 # Each Google account's My Drive, mirrored hourly into its Backups / Google
-# Drive drive with rclone and a read-only token. The Takeout folder is
-# google-takeout-backup's. See README.md.
+# Drive drive with a read-only token. See README.md.
 
-# Each account is its own CronJob (google-drive-backup-<name>) with its own
-# drive mount and credentials Secret (google-drive-backup-<name>-credentials,
-# keys clientId, clientSecret and token), so one account's failure never
-# holds up another. A person's main account is named for the person; any
-# other account adds its organization.
+# One CronJob per account (google-drive-backup-<name>), each with its own
+# credentials Secret, google-drive-backup-<name>-credentials. A person's
+# main account is named for the person; any other account adds its
+# organization.
 accounts:
   - name: ben
     storage:
-      # backups-ben-google-drive's home service login (family-storage).
       login: googledrivebenbackup
-      # The site's own Samba Service, never the default alias, so an
-      # unavailable site never fails over.
       address: family-storage-samba-home.family-storage.svc.cluster.local
-      # The node the site's Samba accepts host mounts from.
       node: gmktec
   - name: emilie
     storage:
-      # backups-emilie-google-drive's home service login (family-storage).
       login: googledriveemiliebackup
       address: family-storage-samba-home.family-storage.svc.cluster.local
       node: gmktec
   - name: emilie-wfu
     storage:
-      # backups-emilie-google-drive-wfu's home service login (family-storage).
       login: googledriveemiliewfubackup
       address: family-storage-samba-home.family-storage.svc.cluster.local
       node: gmktec
 
-# Hourly, off the hour. A run still going when the next is due makes that
-# one wait (concurrencyPolicy Forbid).
 schedule: "23 * * * *"
 timeZone: America/New_York
-# A run that takes longer is stopped and counts as failed. Everything it
-# copied stays, and the next run continues from there. Only the first run,
-# which copies everything, should come near it.
+# Only the first run, which copies everything, should come near this. A run
+# stopped at the timeout continues from where it was next time.
 timeoutSeconds: 21600
-# Pause: no new runs start. A run in progress finishes.
 suspend: false
 
-# The token's OAuth scope. Read-only: this collector never changes Drive.
 scope: drive.readonly
-# Drive paths left out, as rclone filter patterns (the Takeout folder always
-# is).
+# Drive paths left out, as rclone filter patterns. The Takeout folder always
+# is.
 excludes: []
-# The drive folder that keeps files removed from Drive, by date:
-# <removed>/<YYYY-MM-DD>/<path>. Nothing removes them automatically.
+# Files removed from Drive move to <removed>/<YYYY-MM-DD>/<path>.
 removed: Removed
-# rclone's parallel listings and downloads.
 checkers: 8
 transfers: 4
 
-# The share's capacity is binding metadata only.
 storageSize: 3600Gi
-
-# The pod's user: nobody in the image. It owns the files the SMB mount
-# presents.
 uid: 65534
 
 image:
@@ -76,13 +57,10 @@ bitwarden-secret:
   secrets:
     - name: google-drive-backup-ben-credentials
       data:
-        # google-backup-client-id and google-backup-client-secret: the
-        # household's Google OAuth client, shared by every account and by
-        # google-takeout-backup.
+        # google-backup-client-id, google-backup-client-secret
         clientId: "TODO-bitwarden-id"
         clientSecret: "TODO-bitwarden-id"
-        # google-drive-ben-token: the account's drive.readonly token from
-        # `rclone authorize` (README, Credentials).
+        # google-drive-ben-token
         token: "TODO-bitwarden-id"
     - name: google-drive-backup-emilie-credentials
       data:
@@ -97,10 +75,7 @@ bitwarden-secret:
         # google-drive-emilie-wfu-token
         token: "TODO-bitwarden-id"
 
-# Every account's collector reaches only Google's token endpoint, the Drive
-# API (listings and downloads) and Docs (exports of Google Docs, Sheets and
-# Slides). Its SMB share is mounted by the node, which the site's Samba
-# admits.
+# docs.google.com serves exports of Docs, Sheets and Slides.
 network-access:
   workloads:
     collect:
@@ -117,10 +92,9 @@ signoz-alerts:
       description: A google-drive-backup account has had no successful run in 6 hours. The latest Job's run_done line names the problem (a refused token, or a failed copy). See kubernetes/apps/google-drive-backup/README.md.
       severity: warning
       type: promql
-      # Per account. An account that has never succeeded counts from its
-      # CronJob's creation.
+      # An account that has never succeeded counts from its CronJob's
+      # creation.
       query: 'time() - max by (cronjob) (kube_cronjob_status_last_successful_time{namespace="google-drive-backup"} or kube_cronjob_created{namespace="google-drive-backup"})'
       op: ">"
       threshold: 21600
-      # The hold-down rides out scrape gaps.
       for: 1h0m0s

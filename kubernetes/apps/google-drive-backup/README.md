@@ -2,8 +2,8 @@
 
 Hourly mirrors of Google accounts' My Drive in their family-storage Backups
 drives ([family-storage](../family-storage/README.md)), read-only for people
-in Finder as Backups / Google Drive (Google Drive - WFU for Emilie's WFU
-account):
+in Finder as Backups / Google Drive (Emilie's: Google Drive - Personal and
+Google Drive - WFU):
 
 ```
 Drive/                    My Drive, as files and folders
@@ -21,7 +21,7 @@ Everything in My Drive except the `Takeout` folder, which
 [google-takeout-backup](../google-takeout-backup/README.md) collects and
 empties. Google Docs, Sheets, Slides and Drawings are exported as `.docx`,
 `.xlsx`, `.pptx` and `.svg` (rclone's defaults). Files Google cannot export,
-such as Forms, Sites and My Maps, are skipped; Takeout carries those.
+such as Forms, Sites and My Maps, are skipped.
 
 Not copied: shortcuts, files shared with the account that are not in its My
 Drive, shared drives, and the Drive trash. Drive allows two files with the
@@ -73,11 +73,12 @@ Each account's token comes from signing in on a computer with a browser:
 rclone authorize drive "<client id>" "<client secret>" --drive-scope drive.readonly
 ```
 
-Store the JSON it prints (`{"access_token":...}`) in Bitwarden and map it, with
-the client ID and secret, to the Secret `google-drive-backup-<name>-credentials`
-(keys `clientId`, `clientSecret`, `token`) in `bitwarden-secret`. The refresh
-token lasts until it is revoked: a password change, removing the app's
-access in the Google account, or six months without use.
+Store the JSON it prints (`{"access_token":...}`) in Bitwarden as
+`google-drive-<name>-token`, beside the client's `google-backup-client-id`
+and `google-backup-client-secret`, and map all three to the Secret
+`google-drive-backup-<name>-credentials` (keys `clientId`, `clientSecret`,
+`token`) in `bitwarden-secret`. The refresh token lasts until it is revoked:
+removing the app's access in the Google account, or six months without use.
 
 ## Adding an account
 
