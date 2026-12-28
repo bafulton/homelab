@@ -7,6 +7,7 @@ on:
   pull_request:
     paths:
       - 'talos/scripts/**'
+      - 'talos/apply-configs.sh'
       - 'talos/cluster.yaml'
       - 'kubernetes/infra/cluster-maintenance/**'
       - 'kubernetes/infra/subnet-route-steering/**'
@@ -25,6 +26,7 @@ on:
     branches: [main]
     paths:
       - 'talos/scripts/**'
+      - 'talos/apply-configs.sh'
       - 'talos/cluster.yaml'
       - 'kubernetes/infra/cluster-maintenance/**'
       - 'kubernetes/infra/subnet-route-steering/**'

@@ -48,7 +48,7 @@ Assistant entities and the SigNoz alert line up:
 | Setting          | Value                                                      |
 |------------------|------------------------------------------------------------|
 | WiFi SSID        | `LAN of the Free` (2.4 GHz)                                |
-| MQTT server      | `192.168.1.202` (Mosquitto's MetalLB LoadBalancer IP)      |
+| MQTT server      | `mosquitto.local` if mDNS works, otherwise `192.168.1.202` |
 | MQTT port        | `1883` (username/password left blank — LAN-only anonymous) |
 | Gateway name     | `ble-gateway`                                              |
 | MQTT base topic  | `home/`                                                    |

@@ -594,7 +594,11 @@ For each integration, configure a site and one login per required drive.
 Use `family-storage-samba.family-storage.svc.cluster.local` for the default
 (`samba.defaultSite`, currently home) or the explicit site Service below.
 The default is a DNS alias, never failover. Pin publishers and disconnected
-clients to their granted site. For node staging use the site's fixed address.
+clients to their granted site. Prefer the site-specific Service FQDN for
+new CSI mounts. Verify the first mount from the site's node plugin. Use
+the site's fixed ClusterIP if staging must work without cluster DNS.
+A partition can leave existing jobs and storage processes running. New
+Kubernetes pods still require a working control plane to be scheduled.
 A second drive or site needs a separate grant and credential. Grant history
 separately through a human view if needed. Service logins see only live data.
 

@@ -11,20 +11,7 @@ import re
 import subprocess
 
 ROOT = Path(__file__).resolve().parents[1]
-ADMIN_NAMES = (
-    'argocd',
-    'longhorn',
-    'garage',
-    'signoz',
-    'goldpinger',
-    'hubble',
-    'traefik-apps',
-    'traefik-admin',
-)
-
-
-STORAGE_SITES = ('home', 'university')
-DEFAULT_SITE = 'home'
+TARGETS = json.loads((ROOT / 'kubernetes/infra/cluster-maintenance/files/split-dns.json').read_text())
 
 
 def address(namespace, name, tag):
@@ -44,22 +31,22 @@ def address(namespace, name, tag):
     return str(ipv4[0])
 
 
-def update(text, admin, apps, storage):
+def update(text, records_by_name):
     # Keep the existing upstream chart configuration and comments intact.
     serial = re.search(r'^(\s*)(\d+)( ; serial)$', text, re.M)
     if not serial:
         raise ValueError('Missing zone serial')
     text = text[:serial.start()] + serial[1] + str(int(serial[2]) + 1) + serial[3] + text[serial.end():]
-    lines = [f'        @       60 IN A {apps}', f'        *       60 IN A {apps}']
-    lines += [f'        {name:<15} 60 IN A {admin}' for name in ADMIN_NAMES]
-    lines.append(f'        {"storage":<15} 60 IN A {storage[DEFAULT_SITE]}')
-    lines += [f'        {"storage-" + site:<15} 60 IN A {ip}' for site, ip in storage.items()]
+    lines = []
+    for name, ip in records_by_name.items():
+        width = 7 if name in ('@', '*') else 15
+        lines.append(f'        {name:<{width}} 60 IN A {ip}')
     # Replace only the A records. The network policy follows the zone block.
     records = re.search(r'^        @ +60 IN A .+\n(?:        \S+ +60 IN A .+\n)+', text, re.M)
     if not records:
         raise ValueError('Unexpected zone layout; refusing to replace records')
     names = [line.split()[0] for line in records.group().splitlines()]
-    known = {'@', '*', *ADMIN_NAMES, 'storage', *('storage-' + site for site in storage)}
+    known = set(records_by_name)
     if set(names) - known or len(set(names)) != len(names):
         raise ValueError('Unexpected or duplicate DNS records; review before regenerating')
     return text[:records.start()] + '\n'.join(lines) + '\n' + text[records.end():]
@@ -70,14 +57,17 @@ def main():
     parser.add_argument('--values', type=Path, default=ROOT / 'kubernetes/infra/coredns/values.yaml')
     parser.add_argument('--check', action='store_true', help='Verify the committed records match current Services without writing')
     args = parser.parse_args()
-    admin = address('traefik-admin', 'traefik-admin', 'tag:k8s-admin')
-    apps = address('traefik-apps', 'traefik-apps-tailscale', 'tag:k8s-apps')
-    storage = {site: address('family-storage', f'family-storage-samba-{site}-tailscale', 'tag:k8s-archive')
-               for site in STORAGE_SITES}
-    if len({admin, apps, *storage.values()}) != 2 + len(storage):
-        raise ValueError('Expected distinct gateway and site proxy addresses')
+    records = {}
+    for target in TARGETS:
+        ip = address(target['namespace'], target['service'], target['tag'])
+        if ip in records.values():
+            raise ValueError('Expected distinct gateway and site proxy addresses')
+        for name in target['names']:
+            if name in records:
+                raise ValueError(f'Duplicate DNS target {name}')
+            records[name] = ip
     current = args.values.read_text()
-    expected = update(current, admin, apps, storage)
+    expected = update(current, records)
     without_serial = lambda text: re.sub(r'(?m)^\s*\d+ ; serial$', '<serial>', text)
     same = without_serial(current) == without_serial(expected)
     if args.check:
@@ -89,7 +79,7 @@ def main():
         print('DNS records already match; no values change required')
         return
     args.values.write_text(expected)
-    print(f"Updated {args.values}: admin={admin}, apps={apps}, storage={storage}. Review and commit before syncing DNS.")
+    print(f"Updated {args.values}: {records}. Review and commit before syncing DNS.")
 
 
 if __name__ == '__main__':

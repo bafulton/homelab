@@ -469,6 +469,10 @@ To add a new worker node:
 
 ## Step 4: Boot Nodes and Apply Configs
 
+Discovery and safe reboot require Python 3 for IPv4 subnet selection.
+Check the proposed scan range before accepting it. Discovery tries every
+host in the chosen prefix. Use a smaller subnet for large networks.
+
 Boot all nodes. They'll get DHCP addresses on your local network initially.
 
 **Note:** If reinstalling on a system that previously had Talos, you'll see a boot menu:
@@ -607,11 +611,13 @@ days). To rebuild the control plane from one, e.g. after losing beelink's
 `/var`:
 
 ```bash
-# Addresses as of writing; they come from DHCP. See
-# docs/local-break-glass-access.md for finding them with the API down.
+# Find rpi5's current DHCP lease using docs/local-break-glass-access.md.
+# Beelink has a static LAN address.
+printf 'Verified rpi5 LAN address? '
+read -r RPI5_IP
 # 1. Fetch the newest snapshot straight from rpi5 (works with the API down)
-talosctl -n 192.168.1.84 -e 192.168.1.84 ls /var/mnt/usb/etcd-backups
-talosctl -n 192.168.1.84 -e 192.168.1.84 cp /var/mnt/usb/etcd-backups/<file> .
+talosctl -n "$RPI5_IP" -e "$RPI5_IP" ls /var/mnt/usb/etcd-backups
+talosctl -n "$RPI5_IP" -e "$RPI5_IP" cp /var/mnt/usb/etcd-backups/<file> .
 
 # 2. Once beelink is back in maintenance/booting with etcd waiting for
 #    bootstrap, recover from it instead of a plain bootstrap

@@ -131,8 +131,7 @@ ciliumNodeAddress:
     - namespace: home-assistant
       selector: app.kubernetes.io/name=aircast
 
-# Hourly check that the hand-kept split DNS zones still point at the gateways'
-# current tailnet addresses. See templates/split-dns-check-cronjob.yaml.
+# Compare the complete zone against files/split-dns.json and live Services.
 splitDnsCheck:
   enabled: true
   schedule: "23 * * * *"
@@ -167,7 +166,7 @@ network-access:
 signoz-alerts:
   alerts:
     - name: Split DNS Zone Stale
-      description: A split DNS record (catfish-mountain.com) no longer points at a current Tailscale gateway address, or the hourly check has not succeeded in 2 hours. See cluster-maintenance splitDnsCheck.
+      description: The split DNS zone (catfish-mountain.com) differs from its expected proxy assignments, or the hourly check has not succeeded in 2 hours. See cluster-maintenance splitDnsCheck.
       severity: warning
       type: promql
       query: 'time() - (max(kube_cronjob_status_last_successful_time{namespace="kube-system",cronjob="split-dns-check"}) or vector(0))'

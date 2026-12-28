@@ -1,0 +1,26 @@
+[
+  {
+    "namespace": "traefik-apps",
+    "service": "traefik-apps-tailscale",
+    "tag": "tag:k8s-apps",
+    "names": ["@", "*"]
+  },
+  {
+    "namespace": "traefik-admin",
+    "service": "traefik-admin",
+    "tag": "tag:k8s-admin",
+    "names": ["argocd", "longhorn", "garage", "signoz", "goldpinger", "hubble", "traefik-apps", "traefik-admin"]
+  },
+  {
+    "namespace": "family-storage",
+    "service": "family-storage-samba-home-tailscale",
+    "tag": "tag:k8s-archive",
+    "names": ["storage", "storage-home"]
+  },
+  {
+    "namespace": "family-storage",
+    "service": "family-storage-samba-university-tailscale",
+    "tag": "tag:k8s-archive",
+    "names": ["storage-university"]
+  }
+]
