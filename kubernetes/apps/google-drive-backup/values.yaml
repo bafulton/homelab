@@ -1,0 +1,100 @@
+# Each Google account's My Drive, mirrored hourly into its Backups / Google
+# Drive drive with a read-only token. See README.md.
+
+# One CronJob per account (google-drive-backup-<name>), each with its own
+# credentials Secret, google-drive-backup-<name>-credentials. A person's
+# main account is named for the person; any other account adds its
+# organization.
+accounts:
+  - name: ben
+    storage:
+      login: googledrivebenbackup
+      address: family-storage-samba-home.family-storage.svc.cluster.local
+      node: gmktec
+  - name: emilie
+    storage:
+      login: googledriveemiliebackup
+      address: family-storage-samba-home.family-storage.svc.cluster.local
+      node: gmktec
+  - name: emilie-wfu
+    storage:
+      login: googledriveemiliewfubackup
+      address: family-storage-samba-home.family-storage.svc.cluster.local
+      node: gmktec
+
+schedule: "23 * * * *"
+timeZone: America/New_York
+# Only the first run, which copies everything, should come near this. A run
+# stopped at the timeout continues from where it was next time.
+timeoutSeconds: 21600
+suspend: false
+
+scope: drive.readonly
+# Drive paths left out, as rclone filter patterns. The Takeout folder always
+# is.
+excludes: []
+# Files removed from Drive move to <removed>/<YYYY-MM-DD>/<path>.
+removed: Removed
+checkers: 8
+transfers: 4
+
+storageSize: 3600Gi
+uid: 65534
+
+image:
+  repository: ghcr.io/bafulton/collector
+  tag: "1.2.0"
+
+resources:
+  requests:
+    cpu: 50m
+    memory: 128Mi
+  limits:
+    # rclone holds the whole listing in memory with --fast-list.
+    memory: 1Gi
+
+bitwarden-secret:
+  secrets:
+    - name: google-drive-backup-ben-credentials
+      data:
+        # Google Backup App Client ID and Client Secret
+        clientId: "7e4c1fd3-b872-443f-88a9-b52e015973b7"
+        clientSecret: "e6e44049-fa23-4738-aa76-b52e0159a6fb"
+        # Google Drive Token (Ben)
+        token: "c3dc6b3d-51a4-4b65-8300-b52e015e130a"
+    - name: google-drive-backup-emilie-credentials
+      data:
+        clientId: "7e4c1fd3-b872-443f-88a9-b52e015973b7"
+        clientSecret: "e6e44049-fa23-4738-aa76-b52e0159a6fb"
+        # Google Drive Token (Emilie)
+        token: "ae6518a5-362e-430f-ba6d-b52e015e290d"
+    - name: google-drive-backup-emilie-wfu-credentials
+      data:
+        clientId: "7e4c1fd3-b872-443f-88a9-b52e015973b7"
+        clientSecret: "e6e44049-fa23-4738-aa76-b52e0159a6fb"
+        # Google Drive Token (Emilie WFU)
+        token: "a08d2f98-ef89-480b-913d-b52e015e4890"
+
+# docs.google.com serves exports of Docs, Sheets and Slides.
+network-access:
+  workloads:
+    collect:
+      selector:
+        app.kubernetes.io/name: google-drive-backup
+      egress:
+        - to:
+            - fqdns: [oauth2.googleapis.com, www.googleapis.com, docs.google.com]
+          ports: [443]
+
+signoz-alerts:
+  alerts:
+    - name: Google Drive Backup Stale
+      description: A google-drive-backup account has had no successful run in 6 hours. The latest Job's run_done line names the problem (a refused token, or a failed copy). See kubernetes/apps/google-drive-backup/README.md.
+      severity: warning
+      type: promql
+      # An account that has never succeeded counts from its CronJob's
+      # creation.
+      query: 'time() - max by (cronjob) (kube_cronjob_status_last_successful_time{namespace="google-drive-backup"} or kube_cronjob_created{namespace="google-drive-backup"})'
+      op: ">"
+      threshold: 21600
+      for: 1h0m0s

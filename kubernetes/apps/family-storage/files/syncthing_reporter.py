@@ -16,6 +16,11 @@ HEARTBEAT seconds, so a silent site is distinguishable from a quiet one.
           conflicts       conflict copies found in a send-receive folder
   peer    connected       false while the other site is unreachable
 
+`errorAgeSeconds` is how long the oldest of the folder's errors has persisted
+unchanged. A file error starts aging only once the file stops changing, so a
+file still being written never ages. Syncthing retries at least hourly, so an
+old error is one its retries have not cleared.
+
 Fields are described in the chart README ("Monitoring interfaces").
 """
 import datetime
@@ -60,6 +65,33 @@ def count_conflicts(root):
         except OSError:
             return None
     return count
+
+
+def error_age(folder, status, errors, scan, seen, now):
+    """Age in seconds of the folder's oldest persistent error; updates seen.
+
+    seen maps each error to when it was first observed. Errors that clear are
+    forgotten, so one that returns starts again from zero.
+    """
+    current = {("folder", "", status.get("error", "")),
+               ("watcher", "", status.get("watchError", ""))}
+    current.update(("file", e.get("path", ""), e.get("error", "")) for e in errors)
+    if scan and scan.get("conflictScanIncomplete"):
+        current.add(("scan", "", "conflict walk incomplete"))
+    current = {(folder["id"],) + c for c in current if c[2]}
+    for k in [k for k in seen if k[0] == folder["id"] and k not in current]:
+        del seen[k]
+    oldest = 0
+    for k in current:
+        since = seen.setdefault(k, now)
+        if k[1] == "file":
+            try:
+                changed = os.stat(os.path.join(DATA, folder["path"], k[2])).st_ctime
+                since = max(since, changed)
+            except OSError:
+                pass
+        oldest = max(oldest, now - since)
+    return int(oldest)
 
 
 def folder_report(site, folder, status, errors, scan):
@@ -135,6 +167,7 @@ def publish(site, observed, lines, expected_peers):
         gauge("pending_items", fields["needTotalItems"], drive)
         gauge("pending_bytes", fields["needBytes"], drive)
         gauge("drift_items", fields["localChangedItems"], drive)
+        gauge("sync_error_age_seconds", fields["errorAgeSeconds"], drive)
         gauge("conflicts", fields.get("conflicts"), drive)
         gauge("conflict_scan_incomplete", fields.get("conflictScanIncomplete"), drive)
         gauge("conflict_scan_seconds", fields.get("conflictScanUnix"), drive)
@@ -157,6 +190,7 @@ def main():
     conflicts = {}
     last_scan = 0.0
     last_sent = {}       # line key -> (alerting fields, time sent)
+    error_seen = {}      # (folder, kind, path, error) -> first observed
     while True:
         try:
             with open(os.path.join(STATE, "apikey")) as f:
@@ -188,6 +222,8 @@ def main():
         for f in folders:
             status, errors = statuses[f["id"]]
             fields, level = folder_report(site, f, status, errors, conflicts.get(f["id"]))
+            fields["errorAgeSeconds"] = error_age(f, status, errors, conflicts.get(f["id"]),
+                                                  error_seen, time.time())
             alerting = (level, fields["state"], fields["error"], fields["watchError"],
                         fields["pullErrors"],
                         fields["localChangedFiles"], fields["localChangedDeletes"],

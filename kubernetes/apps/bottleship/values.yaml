@@ -29,6 +29,12 @@ image:
   tag: "0.13.0"
   pullPolicy: IfNotPresent
 
+# The multiplayer server the app offers by default (added to /deployment.json),
+# so players only pick a room. On games.local, set Settings → Network to
+# https://games.local once: the sign-in cookie only reaches the relay on the
+# page's own host, and a saved choice replaces this default.
+lanServer: https://games.fultonhuffman.com
+
 # The virtual-LAN relay: ievans/bottleship's Dockerfile.lan, published as
 # ghcr.io/ievans/bottleship-lan with the same version as the app image. Renovate
 # opens the bump PR, never automerged: a restart ends every game in progress.

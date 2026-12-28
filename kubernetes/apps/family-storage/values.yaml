@@ -65,12 +65,34 @@ drives:
     services:
       - { site: university, login: slurmarchive, uid: 3003, access: rw }
     policy: default
-  - id: backups-emilie-google
-    path: backups/emilie/google
-    name: Google
+  - id: backups-emilie-google-drive
+    path: backups/emilie/google-drive
+    name: Google Drive - Personal
     diskGroup: primary
     owners: [emilie]
     users: { emilie: ro }
+    services:
+      - { site: home, login: googledriveemiliebackup, uid: 3008, access: rw }
+    writer: home
+    policy: default
+  - id: backups-emilie-google-drive-wfu
+    path: backups/emilie/google-drive-wfu
+    name: Google Drive - WFU
+    diskGroup: primary
+    owners: [emilie]
+    users: { emilie: ro }
+    services:
+      - { site: home, login: googledriveemiliewfubackup, uid: 3012, access: rw }
+    writer: home
+    policy: default
+  - id: backups-emilie-google-takeout
+    path: backups/emilie/google-takeout
+    name: Google Takeout
+    diskGroup: primary
+    owners: [emilie]
+    users: { emilie: ro }
+    services:
+      - { site: home, login: googletakeoutemiliebackup, uid: 3009, access: rw }
     writer: home
     policy: backups
   - id: backups-emilie-overleaf
@@ -112,12 +134,24 @@ drives:
       - { site: university, login: anticommutebackup, uid: 3005, access: rw }
     writer: university
     policy: backups
-  - id: backups-ben-google
-    path: backups/ben/google
-    name: Google
+  - id: backups-ben-google-drive
+    path: backups/ben/google-drive
+    name: Google Drive
     diskGroup: primary
     owners: [ben]
     users: { ben: ro }
+    services:
+      - { site: home, login: googledrivebenbackup, uid: 3010, access: rw }
+    writer: home
+    policy: default
+  - id: backups-ben-google-takeout
+    path: backups/ben/google-takeout
+    name: Google Takeout
+    diskGroup: primary
+    owners: [ben]
+    users: { ben: ro }
+    services:
+      - { site: home, login: googletakeoutbenbackup, uid: 3011, access: rw }
     writer: home
     policy: backups
   - id: backups-ben-overleaf
@@ -272,11 +306,14 @@ samba:
     Backups:
       - { drive: backups-emilie-anticommute }
       - { drive: backups-emilie-github }
-      - { drive: backups-emilie-google }
+      - { drive: backups-emilie-google-drive }
+      - { drive: backups-emilie-google-drive-wfu }
+      - { drive: backups-emilie-google-takeout }
       - { drive: backups-emilie-overleaf }
       - { drive: backups-emilie-zotero }
       - { drive: backups-ben-github }
-      - { drive: backups-ben-google }
+      - { drive: backups-ben-google-drive }
+      - { drive: backups-ben-google-takeout }
       - { drive: backups-ben-overleaf }
   # Renovate reads a repository/tag pair only under a key ending in "image".
   image:
@@ -409,14 +446,25 @@ signoz-alerts:
       for: 10m0s
       op: "<"
       threshold: 1
-    - name: Family Storage Sync Problem
-      description: Check reporter logs for conflicts, incomplete scans, watcher or pull errors and backup drift. Preserve competing copies.
+    # Conflicts and receive-only drift never clear on their own: someone
+    # decides which copy to keep.
+    - name: Family Storage Sync Conflict
+      description: Two copies of a file disagree. Check the reporter log for conflict copies or receive-only drift, keep both copies and decide which to keep.
       type: promql
-      query: 'max by (site, drive) (family_storage_sync_problem)'
+      query: 'max by (site, drive) ({__name__=~"family_storage_(conflicts|drift_items)"})'
       legend: "{{site}} {{drive}}"
-      evalWindow: 1m0s
+      for: 15m0s
       op: ">"
       threshold: 0
+    # Errors during an import clear on the next scan. Two hours covers at
+    # least one hourly retry after the file stopped changing.
+    - name: Family Storage Sync Errors
+      description: A sync error has survived Syncthing's retries for two hours. Check the folder's errors in the reporter log and Syncthing.
+      type: promql
+      query: 'max by (site, drive) (family_storage_sync_error_age_seconds)'
+      legend: "{{site}} {{drive}}"
+      op: ">"
+      threshold: 7200
     - name: Family Storage Peer Disconnected
       description: Check both nodes and the peer link before switching Finder sites.
       type: promql

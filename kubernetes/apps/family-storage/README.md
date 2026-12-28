@@ -189,10 +189,8 @@ Every logical drive is one Syncthing folder. The ID stays stable across display 
 | `archive` | `archive` | send and receive | send and receive |
 | `backups-<user>-<service>` | `backups/<user>/<service>` | send only at the writer site | receive only |
 
-The service folders today are `backups/emilie/{google,overleaf,zotero,github}`
-and `backups/ben/{google,overleaf,github}`, written at home, and
-`backups/emilie/anticommute`, written at university by
-kubernetes/apps/anticommute-backup.
+The [family storage map](../../../docs/family-storage-map.md#logical-drives)
+lists every drive with its writer site.
 
 Every folder:
 
@@ -289,6 +287,7 @@ at least every 5 minutes as the site's heartbeat. It only reads.
 | folder | `needTotalItems`, `localChangedItems` | Pending work and receive-only drift including directories and symlinks |
 | folder | `conflicts`, `conflictScanUnix` | Count and time of the last complete hourly conflict walk in a send-receive folder |
 | folder | `conflictScanIncomplete` | An unreadable subtree interrupted the latest walk. Treat the count as unknown until a complete scan |
+| folder | `errorAgeSeconds` | How long the oldest error has persisted. A file error ages only once the file stops changing |
 | peer | `peer`, `peerDevice`, `connected`, `address`, `startedAt` | The other site's connection |
 
 Only the SigNoz scraper is admitted on the reporter's TCP 9090. Its
@@ -496,22 +495,17 @@ username (`%U`) into the share path. Only configured local logins are
 accepted. Do not introduce guest access, alias mapping or external
 authentication that could decouple the login from the account.
 
-Emilie mounts three shares. Ben can open only Backups, where he has
-his own GitHub, Google and Overleaf mounts.
+Each share holds one folder per drive the person is granted, named by the
+drive's `name`, and their history beside it:
 
 ```text
-Archive/
-├── Archive/
-└── Earlier Versions/Archive/
-
 Backups/
-├── Anticommute/
-├── GitHub/
-├── Google/
-├── Overleaf/
-├── Zotero/
-└── Earlier Versions/{Anticommute,GitHub,Google,Overleaf,Zotero}/
+├── <drive name>/
+└── Earlier Versions/<drive name>/
 ```
+
+The [family storage map](../../../docs/family-storage-map.md#finder-grouping)
+shows every share's folders.
 
 Cross-share copies may travel through the Mac. Copy first and verify
 the destination before removing originals.

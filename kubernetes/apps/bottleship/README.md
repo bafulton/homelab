@@ -118,8 +118,9 @@ storage key, so two bundles with one id share their saves.
 
 Players in the same room share a virtual LAN (`10.0.0.0/8`), relayed by the
 LAN relay. A room is admitted by its name alone, so use an unguessable one for
-a private game. Each player sets Settings → Network to
-`https://games.fultonhuffman.com` (or `https://games.local` at home), or opens an
+a private game. The app offers `https://games.fultonhuffman.com` as the
+server (`lanServer` in `values.yaml`); at `https://games.local`, set Settings →
+Network to `https://games.local` once instead. Each player picks a room, or opens an
 invite link (`?lanServer=<url-encoded server>&room=<room>`), then uses the
 game's own LAN menu. Winsock games and DirectPlay (1 to 4 and 8) work between
 BottleShip players; see the upstream `docs/multiplayer.md` for what does not.

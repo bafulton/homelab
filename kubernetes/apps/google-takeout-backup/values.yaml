@@ -1,0 +1,88 @@
+# Each Google account's scheduled Takeout exports, unpacked into its
+# Backups / Google Takeout drive and then deleted from Drive. See README.md.
+
+# One CronJob per account (google-takeout-backup-<name>), each with its own
+# credentials Secret, google-takeout-backup-<name>-credentials.
+accounts:
+  - name: ben
+    storage:
+      login: googletakeoutbenbackup
+      address: family-storage-samba-home.family-storage.svc.cluster.local
+      node: gmktec
+  - name: emilie
+    storage:
+      login: googletakeoutemiliebackup
+      address: family-storage-samba-home.family-storage.svc.cluster.local
+      node: gmktec
+
+# Daily. Most runs only list the Takeout folder.
+schedule: "45 4 * * *"
+timeZone: America/New_York
+# A run stopped at the timeout resumes next time at the part it stopped in.
+timeoutSeconds: 79200
+suspend: false
+
+# Deleting Takeout's parts from Drive needs the full drive scope.
+scope: drive
+folder: Takeout
+# An export is unpacked once no part has changed for this long and two
+# daily runs have listed the same parts.
+settleHours: 6
+# Runs fail once the newest export is older than this. Takeout exports
+# monthly.
+maxExportAgeDays: 40
+
+storageSize: 3600Gi
+uid: 65534
+
+image:
+  repository: ghcr.io/bafulton/collector
+  tag: "1.2.0"
+
+resources:
+  requests:
+    cpu: 100m
+    memory: 128Mi
+  limits:
+    # The manifest of every stored file is held in memory.
+    memory: 1Gi
+
+bitwarden-secret:
+  secrets:
+    - name: google-takeout-backup-ben-credentials
+      data:
+        # Google Backup App Client ID and Client Secret
+        clientId: "7e4c1fd3-b872-443f-88a9-b52e015973b7"
+        clientSecret: "e6e44049-fa23-4738-aa76-b52e0159a6fb"
+        # Google Takeout Token (Ben)
+        token: "4c84c3ea-ed82-4bba-bc0b-b52e015e5a9e"
+    - name: google-takeout-backup-emilie-credentials
+      data:
+        clientId: "7e4c1fd3-b872-443f-88a9-b52e015973b7"
+        clientSecret: "e6e44049-fa23-4738-aa76-b52e0159a6fb"
+        # Google Takeout Token (Emilie)
+        token: "7b005d80-1349-498b-a735-b52e015e6fd4"
+
+network-access:
+  workloads:
+    collect:
+      selector:
+        app.kubernetes.io/name: google-takeout-backup
+      egress:
+        - to:
+            - fqdns: [oauth2.googleapis.com, www.googleapis.com]
+          ports: [443]
+
+signoz-alerts:
+  alerts:
+    - name: Google Takeout Backup Stale
+      description: A google-takeout-backup account has had no successful run in 50 hours. Runs fail when no new export has arrived in 40 days, when an export cannot be unpacked, or when the token is refused; the latest Job's run_done line names the problem. See kubernetes/apps/google-takeout-backup/README.md.
+      severity: warning
+      type: promql
+      # An account that has never succeeded counts from its CronJob's
+      # creation. A large export can take most of a day, so the threshold
+      # covers two daily runs.
+      query: 'time() - max by (cronjob) (kube_cronjob_status_last_successful_time{namespace="google-takeout-backup"} or kube_cronjob_created{namespace="google-takeout-backup"})'
+      op: ">"
+      threshold: 180000
+      for: 1h0m0s
