@@ -189,11 +189,8 @@ Every logical drive is one Syncthing folder. The ID stays stable across display 
 | `archive` | `archive` | send and receive | send and receive |
 | `backups-<user>-<service>` | `backups/<user>/<service>` | send only at the writer site | receive only |
 
-The service folders today are
-`backups/emilie/{google-drive,google-drive-wfu,google-takeout,overleaf,zotero,github}`
-and `backups/ben/{google-drive,google-takeout,overleaf,github}`, written at home, and
-`backups/emilie/anticommute`, written at university by
-kubernetes/apps/anticommute-backup.
+The [family storage map](../../../docs/family-storage-map.md#logical-drives)
+lists every drive with its writer site.
 
 Every folder:
 
@@ -498,24 +495,17 @@ username (`%U`) into the share path. Only configured local logins are
 accepted. Do not introduce guest access, alias mapping or external
 authentication that could decouple the login from the account.
 
-Emilie mounts three shares. Ben can open only Backups, where he has
-his own GitHub, Google Drive, Google Takeout and Overleaf mounts.
+Each share holds one folder per drive the person is granted, named by the
+drive's `name`, and their history beside it:
 
 ```text
-Archive/
-├── Archive/
-└── Earlier Versions/Archive/
-
 Backups/
-├── Anticommute/
-├── GitHub/
-├── Google Drive - Personal/
-├── Google Drive - WFU/
-├── Google Takeout/
-├── Overleaf/
-├── Zotero/
-└── Earlier Versions/{Anticommute,GitHub,Google Drive - Personal,Google Drive - WFU,Google Takeout,Overleaf,Zotero}/
+├── <drive name>/
+└── Earlier Versions/<drive name>/
 ```
+
+The [family storage map](../../../docs/family-storage-map.md#finder-grouping)
+shows every share's folders.
 
 Cross-share copies may travel through the Mac. Copy first and verify
 the destination before removing originals.

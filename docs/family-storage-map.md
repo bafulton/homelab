@@ -10,8 +10,8 @@ The map has five layers, each shown separately:
 
 1. **Physical disks.** Disk group `primary` has one encrypted 4 TB Btrfs disk
    per site.
-2. **Logical drives.** Ten drives. Each one is a subvolume on every disk and
-   a Syncthing folder.
+2. **Logical drives.** Each one is a subvolume on every disk and a
+   Syncthing folder.
 3. **Finder grouping.** Three SMB shares that group the drives for people.
 4. **Grants.** Who can open each drive, and from which site.
 5. **History and data flows.** Snapshots stay on each disk. Replication
@@ -53,12 +53,15 @@ the display name can change.
 | `archive` | `archive` | Archive / Files | emilie | emilie `rw`; `slurmarchive` `rw` at university | two-way | `default` |
 | `backups-emilie-anticommute` | `backups/emilie/anticommute` | Backups / Anticommute | emilie | emilie `ro`; `anticommutebackup` `rw` at university | university → home | `backups` |
 | `backups-emilie-github` | `backups/emilie/github` | Backups / GitHub | emilie | emilie `ro` | home → university | `backups` |
-| `backups-emilie-google` | `backups/emilie/google` | Backups / Google | emilie | emilie `ro` | home → university | `backups` |
-| `backups-emilie-overleaf` | `backups/emilie/overleaf` | Backups / Overleaf | emilie | emilie `ro` | home → university | `backups` |
+| `backups-emilie-google-drive` | `backups/emilie/google-drive` | Backups / Google Drive - Personal | emilie | emilie `ro`; `googledriveemiliebackup` `rw` at home | home → university | `default` |
+| `backups-emilie-google-drive-wfu` | `backups/emilie/google-drive-wfu` | Backups / Google Drive - WFU | emilie | emilie `ro`; `googledriveemiliewfubackup` `rw` at home | home → university | `default` |
+| `backups-emilie-google-takeout` | `backups/emilie/google-takeout` | Backups / Google Takeout | emilie | emilie `ro`; `googletakeoutemiliebackup` `rw` at home | home → university | `backups` |
+| `backups-emilie-overleaf` | `backups/emilie/overleaf` | Backups / Overleaf | emilie | emilie `ro`; `overleafemiliebackup` `rw` at home | home → university | `backups` |
 | `backups-emilie-zotero` | `backups/emilie/zotero` | Backups / Zotero | emilie | emilie `ro` | home → university | `backups` |
 | `backups-ben-github` | `backups/ben/github` | Backups / GitHub | ben | ben `ro` | home → university | `backups` |
-| `backups-ben-google` | `backups/ben/google` | Backups / Google | ben | ben `ro` | home → university | `backups` |
-| `backups-ben-overleaf` | `backups/ben/overleaf` | Backups / Overleaf | ben | ben `ro` | home → university | `backups` |
+| `backups-ben-google-drive` | `backups/ben/google-drive` | Backups / Google Drive | ben | ben `ro`; `googledrivebenbackup` `rw` at home | home → university | `default` |
+| `backups-ben-google-takeout` | `backups/ben/google-takeout` | Backups / Google Takeout | ben | ben `ro`; `googletakeoutbenbackup` `rw` at home | home → university | `backups` |
+| `backups-ben-overleaf` | `backups/ben/overleaf` | Backups / Overleaf | ben | ben `ro`; `overleafbenbackup` `rw` at home | home → university | `backups` |
 
 "home → university" means the drive has `writer: home`. Home sends, and the
 university copy is receive-only.
@@ -79,17 +82,20 @@ Archive/                      emilie
 
 
 Backups/                      each person sees only their own drives
+├── Anticommute/              backups-emilie-anticommute
 ├── GitHub/                   backups-<person>-github
-├── Google/                   backups-<person>-google
+├── Google Drive/             backups-ben-google-drive
+├── Google Drive - Personal/  backups-emilie-google-drive
+├── Google Drive - WFU/       backups-emilie-google-drive-wfu
+├── Google Takeout/           backups-<person>-google-takeout
 ├── Overleaf/                 backups-<person>-overleaf
-├── Zotero/                   backups-emilie-zotero (Emilie only)
+├── Zotero/                   backups-emilie-zotero
 └── Earlier Versions/…
 ```
 
-Emilie mounts all three shares. Ben opens only Backups, which holds his
-GitHub, Google and Overleaf drives. Both sites serve the same shares, and each
-site serves them from its own disk. `Earlier Versions` is that site's own
-snapshot history, read-only.
+Emilie mounts all three shares. Ben opens only Backups. Both sites serve the
+same shares, and each site serves them from its own disk. `Earlier Versions`
+is that site's own snapshot history, read-only.
 
 ## Grants
 
@@ -97,8 +103,7 @@ snapshot history, read-only.
 |--|--|--|--|--|
 | emilie | person (SMB account) | both | archive, her backups | as listed above |
 | ben | person (SMB account) | both | his backups | `ro` |
-| `slurmarchive` | service login, hidden share `svc-slurmarchive` | university | archive (live files, no history) | `rw` |
-| `anticommutebackup` | service login, hidden share `svc-anticommutebackup` | university | backups-emilie-anticommute (live files, no history) | `rw` |
+| service logins | hidden share `svc-<login>` | the drive's listed site | one drive (live files, no history) | as listed above |
 
 Application grants are SMB access only. A service login reaches one drive at
 one site through a hidden share, never the disks, guard credentials or a
@@ -117,17 +122,16 @@ the same way and copies Emilie's files on anticommute into it daily, over SSH
 like any other cluster. See the
 [collector README](../charts/collector/README.md).
 
-The other Backups drives have no service grants yet. Each one needs a
-service login at its writer site before its collector can write to it.
-
 ## History
 
-| Policy | Capture | Keep | Drives |
-|--|--|--|--|
-| `default` | hourly | 72 h hourly, 90 days daily, 24 months monthly | archive |
-| `working` | daily | 7 days | none yet |
-| `backups` | daily | 14 days, 12 months monthly, 5 years yearly | all `backups-*` |
-| `archive` | daily | 7 days, 26 weeks, 60 months | none yet |
+Each drive's policy is in its History column above.
+
+| Policy | Capture | Keep |
+|--|--|--|
+| `default` | hourly | 72 h hourly, 90 days daily, 24 months monthly |
+| `working` | daily | 7 days |
+| `backups` | daily | 14 days, 12 months monthly, 5 years yearly |
+| `archive` | daily | 7 days, 26 weeks, 60 months |
 
 ## Data flows
 
@@ -143,13 +147,12 @@ flowchart LR
   mac <-- "SMB, site chosen by name" --> U
   slurm["Slurm on research<br/>/research/archive"] <-- "SMB svc-slurmarchive" --> U
   acb["anticommute-backup<br/>daily rsync over SSH"] -- "SMB svc-anticommutebackup" --> U
+  coll["Service backup collectors<br/>one app per service"] -- "SMB service logins, write at home" --> H
 
   subgraph future["External integrations · planned"]
-    coll["Backup collectors<br/>GitHub, Google, Overleaf, Zotero"]
     nc["Nextcloud"]
     hpc["DEAC and Bridges-2 backups"]
   end
-  coll -. "SMB service login, writes at home" .-> H
   nc -. "authorized SMB views" .-> H
   hpc -. "SMB service login, writes at university" .-> U
 ```
