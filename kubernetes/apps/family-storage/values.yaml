@@ -409,14 +409,25 @@ signoz-alerts:
       for: 10m0s
       op: "<"
       threshold: 1
-    - name: Family Storage Sync Problem
-      description: Check reporter logs for conflicts, incomplete scans, watcher or pull errors and backup drift. Preserve competing copies.
+    # Conflicts and receive-only drift never clear on their own: someone
+    # decides which copy to keep.
+    - name: Family Storage Sync Conflict
+      description: Two copies of a file disagree. Check the reporter log for conflict copies or receive-only drift, keep both copies and decide which to keep.
       type: promql
-      query: 'max by (site, drive) (family_storage_sync_problem)'
+      query: 'max by (site, drive) ({__name__=~"family_storage_(conflicts|drift_items)"})'
       legend: "{{site}} {{drive}}"
-      evalWindow: 1m0s
+      for: 15m0s
       op: ">"
       threshold: 0
+    # Errors during an import clear on the next scan. Two hours covers at
+    # least one hourly retry after the file stopped changing.
+    - name: Family Storage Sync Errors
+      description: A sync error has survived Syncthing's retries for two hours. Check the folder's errors in the reporter log and Syncthing.
+      type: promql
+      query: 'max by (site, drive) (family_storage_sync_error_age_seconds)'
+      legend: "{{site}} {{drive}}"
+      op: ">"
+      threshold: 7200
     - name: Family Storage Peer Disconnected
       description: Check both nodes and the peer link before switching Finder sites.
       type: promql

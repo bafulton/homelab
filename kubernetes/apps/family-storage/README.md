@@ -289,6 +289,7 @@ at least every 5 minutes as the site's heartbeat. It only reads.
 | folder | `needTotalItems`, `localChangedItems` | Pending work and receive-only drift including directories and symlinks |
 | folder | `conflicts`, `conflictScanUnix` | Count and time of the last complete hourly conflict walk in a send-receive folder |
 | folder | `conflictScanIncomplete` | An unreadable subtree interrupted the latest walk. Treat the count as unknown until a complete scan |
+| folder | `errorAgeSeconds` | How long the oldest error has persisted. A file error ages only once the file stops changing |
 | peer | `peer`, `peerDevice`, `connected`, `address`, `startedAt` | The other site's connection |
 
 Only the SigNoz scraper is admitted on the reporter's TCP 9090. Its
