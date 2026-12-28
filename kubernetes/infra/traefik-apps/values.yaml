@@ -45,6 +45,14 @@ traefik:
       http:
         tls:
           enabled: true
+      # The OCI edge forwarder opens each connection with a PROXY protocol
+      # header carrying the viewer's address, so the apps behind this
+      # listener see real clients (for Nextcloud, per-client sign-in
+      # throttling). Connections arrive from the Tailscale proxy pod, so the
+      # pod network is trusted to send it. The header is optional: a
+      # connection without one keeps its own source address.
+      proxyProtocol:
+        trustedIPs: [10.244.0.0/16]
   gateway:
     # The wrapper template emits this Gateway with an explicit HTTPRoute-only
     # allowedRoutes.kinds contract. The upstream chart does not expose kinds.

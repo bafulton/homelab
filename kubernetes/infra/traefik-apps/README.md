@@ -18,6 +18,12 @@ only on the Tailscale Service. LAN HTTPS 443 is published only on the MetalLB Se
 retains an exact media/games SNI allowlist; a public SNI plus an
 administrative Host header must not reach any dashboard.
 
+The `edge` entrypoint accepts a PROXY protocol header from the pod network,
+which is where the Tailscale proxy's connections come from. The forwarder
+sends one with the viewer's address, so Jellyfin, BottleShip and Nextcloud
+log and throttle real clients. A connection without a header is served as
+before, so the forwarder can start sending it only after this is live.
+
 Home Assistant, Jellyfin, Pocket ID, BottleShip, yak-shave and the Argo webhook
 use this gateway. Home Assistant/Jellyfin/Pocket ID mix household/public and admin
 capabilities; their existing application authorization remains the boundary.
