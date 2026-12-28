@@ -15,7 +15,7 @@ this controller's own dashboard at `https://traefik-apps.catfish-mountain.com`.
 
 Both LoadBalancers explicitly disable NodePort allocation. Port 8443 is published
 only on the Tailscale Service. LAN HTTPS 443 is published only on the MetalLB Service. The shared OCI listener is restricted to `*.fultonhuffman.com`, and the forwarder
-retains an exact media/games SNI allowlist; a public SNI plus an
+retains an exact media/games/files SNI allowlist; a public SNI plus an
 administrative Host header must not reach any dashboard.
 
 Home Assistant, Jellyfin, Pocket ID, BottleShip, yak-shave and the Argo webhook

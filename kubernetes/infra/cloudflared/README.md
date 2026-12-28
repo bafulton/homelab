@@ -19,7 +19,7 @@ Administrative UIs attach only to [traefik-admin](../traefik-admin/README.md) an
 require an administrator Tailscale grant; supplying an admin Host header through
 this tunnel cannot select an administrative route on apps ingress.
 
-Public media/games names use the OCI edge forwarder and its hostname-restricted
+Public media/games/files names use the OCI edge forwarder and its hostname-restricted
 8443 listeners, rather than sending their bulk traffic through the tunnel.
 Home Assistant, Jellyfin and Pocket ID retain their application authorization.
 
