@@ -26,7 +26,7 @@ sites:
     # Add directories newly listed below to this initialized drive: set to a
     # new token to run it once, then remove. It refuses a populated path
     # without its folder marker.
-    extend: ""
+    extend: google-drives
     # A small guarded writer for validating the guard on this site.
     guardTest: false
   university:
@@ -34,7 +34,7 @@ sites:
     node: research
     filesystemUUID: 1c6a7c10-6fb9-4dbf-b76d-ddcf846b05f8
     initialize: ""
-    extend: ""
+    extend: google-drives
     guardTest: false
 
 # Where Talos mounts each site's drive: UserVolumeConfig "archive" in
@@ -65,12 +65,34 @@ drives:
     services:
       - { site: university, login: slurmarchive, uid: 3003, access: rw }
     policy: default
-  - id: backups-emilie-google
-    path: backups/emilie/google
-    name: Google
+  - id: backups-emilie-google-drive
+    path: backups/emilie/google-drive
+    name: Google Drive - Personal
     diskGroup: primary
     owners: [emilie]
     users: { emilie: ro }
+    services:
+      - { site: home, login: googledriveemiliebackup, uid: 3008, access: rw }
+    writer: home
+    policy: default
+  - id: backups-emilie-google-drive-wfu
+    path: backups/emilie/google-drive-wfu
+    name: Google Drive - WFU
+    diskGroup: primary
+    owners: [emilie]
+    users: { emilie: ro }
+    services:
+      - { site: home, login: googledriveemiliewfubackup, uid: 3012, access: rw }
+    writer: home
+    policy: default
+  - id: backups-emilie-google-takeout
+    path: backups/emilie/google-takeout
+    name: Google Takeout
+    diskGroup: primary
+    owners: [emilie]
+    users: { emilie: ro }
+    services:
+      - { site: home, login: googletakeoutemiliebackup, uid: 3009, access: rw }
     writer: home
     policy: backups
   - id: backups-emilie-overleaf
@@ -112,12 +134,24 @@ drives:
       - { site: university, login: anticommutebackup, uid: 3005, access: rw }
     writer: university
     policy: backups
-  - id: backups-ben-google
-    path: backups/ben/google
-    name: Google
+  - id: backups-ben-google-drive
+    path: backups/ben/google-drive
+    name: Google Drive
     diskGroup: primary
     owners: [ben]
     users: { ben: ro }
+    services:
+      - { site: home, login: googledrivebenbackup, uid: 3010, access: rw }
+    writer: home
+    policy: default
+  - id: backups-ben-google-takeout
+    path: backups/ben/google-takeout
+    name: Google Takeout
+    diskGroup: primary
+    owners: [ben]
+    users: { ben: ro }
+    services:
+      - { site: home, login: googletakeoutbenbackup, uid: 3011, access: rw }
     writer: home
     policy: backups
   - id: backups-ben-overleaf
@@ -272,11 +306,14 @@ samba:
     Backups:
       - { drive: backups-emilie-anticommute }
       - { drive: backups-emilie-github }
-      - { drive: backups-emilie-google }
+      - { drive: backups-emilie-google-drive }
+      - { drive: backups-emilie-google-drive-wfu }
+      - { drive: backups-emilie-google-takeout }
       - { drive: backups-emilie-overleaf }
       - { drive: backups-emilie-zotero }
       - { drive: backups-ben-github }
-      - { drive: backups-ben-google }
+      - { drive: backups-ben-google-drive }
+      - { drive: backups-ben-google-takeout }
       - { drive: backups-ben-overleaf }
   # Renovate reads a repository/tag pair only under a key ending in "image".
   image:

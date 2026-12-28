@@ -189,8 +189,9 @@ Every logical drive is one Syncthing folder. The ID stays stable across display 
 | `archive` | `archive` | send and receive | send and receive |
 | `backups-<user>-<service>` | `backups/<user>/<service>` | send only at the writer site | receive only |
 
-The service folders today are `backups/emilie/{google,overleaf,zotero,github}`
-and `backups/ben/{google,overleaf,github}`, written at home, and
+The service folders today are
+`backups/emilie/{google-drive,google-drive-wfu,google-takeout,overleaf,zotero,github}`
+and `backups/ben/{google-drive,google-takeout,overleaf,github}`, written at home, and
 `backups/emilie/anticommute`, written at university by
 kubernetes/apps/anticommute-backup.
 
@@ -498,7 +499,7 @@ accepted. Do not introduce guest access, alias mapping or external
 authentication that could decouple the login from the account.
 
 Emilie mounts three shares. Ben can open only Backups, where he has
-his own GitHub, Google and Overleaf mounts.
+his own GitHub, Google Drive, Google Takeout and Overleaf mounts.
 
 ```text
 Archive/
@@ -508,10 +509,12 @@ Archive/
 Backups/
 ├── Anticommute/
 ├── GitHub/
-├── Google/
+├── Google Drive - Personal/
+├── Google Drive - WFU/
+├── Google Takeout/
 ├── Overleaf/
 ├── Zotero/
-└── Earlier Versions/{Anticommute,GitHub,Google,Overleaf,Zotero}/
+└── Earlier Versions/{Anticommute,GitHub,Google Drive - Personal,Google Drive - WFU,Google Takeout,Overleaf,Zotero}/
 ```
 
 Cross-share copies may travel through the Mac. Copy first and verify
