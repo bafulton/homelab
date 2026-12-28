@@ -7,6 +7,7 @@ from review_addresses import additions, addresses
 
 class NetworkTest(unittest.TestCase):
     def test_literals(self):
+        self.assertEqual(list(addresses("records[::-1]")), [])
         self.assertEqual(list(addresses("https://192.0.2.1:443 [::1] 2001:db8::/32 999.1.2.3")),
                          ["192.0.2.1", "::1", "2001:db8::/32"])
         self.assertEqual(list(additions("@@ -4 +4,2 @@\n-192.0.2.1\n+ 192.0.2.1\n+192.0.2.0/24")),

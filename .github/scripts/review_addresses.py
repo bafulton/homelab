@@ -13,6 +13,9 @@ TOKEN = re.compile(
 def addresses(line):
     for match in TOKEN.finditer(line):
         raw = match.group()
+        # Python reverse slices such as items[::-1] are not IPv6 hosts.
+        if raw == "::" and line[match.end():].startswith("-"):
+            continue
         try:
             ip_interface(raw)
         except ValueError:
@@ -48,7 +51,15 @@ def review(base):
         diff = subprocess.check_output([*args, "-U0", base, "HEAD", "--", path]).decode(errors="replace")
         escaped = (path.replace("%", "%25").replace("\r", "%0D").replace("\n", "%0A")
                    .replace(":", "%3A").replace(",", "%2C"))
-        for number, value in additions(diff):
+        found = list(additions(diff))
+        if not found:
+            continue
+        # Keep fixtures visible without crowding out runtime annotations.
+        if re.search(r"(^|/)(tests?/|fixtures/|test_[^/]+$|[^/]+_test\.)", path):
+            literals = ", ".join(sorted({v for _, v in found}))
+            print(f"::notice file={escaped},line={found[0][0]}::Review test addresses {literals}")
+            continue
+        for number, value in found:
             print(f"::warning file={escaped},line={number}::Review {value}. Prefer discovery for clients "
                   "or explain why this address is intentional (AGENTS.md).")
 

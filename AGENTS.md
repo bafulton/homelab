@@ -159,7 +159,7 @@ See `charts/README.md` ("mDNS Advertisement") and `kubernetes/infra/mdns-adverti
 - Use Kubernetes Service DNS for in-cluster clients, MagicDNS for routine tailnet access and mDNS for LAN clients that support it. Pin storage writers to the site-specific Service name.
 - Discover assigned addresses from Service or Node status or infrastructure outputs. Avoid embedding pod IPs, DHCP leases or assigned tailnet addresses in clients.
 - Numeric addresses belong in allocations, routing and policy, bootstrap, local listeners, protocol endpoints and recovery paths. Explain any DNS-independent client and the failure it must survive.
-- When an address crosses chart or workspace boundaries, derive it from its owner or extend `.github/scripts/check_network.py` to verify agreement. The Network consistency workflow warns on new IP literals and CIDRs, including examples and tests. Review each warning. Inconsistent configuration fails CI.
+- When an address crosses chart or workspace boundaries, derive it from its owner or extend `.github/scripts/check_network.py` to verify agreement. The Network consistency workflow warns on new IP literals and CIDRs and groups test addresses into notices. Review each annotation. Inconsistent configuration fails CI.
 
 ### Network Access
 
