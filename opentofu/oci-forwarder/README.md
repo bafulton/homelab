@@ -287,6 +287,13 @@ shared `edge` listener on `:8443`, restricted to `*.fultonhuffman.com`, and
 the tailnet grant allows tag:edge nothing but `tcp:8443`. Pointing this host at
 `:443` would expose every private route in the cluster.
 
+**HTTPS connections carry the viewer's address.** The passthrough service
+opens each upstream connection with a PROXY protocol v2 header, which the
+cluster's `edge` entrypoint trusts from the Tailscale proxy pod
+(`kubernetes/infra/traefik-apps`). The cluster must accept the header before
+this host sends it: a listener that does not expect one reads it as a broken
+TLS handshake.
+
 **`websecure` must have no `tls` block.** Passthrough and termination are
 mutually exclusive; this host must never terminate.
 
