@@ -20,8 +20,6 @@ collector:
     login: anticommutebackup
     # Pin the writer site. The default Samba alias points home.
     address: family-storage-samba-university.family-storage.svc.cluster.local
-    # The original bound PV has an immutable IP-based CSI source.
-    bindingName: anticommute-backup-storage-dns
     node: research
   paths:
     - name: home

@@ -31,10 +31,6 @@ storage:
   address: ""
   # The node the site's Samba accepts host mounts from.
   node: ""
-  # Optional cluster-unique PV, claim and CSI handle for a replacement binding.
-  # Leave empty to preserve existing names. Changing a PV source requires a
-  # new binding. Keep the previous pair until the new mount is verified.
-  bindingName: ""
   # The share's capacity is binding metadata only.
   size: 3600Gi
 

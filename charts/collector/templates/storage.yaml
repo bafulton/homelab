@@ -3,11 +3,10 @@ kubernetes/apps/slurm/templates/archive.yaml. The kubelet's CSI node plugin
 authenticates with the credential that stays in family-storage, so the pod
 never holds it. */ -}}
 {{- $login := required "collector: set storage.login" .Values.storage.login }}
-{{- $binding := include "collector.bindingName" . }}
 apiVersion: v1
 kind: PersistentVolume
 metadata:
-  name: {{ $binding }}
+  name: {{ .Release.Name }}-storage
   labels:
     {{- include "collector.labels" . | nindent 4 }}
 spec:
@@ -18,7 +17,7 @@ spec:
   persistentVolumeReclaimPolicy: Retain
   claimRef:
     namespace: {{ .Release.Namespace }}
-    name: {{ $binding }}
+    name: {{ .Release.Name }}-storage
   nodeAffinity:
     required:
       nodeSelectorTerms:
@@ -42,7 +41,7 @@ spec:
     - noexec
   csi:
     driver: smb.csi.k8s.io
-    volumeHandle: {{ default (printf "%s-%s" .Release.Name $login) .Values.storage.bindingName }}
+    volumeHandle: {{ .Release.Name }}-{{ $login }}
     volumeAttributes:
       source: {{ printf "//%s/svc-%s" (required "collector: set storage.address" .Values.storage.address) $login | quote }}
     nodeStageSecretRef:
@@ -52,14 +51,14 @@ spec:
 apiVersion: v1
 kind: PersistentVolumeClaim
 metadata:
-  name: {{ $binding }}
+  name: {{ .Release.Name }}-storage
   labels:
     {{- include "collector.labels" . | nindent 4 }}
   annotations:
     helm.sh/resource-policy: keep
 spec:
   storageClassName: ""
-  volumeName: {{ $binding }}
+  volumeName: {{ .Release.Name }}-storage
   accessModes: [ReadWriteOnce]
   resources:
     requests:

@@ -74,7 +74,7 @@ spec:
                     path: privateKey
             - name: storage
               persistentVolumeClaim:
-                claimName: {{ include "collector.bindingName" . }}
+                claimName: {{ .Release.Name }}-storage
             - name: tmp
               emptyDir:
                 sizeLimit: 256Mi
