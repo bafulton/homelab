@@ -37,7 +37,23 @@ jobs:
             -v $(pwd)/output:/output \
             -e TARGET_BRANCH=refs/pull/${{ github.event.number }}/merge \
             -e REPO=${{ github.repository }} \
+            -e KEEP_CLUSTER_ALIVE=true \
+            -e DEBUG=true \
             dagandersen/argocd-diff-preview:v0.2.20
+
+      - name: Dump Argo CD state
+        if: always()
+        run: |
+          node=$(docker ps --format '{{.Names}}' | grep control-plane | head -1)
+          echo "node: $node"
+          k() { docker exec "$node" kubectl --kubeconfig /etc/kubernetes/admin.conf "$@"; }
+          k get nodes -o wide || true
+          k -n argocd get pods -o wide || true
+          k -n argocd get events --sort-by=.lastTimestamp || true
+          k -n argocd describe pods -l app.kubernetes.io/component=redis || true
+          k -n argocd logs -l app.kubernetes.io/component=redis --all-containers --tail=100 || true
+          k -n argocd get jobs,pods -l app.kubernetes.io/component=redis-secret-init || true
+          k describe node || true
 
       - name: Post diff as comment
         run: |
