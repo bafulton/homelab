@@ -1,7 +1,3 @@
-# Temporary pause for the retained SMB binding migration in PR #1147.
-syncPolicy:
-  autoSync: false
-
 # Emilie's files on anticommute, the Slurm cluster on the research node,
 # copied daily to Backups / Anticommute (family-storage drive
 # backups-emilie-anticommute). The collector logs in like any SSH client of
