@@ -64,6 +64,7 @@ drives:
     users: { emilie: rw }
     services:
       - { site: university, login: slurmarchive, uid: 3003, access: rw }
+      - { site: home, login: ncemiliearchive, uid: 3013, access: rw, client: nextcloud }
     policy: default
   - id: backups-emilie-google-drive
     path: backups/emilie/google-drive
@@ -73,6 +74,7 @@ drives:
     users: { emilie: ro }
     services:
       - { site: home, login: googledriveemiliebackup, uid: 3008, access: rw }
+      - { site: home, login: ncemiliegoogledrive, uid: 3014, access: ro, client: nextcloud }
     writer: home
     policy: default
   - id: backups-emilie-google-drive-wfu
@@ -83,6 +85,7 @@ drives:
     users: { emilie: ro }
     services:
       - { site: home, login: googledriveemiliewfubackup, uid: 3012, access: rw }
+      - { site: home, login: ncemiliegoogledrivewfu, uid: 3015, access: ro, client: nextcloud }
     writer: home
     policy: default
   - id: backups-emilie-google-takeout
@@ -93,6 +96,7 @@ drives:
     users: { emilie: ro }
     services:
       - { site: home, login: googletakeoutemiliebackup, uid: 3009, access: rw }
+      - { site: home, login: ncemiliegoogletakeout, uid: 3016, access: ro, client: nextcloud }
     writer: home
     policy: backups
   - id: backups-emilie-overleaf
@@ -103,6 +107,7 @@ drives:
     users: { emilie: ro }
     services:
       - { site: home, login: overleafemiliebackup, uid: 3007, access: rw }
+      - { site: home, login: ncemilieoverleaf, uid: 3017, access: ro, client: nextcloud }
     writer: home
     policy: backups
   - id: backups-emilie-zotero
@@ -111,6 +116,8 @@ drives:
     diskGroup: primary
     owners: [emilie]
     users: { emilie: ro }
+    services:
+      - { site: home, login: ncemiliezotero, uid: 3018, access: ro, client: nextcloud }
     writer: home
     policy: backups
   - id: backups-emilie-github
@@ -119,6 +126,8 @@ drives:
     diskGroup: primary
     owners: [emilie]
     users: { emilie: ro }
+    services:
+      - { site: home, login: ncemiliegithub, uid: 3019, access: ro, client: nextcloud }
     writer: home
     policy: backups
   # anticommute, the Slurm cluster on the research node, backed up daily by
@@ -132,6 +141,7 @@ drives:
     users: { emilie: ro }
     services:
       - { site: university, login: anticommutebackup, uid: 3005, access: rw }
+      - { site: home, login: ncemilieanticommute, uid: 3020, access: ro, client: nextcloud }
     writer: university
     policy: backups
   - id: backups-ben-google-drive
@@ -294,6 +304,15 @@ samba:
     emilie: { uid: 3001 }
     ben: { uid: 3002 }
   accountsSecret: family-storage-samba-accounts
+  # Applications that connect to Samba themselves (README.md, "Native
+  # clients"). A service login with `client: <name>` lets that client's
+  # ServiceAccount read its generated password, and only that one. Its pods
+  # also need the samba site's ingress rule below.
+  clients:
+    # kubernetes/apps/nextcloud: one login per drive a person sees there.
+    nextcloud:
+      namespace: nextcloud
+      serviceAccount: nextcloud-smb-credentials
   # Each share's snapshot history, mounted read-only inside it. Drives with
   # policy none have no history mount.
   earlierVersions:
@@ -405,6 +424,13 @@ network-access:
                   tailscale.com/parent-resource: family-storage-samba-home-tailscale
                   tailscale.com/parent-resource-ns: family-storage
                   tailscale.com/parent-resource-type: svc
+          ports: [445]
+        # Nextcloud's web, cron and scan pods (samba.clients.nextcloud).
+        - from:
+            - pods:
+                namespace: nextcloud
+                selector:
+                  app.kubernetes.io/name: nextcloud
           ports: [445]
       egress:
         - to: [kube-apiserver]
