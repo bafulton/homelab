@@ -64,6 +64,7 @@ Two kinds of group, told apart by their name:
 | `app-homeassistant-admin` | Home Assistant admin role |
 | `app-jellyfin` | Jellyfin sign-in |
 | `app-jellyfin-admin` | Jellyfin administrator |
+| `app-nextcloud` | Nextcloud (`files.fultonhuffman.com`) |
 
 ## Clients in OpenTofu
 
