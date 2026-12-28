@@ -42,7 +42,7 @@ oidc:
   discoveryUri: https://auth.fultonhuffman.com/.well-known/openid-configuration
   # The Pocket ID client (opentofu/pocket-id), restricted to app-nextcloud.
   # Its secret is in Bitwarden (bitwarden-secret below).
-  clientId: ""
+  clientId: f811d391-fc37-4787-af3b-9c7fbaa7ea5f
 
 # Apps and settings the start-up reconciliation applies (files/reconcile.php).
 apps:

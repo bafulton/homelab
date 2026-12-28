@@ -1,10 +1,8 @@
-# An enabled render with placeholder identifiers, for review and CI:
+# An enabled render with a placeholder Bitwarden ID, for review and CI:
 #   helm template nextcloud . -n nextcloud --include-crds -f fixtures/enabled.yaml
 enabled: true
 longhorn-storage:
   enabled: true
-oidc:
-  clientId: 00000000-0000-4000-8000-000000000000
 bitwarden-secret:
   secrets:
     - name: nextcloud-oidc

@@ -47,12 +47,11 @@ who can sign in at all.
 
 ## Sharing
 
-Share links work for anyone with the link: optional password, upload-only
-"file drop", and a 30-day default expiry the sharer can change. Federation
-with other Nextcloud servers, resharing and account lookup from the share
-dialog are off. A link to a folder in Archive with upload allowed lets the
-holder write into the archive; prefer file drop into a dedicated folder for
-collaborators' files.
+Anyone with a share link opens it in a browser, with no account and no
+Pocket ID. The sharer sets each link's password, expiry (30 days by default)
+and whether its holder may upload, including upload-only "file drop". Uploads
+land in Archive, the only writable folder. Federation with other Nextcloud
+servers, resharing and account lookup from the share dialog are off.
 
 A link follows the file in Nextcloud's index. **Renaming or moving a shared
 file in Finder deletes its link**: the next scan sees a deletion and a new
@@ -133,14 +132,11 @@ account `breakglass` signs in at `/login?direct=1` with the password in
    `family-storage-client-nextcloud` Role.
 2. Publish `ghcr.io/bafulton/nextcloud:1.0.0` (images/nextcloud) and make the
    package public.
-3. In Pocket ID, create the group `app-nextcloud` with Emilie in it, and a
-   confidential OIDC client **Nextcloud** with PKCE, callback
-   `https://files.fultonhuffman.com/apps/user_oidc/code`, restricted to
-   `app-nextcloud`. Store its secret in Bitwarden as
-   `nextcloud-oidc-client-secret`. Then adopt the client and group in
-   [`opentofu/pocket-id`](../../../opentofu/pocket-id/README.md).
-4. Set `oidc.clientId` and the Bitwarden ID under `bitwarden-secret`, then
-   `enabled: true` and `longhorn-storage.enabled: true`.
+3. Store the Pocket ID client's secret in Bitwarden as
+   `nextcloud-oidc-client-secret` and set its Bitwarden ID under
+   `bitwarden-secret`. The client (`oidc.clientId`) and the `app-nextcloud`
+   group are in [`opentofu/pocket-id`](../../../opentofu/pocket-id/README.md).
+4. Set `enabled: true` and `longhorn-storage.enabled: true`.
 
 Enabling installs Nextcloud and mounts the drives, but nothing reaches it
 until the go-live step: the edge listener references the
