@@ -118,12 +118,16 @@ drives:
     users: { ben: ro }
     writer: home
     policy: backups
+  # Ben's Overleaf projects, backed up daily by
+  # kubernetes/apps/overleaf-ben-backup on gmktec, which home's Samba admits.
   - id: backups-ben-overleaf
     path: backups/ben/overleaf
     name: Overleaf
     diskGroup: primary
     owners: [ben]
     users: { ben: ro }
+    services:
+      - { site: home, login: overleafbenbackup, uid: 3006, access: rw }
     writer: home
     policy: backups
   - id: backups-ben-github
@@ -346,13 +350,17 @@ network-access:
       egress:
         - to: [kube-apiserver]
           ports: [6443]
-    # Each site admits its own proxy. University also accepts local CSI mounts. It
-    # makes no connections of its own; its guard reaches the API.
+    # Each site admits its own proxy and local CSI mounts. It makes no
+    # connections of its own; its guard reaches the API.
     samba-home:
       selector:
         app.kubernetes.io/name: family-storage-samba
         archive.homelab.io/site: home
       ingress:
+        # CIFS is mounted by kubelet's host-network CSI node plugin.
+        - from:
+            - entities: [host]
+          ports: [445]
         - from:
             - pods:
                 namespace: tailscale

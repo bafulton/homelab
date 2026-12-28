@@ -577,8 +577,9 @@ Each `services` entry gives a unique machine login one hidden SMB share
 is a read-only skeleton with no history. This lets Samba disconnect cleanly
 without extra privileges on the private drive. Both Samba and the container mount enforce read-only grants.
 Slurm uses `svc-slurmarchive` at university, and anticommute-backup uses
-`svc-anticommutebackup` there. The server accepts local host
-traffic because the SMB CSI node plugin mounts as the research host.
+`svc-anticommutebackup` there. overleaf-ben-backup uses
+`svc-overleafbenbackup` at home. Each site accepts local host traffic
+because the SMB CSI node plugin mounts as its node (research, gmktec).
 The network rule alone cannot identify an individual Slurm user.
 
 External Secrets generates one password per login with `CreatedOnce`.

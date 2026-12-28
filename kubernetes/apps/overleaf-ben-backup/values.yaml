@@ -1,0 +1,51 @@
+# Ben's Overleaf projects, cloned and refreshed daily in Backups / Overleaf
+# (family-storage drive backups-ben-overleaf). olcli lists the projects over
+# the account's session, and git fetches them with the account's Git token.
+# See charts/collector/README.md ("Overleaf").
+collector:
+  source: overleaf-ben
+  type: overleaf
+  overleaf:
+    credentialsSecret: overleaf-ben-credentials
+  storage:
+    # backups-ben-overleaf's home service login.
+    login: overleafbenbackup
+    # family-storage-samba-home's fixed ClusterIP.
+    address: 10.96.0.222
+    node: gmktec
+
+bitwarden-secret:
+  secrets:
+    - name: overleaf-ben-credentials
+      data:
+        # overleaf-ben-git-token: the Overleaf Git authentication token.
+        gitToken: "2d5519ec-a89d-4f53-8970-b52e003a6542"
+        # overleaf-ben-session: the overleaf_session2 cookie from
+        # `olcli auth --browser`. Daily runs keep it alive.
+        session: "47576819-3664-46b7-adba-b52e003abc3c"
+
+# The collector reaches only Overleaf's web app (listing) and git bridge.
+# Its SMB share is mounted by the node, which home's Samba admits.
+network-access:
+  workloads:
+    collect:
+      selector:
+        app.kubernetes.io/name: collector
+        app.kubernetes.io/instance: overleaf-ben-backup
+      egress:
+        - to:
+            - fqdns: [www.overleaf.com, git.overleaf.com]
+          ports: [443]
+
+signoz-alerts:
+  alerts:
+    - name: Overleaf Ben Backup Stale
+      description: No overleaf-ben-backup run has succeeded in 26 hours. The latest Job's run_done line names the problem (an expired session or Git token, or projects without a good fetch). See charts/collector/README.md ("Overleaf").
+      severity: warning
+      type: promql
+      query: 'time() - (max(kube_cronjob_status_last_successful_time{namespace="overleaf-ben-backup",cronjob="overleaf-ben-backup"}) or vector(0))'
+      op: ">"
+      threshold: 93600
+      # While the metric is missing, `or vector(0)` reads as never succeeded;
+      # the hold-down rides out scrape gaps.
+      for: 1h0m0s
