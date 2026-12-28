@@ -11,6 +11,7 @@ google.homelab.io/account: {{ .account.name }}
       "scope" $v.scope
       "excludes" ($v.excludes | default list)
       "removed" $v.removed
+      "exportFormats" $v.exportFormats
       "checkers" $v.checkers
       "transfers" $v.transfers
     | toPrettyJson }}

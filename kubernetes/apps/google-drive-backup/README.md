@@ -20,8 +20,9 @@ holds up another. The runner is [`files/drive.py`](files/drive.py), in the
 Everything in My Drive except the `Takeout` folder, which
 [google-takeout-backup](../google-takeout-backup/README.md) collects and
 empties. Google Docs, Sheets, Slides and Drawings are exported as `.docx`,
-`.xlsx`, `.pptx` and `.svg` (rclone's defaults). Files Google cannot export,
-such as Forms, Sites and My Maps, are skipped.
+`.ods`, `.pptx` and `.svg` (`exportFormats`). Sheets go to `.ods` so that an
+uploaded `.xlsx` with the same name as a Sheet is kept too. Files Google
+cannot export, such as Forms, Sites and My Maps, are skipped.
 
 Not copied: shortcuts, files shared with the account that are not in its My
 Drive, shared drives, and the Drive trash. Drive allows two files with the

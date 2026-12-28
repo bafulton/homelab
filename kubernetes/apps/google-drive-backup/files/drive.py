@@ -96,6 +96,7 @@ def rclone(cfg, command, *args):
            # files they point to are backed up by their owners.
            "--drive-skip-shortcuts",
            "--fast-list",
+           "--drive-export-formats", cfg["exportFormats"],
            "--partial-suffix", PARTIAL,
            "--modify-window", "2s",
            "--checkers", str(cfg["checkers"]),

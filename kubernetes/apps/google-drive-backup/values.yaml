@@ -35,6 +35,9 @@ scope: drive.readonly
 excludes: []
 # Files removed from Drive move to <removed>/<YYYY-MM-DD>/<path>.
 removed: Removed
+# What Google Docs, Sheets, Slides and Drawings export as. Sheets go to .ods
+# so an uploaded .xlsx beside a Sheet of the same name is kept too.
+exportFormats: docx,ods,pptx,svg
 checkers: 8
 transfers: 4
 
