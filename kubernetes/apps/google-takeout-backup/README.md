@@ -94,9 +94,14 @@ secret, to the Secret `google-takeout-backup-<name>-credentials` (keys
 
 ## Adding an account
 
-1. **Storage grant.** Add a `services` login with `access: rw` at the
-   account drive's writer site in `kubernetes/apps/family-storage/values.yaml`.
-   That site's Samba must admit node mounts (`entities: [host]`).
+1. **Drive and storage grant.** A person's main account has the drive
+   `backups-<person>-google-takeout`. Any other account adds its
+   organization: `backups-<person>-google-takeout-<org>`, with the account
+   named `<person>-<org>` here. Add the drive as family-storage's "Add,
+   retire or move a logical drive" describes, with a `services` login
+   (`access: rw`) at its writer site in
+   `kubernetes/apps/family-storage/values.yaml`. That site's Samba must admit
+   node mounts (`entities: [host]`).
 2. **Takeout.** Set up the schedule as above.
 3. **Credentials.** Authorize the account and add a
    `google-takeout-backup-<name>-credentials` entry to `bitwarden-secret`.
