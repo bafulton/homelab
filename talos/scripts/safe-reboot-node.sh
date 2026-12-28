@@ -61,12 +61,13 @@ jq -e --arg node "$NODE_NAME" '.metadata.name == $node and (.status.nodeInfo.boo
 BOOT_ID=$(jq -r '.status.nodeInfo.bootID' <<<"$NODE_JSON")
 # A home node is rebooted over its LAN address, read from the Node so a new
 # DHCP lease needs no edit. Remote nodes go over the tailnet.
-LAN_IP=$(jq -r '
-  if .metadata.labels["homelab.io/location"] == "local" then
-    [.status.addresses[]? | select(.type == "InternalIP") | .address |
-     select(test("^192\\.168\\.1\\.[0-9]+$"))] | first // ""
-  else "" end
-' <<<"$NODE_JSON")
+LAN_IP=""
+if jq -e '.metadata.labels["homelab.io/location"] == "local"' <<<"$NODE_JSON" >/dev/null; then
+  LAN=$(yq -r 'select(documentIndex == 0) | .machine.network.interfaces[0].addresses[0]' \
+    "$SCRIPT_DIR/../patches/nodes/beelink.yaml") || fail "Cannot read LAN network"
+  LAN_IP=$(jq -r '.status.addresses[]? | select(.type == "InternalIP") | .address' <<<"$NODE_JSON" |
+    python3 "$SCRIPT_DIR/network.py" local "$LAN") || fail "Cannot select LAN address"
+fi
 
 echo "=== Safe Reboot Procedure for $NODE_NAME ==="
 echo "Step 1/7: Cordoning node..."

@@ -18,8 +18,8 @@ collector:
   storage:
     # backups-emilie-anticommute's university service login.
     login: anticommutebackup
-    # family-storage-samba-university's fixed ClusterIP.
-    address: 10.96.0.223
+    # Pin the writer site. The default Samba alias points home.
+    address: family-storage-samba-university.family-storage.svc.cluster.local
     node: research
   paths:
     - name: home

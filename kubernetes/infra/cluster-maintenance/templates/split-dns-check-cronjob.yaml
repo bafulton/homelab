@@ -1,9 +1,5 @@
 {{- if .Values.splitDnsCheck.enabled }}
-# The split DNS zone (kubernetes/infra/coredns) names gateway tailnet
-# addresses by hand. Those stay put across restarts but change if a Tailscale
-# proxy is recreated, so this fails when any A record no longer points at a
-# current Tailscale LoadBalancer address, and the Split DNS Zone Stale alert
-# fires. Fix with scripts/update-ingress-dns.py.
+# Regenerate the zone with scripts/update-ingress-dns.py after proxy replacement.
 apiVersion: rbac.authorization.k8s.io/v1
 kind: ClusterRole
 metadata:
@@ -58,34 +54,17 @@ spec:
             - name: check
               image: "{{ .Values.image.repository }}:{{ .Values.image.tag }}"
               imagePullPolicy: {{ .Values.image.pullPolicy }}
+              env:
+                - name: TARGETS
+                  value: {{ .Files.Get "files/split-dns.json" | quote }}
               command:
                 - /bin/sh
                 - -c
                 - |
-                  set -eu
-                  current=$(kubectl get services -A -o json | jq -c '[.items[] |
-                    select(.spec.loadBalancerClass == "tailscale") |
-                    .status.loadBalancer.ingress[]?.ip // empty]')
-                  echo "current Tailscale LoadBalancer addresses: $current"
-                  stale=0
+                  {{- .Files.Get "files/split-dns-check.sh" | nindent 18 }}
                   {{- range .Values.splitDnsCheck.zones }}
-                  zone=$(kubectl -n {{ .namespace }} get configmap {{ .configMap }} -o json |
-                    jq -er --arg key {{ .key | quote }} '.data[$key]')
-                  records=$(printf '%s\n' "$zone" | awk '$3 == "IN" && $4 == "A" { print $1, $5 }')
-                  [ -n "$records" ] || { echo "{{ .key }}: no A records"; stale=1; }
-                  while read -r name address; do
-                    [ -n "$name" ] || continue
-                    if printf '%s' "$current" | jq -e --arg a "$address" 'index($a) != null' >/dev/null; then
-                      echo "ok    {{ .key }} $name $address"
-                    else
-                      echo "STALE {{ .key }} $name $address"
-                      stale=1
-                    fi
-                  done <<RECORDS
-                  $records
-                  RECORDS
+                  check_zone {{ .namespace | quote }} {{ .configMap | quote }} {{ .key | quote }}
                   {{- end }}
-                  exit "$stale"
               securityContext:
                 allowPrivilegeEscalation: false
                 readOnlyRootFilesystem: true

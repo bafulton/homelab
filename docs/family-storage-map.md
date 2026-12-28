@@ -105,8 +105,9 @@ one site through a hidden share, never the disks, guard credentials or a
 person's password. Network access is granted separately.
 
 Slurm is the research-local example. The research node's SMB CSI plugin mounts
-`svc-slurmarchive` from the university Samba Service (`10.96.0.223`), on the
-same machine as the university disk. Every Slurm researcher sees it as
+`svc-slurmarchive` from the university Samba Service
+(`family-storage-samba-university.family-storage.svc.cluster.local`) on
+the same machine as the university disk. Every Slurm researcher sees it as
 `/research/archive`, the same files as Finder's `Archive/Files`. It does not
 fall back to home. See the
 [Slurm README](../kubernetes/apps/slurm/README.md#storage).

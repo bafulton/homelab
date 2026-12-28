@@ -26,8 +26,8 @@ remote:
 storage:
   # The drive's `services` login. Its credential stays in family-storage.
   login: ""
-  # The fixed ClusterIP of family-storage-samba-<writer site>. A fixed address
-  # keeps the mount free of DNS, and an unavailable site never fails over.
+  # Use family-storage-samba-<writer site>.family-storage.svc.cluster.local
+  # or the site's fixed ClusterIP when mounting must work without DNS.
   address: ""
   # The node the site's Samba accepts host mounts from.
   node: ""
@@ -55,7 +55,7 @@ uid: 65534
 
 image:
   repository: ghcr.io/bafulton/collector
-  tag: "1.0.0"
+  tag: "1.1.0"
 
 resources:
   requests:
