@@ -83,7 +83,7 @@ Passwords are stored in Bitwarden and synced via External Secrets.
 ### Manual
 
 1. Finder → Go → Connect to Server (⌘K)
-2. Enter: `smb://192.168.1.201`
+2. Enter `smb://timemachine.local`
 3. Authenticate with your username/password
 4. Add to Time Machine in System Settings
 

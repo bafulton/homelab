@@ -73,8 +73,10 @@ grep '^-..x' .collector/manifests/home.txt  # files executable by their owner
    Pick the site the collector should run at: university (research) for
    sources reached from there, such as HPC clusters, home (gmktec) for
    the rest. Set `storage.node` to that site's node and `storage.address`
-   to its Samba Service's fixed ClusterIP, so the copy writes to the local
-   disk.
+   to the site-specific name, for example
+   `family-storage-samba-home.family-storage.svc.cluster.local`. Verify
+   the first mount on the writer node. A fixed ClusterIP is an option for
+   mounts that need to work without DNS.
 2. **Network path.** Allow the collector TCP 22 to the source in the app's
    `network-access` values: `fqdns: [<host>]` for a source on the internet,
    or the source's pods for one in this cluster, which then admit the

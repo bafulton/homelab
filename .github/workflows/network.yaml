@@ -1,0 +1,29 @@
+name: Network consistency
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  network:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-python@v7
+        with:
+          python-version: '3.15'
+      - name: Flag new IP addresses and CIDRs for review
+        env:
+          BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
+        run: |
+          if [[ "$BASE" =~ ^0+$ ]]; then BASE=$(git hash-object -t tree /dev/null); fi
+          python .github/scripts/review_addresses.py "$BASE"
+      - run: python -m pip install 'PyYAML==6.0.3'
+      - run: python -m unittest discover -s .github/scripts -p 'test_network.py' -v
+      - run: python .github/scripts/check_network.py

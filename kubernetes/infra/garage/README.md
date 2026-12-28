@@ -140,7 +140,7 @@ kubectl get pods -n garage
 kubectl logs -n garage job/garage-configure
 
 # Disk usage on the USB disk
-talosctl -n 192.168.1.84 ls -lr /var/mnt/usb/garage | tail -1
+talosctl -n rpi5.catfish-mountain.ts.net ls -lr /var/mnt/usb/garage | tail -1
 
 # Backups that actually landed
 kubectl get backups.longhorn.io -n longhorn
@@ -173,7 +173,7 @@ A rename of the release or a change in `replicaCount` changes the PVC names; the
 `hostPath.type: Directory` means the USB disk must be mounted on rpi5:
 
 ```bash
-talosctl -n 192.168.1.84 get mountstatus | grep /var/mnt/usb
+talosctl -n rpi5.catfish-mountain.ts.net get mountstatus | grep /var/mnt/usb
 ```
 
 If that is empty, the USB disk is not attached. Reattach it, then re-run the

@@ -22,6 +22,9 @@ def fail():
 if name == "sleep":
     sys.exit(0)
 if name == "yq":
+    if args[-1].endswith("beelink.yaml"):
+        out("192.168.1.50/24")
+        sys.exit(0)
     out({"endpoint":"https://beelink.catfish-mountain.ts.net:6443",
          "nodes":[{"name":"beelink"}]})
     sys.exit(0)

@@ -28,7 +28,7 @@ and the `EthernetConfig` document turning off TSO/GSO with 4096-entry rings.
 Investigate only on link-down events, or stalls while the link is idle:
 
 ```bash
-talosctl -n 192.168.1.84 dmesg | grep -iE "tx stall|link (up|down)"
+talosctl -n rpi5.catfish-mountain.ts.net dmesg | grep -iE "tx stall|link (up|down)"
 ```
 
 ## Keep the USB disk attached

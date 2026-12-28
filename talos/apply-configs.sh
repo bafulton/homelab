@@ -18,6 +18,7 @@ log()  { printf "\n==> %s\n" "$*"; }
 err()  { printf "\n[error] %s\n" "$*" >&2; exit 1; }
 
 check_dependencies() {
+  command -v python3 >/dev/null || err "python3 is required for subnet discovery"
   if ! command -v talosctl >/dev/null 2>&1; then
     err "talosctl is required but not installed. See: https://www.talos.dev/latest/introduction/getting-started/#talosctl"
   fi
@@ -68,20 +69,18 @@ detect_subnet() {
   if command -v ip >/dev/null 2>&1; then
     # Linux
     local iface
-    iface=$(ip route | grep default | awk '{print $5}' | head -1)
+    iface=$(ip route | awk '/^default / && !seen++ {print $5}')
     if [[ -n "$iface" ]]; then
-      subnet=$(ip -o -f inet addr show "$iface" | awk '{print $4}' | head -1)
+      subnet=$(ip -o -f inet addr show "$iface" | awk '!seen++ {print $4}')
     fi
   elif command -v route >/dev/null 2>&1; then
     # macOS
     local iface
-    iface=$(route -n get default 2>/dev/null | grep interface | awk '{print $2}')
+    iface=$(route -n get default 2>/dev/null | awk '/interface:/ {print $2}') || iface=""
     if [[ -n "$iface" ]]; then
-      local ip_addr
-      ip_addr=$(ifconfig "$iface" | grep 'inet ' | awk '{print $2}')
-      if [[ -n "$ip_addr" ]]; then
-        # Assume /24 subnet
-        subnet="${ip_addr%.*}.0/24"
+      local ip_addr mask
+      if read -r ip_addr mask < <(ifconfig "$iface" | awk '$1 == "inet" && !seen++ {print $2, $4}'); then
+        subnet=$(python3 "$SCRIPT_DIR/scripts/network.py" subnet "$ip_addr" "$mask") || subnet=""
       fi
     fi
   fi
@@ -100,15 +99,12 @@ detect_subnet() {
     fi
   fi
 
-  SUBNET="$subnet"
+  SUBNET=$(python3 "$SCRIPT_DIR/scripts/network.py" subnet "$subnet") || err "Invalid subnet"
 }
 
 scan_for_nodes() {
   log "Scanning for Talos nodes on ${SUBNET}"
   printf "This may take a minute...\n\n"
-
-  # Extract base IP from subnet (e.g., 192.168.1.0/24 -> 192.168.1)
-  local base_ip="${SUBNET%.*}"
 
   FOUND_NODES=()
   FOUND_MACS=()
@@ -122,10 +118,8 @@ scan_for_nodes() {
     timeout_cmd="gtimeout 3"
   fi
 
-  # Scan common DHCP range (adjust if needed)
-  for i in {1..254}; do
-    local ip="${base_ip}.${i}"
-
+  local ip
+  while IFS= read -r ip; do
     # Show progress (use fixed width to avoid visual artifacts)
     printf "\r  Scanning %-15s                        " "$ip"
 
@@ -164,7 +158,7 @@ scan_for_nodes() {
 
       printf "  Found: %s | MAC: %s | Disks: %s\n" "$ip" "${mac:-unknown}" "${disk_summary:-unknown}"
     fi
-  done
+  done < <(python3 "$SCRIPT_DIR/scripts/network.py" hosts "$SUBNET")
 
   # Clear the progress line
   printf "\r                                        \r"

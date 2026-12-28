@@ -18,6 +18,11 @@ private A records only. Keep the default pointed at a single site and
 coordinate a change with writers after checking replication. DNS changes
 do not move an open SMB session.
 
+The hourly split DNS check and the generator share [the proxy mapping](../cluster-maintenance/files/split-dns.json).
+Update that mapping when adding names or moving a name to another proxy.
+The check compares the deployed zone against the tagged Services, including
+missing, duplicate, unexpected and misdirected A records.
+
 Run `./scripts/update-ingress-dns.py --check` from the repository root to verify
 that the committed records match the current Tailscale Service addresses. When a
 proxy identity changes, regenerate the values with the helper, review the diff,

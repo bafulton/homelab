@@ -154,6 +154,13 @@ service:
 
 See `charts/README.md` ("mDNS Advertisement") and `kubernetes/infra/mdns-advertiser/README.md` for every annotation, including TXT records.
 
+### IP addresses and service discovery
+
+- Use Kubernetes Service DNS for in-cluster clients, MagicDNS for routine tailnet access and mDNS for LAN clients that support it. Pin storage writers to the site-specific Service name.
+- Discover assigned addresses from Service or Node status or infrastructure outputs. Avoid embedding pod IPs, DHCP leases or assigned tailnet addresses in clients.
+- Numeric addresses belong in allocations, routing and policy, bootstrap, local listeners, protocol endpoints and recovery paths. Explain any DNS-independent client and the failure it must survive.
+- When an address crosses chart or workspace boundaries, derive it from its owner or extend `.github/scripts/check_network.py` to verify agreement. The Network consistency workflow warns on new IP literals and CIDRs, including examples and tests. Review each warning. Inconsistent configuration fails CI.
+
 ### Network Access
 
 Every new workload declares who may reach it and what it may reach with the `network-access` shared chart. The gateway path comes from the route's `backends` (above), and shared charts such as oauth2-proxy ship their own workloads' policies. Rules are allow-only. Default deny and DNS come from the cluster-wide baseline, so never declare DNS and never add a deny or a blanket same-namespace rule. Egress rules always list their ports, and the chart rejects port 53 there.
