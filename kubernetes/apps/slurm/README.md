@@ -299,7 +299,7 @@ Paths are the same in the login and compute pods:
 **Archive access.** All Slurm researchers (GID 2000), including new members,
 can read, change and delete files in Emilie's Archive. Review that grant
 before onboarding another person. The same path is mounted on login and
-in every GPU worker. It corresponds to Finder's `Archive/Files`. Use scratch
+in every GPU worker. It corresponds to Finder's `Archive/Archive`. Use scratch
 for high-IO jobs and copy finished datasets to the archive. Deletions
 replicate. The two Samba servers do not coordinate file locks.
 

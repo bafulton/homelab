@@ -74,8 +74,8 @@ smb://storage-home.catfish-mountain.com       → home
 smb://storage-university.catfish-mountain.com → university
 
 Archive/                      emilie
-├── Files/                    archive
-└── Earlier Versions/Files/
+├── Archive/                  archive
+└── Earlier Versions/Archive/
 
 
 Backups/                      each person sees only their own drives
@@ -108,7 +108,7 @@ Slurm is the research-local example. The research node's SMB CSI plugin mounts
 `svc-slurmarchive` from the university Samba Service
 (`family-storage-samba-university.family-storage.svc.cluster.local`) on
 the same machine as the university disk. Every Slurm researcher sees it as
-`/research/archive`, the same files as Finder's `Archive/Files`. It does not
+`/research/archive`, the same files as Finder's `Archive/Archive`. It does not
 fall back to home. See the
 [Slurm README](../kubernetes/apps/slurm/README.md#storage).
 

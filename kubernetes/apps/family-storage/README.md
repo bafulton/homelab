@@ -501,8 +501,8 @@ his own GitHub, Google and Overleaf mounts.
 
 ```text
 Archive/
-├── Files/
-└── Earlier Versions/Files/
+├── Archive/
+└── Earlier Versions/Archive/
 
 Backups/
 ├── Anticommute/
