@@ -18,6 +18,13 @@ accounts:
     # The day Overleaf shows the Git token expiring (YYYY-MM-DD). Runs fail
     # from 14 days before, which raises the stale alert in time to replace it.
     gitTokenExpires: "2027-12-27"
+  - name: emilie
+    storage:
+      # backups-emilie-overleaf's home service login (family-storage).
+      login: overleafemiliebackup
+      address: family-storage-samba-home.family-storage.svc.cluster.local
+      node: gmktec
+    gitTokenExpires: ""
 
 # Daily, at a quiet hour.
 schedule: "30 3 * * *"
@@ -69,6 +76,12 @@ bitwarden-secret:
         # overleaf-ben-session: the overleaf_session2 cookie from
         # `olcli auth --browser`. Daily runs keep it alive.
         session: "47576819-3664-46b7-adba-b52e003abc3c"
+    - name: overleaf-backup-emilie-credentials
+      data:
+        # overleaf-emilie-git-token
+        gitToken: "1a279c40-9ea3-4635-b141-b52e00d8217d"
+        # overleaf-emilie-session
+        session: "e739d92e-f3a8-4ff8-935e-b52e00d8579a"
 
 # Every account's collector reaches only Overleaf's web app (listing) and git
 # bridge. Its SMB share is mounted by the node, which the site's Samba admits.

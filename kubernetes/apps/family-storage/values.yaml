@@ -79,6 +79,8 @@ drives:
     diskGroup: primary
     owners: [emilie]
     users: { emilie: ro }
+    services:
+      - { site: home, login: overleafemiliebackup, uid: 3007, access: rw }
     writer: home
     policy: backups
   - id: backups-emilie-zotero
