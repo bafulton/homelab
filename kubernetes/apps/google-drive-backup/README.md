@@ -74,8 +74,8 @@ rclone authorize drive "<client id>" "<client secret>" --drive-scope drive.reado
 ```
 
 Store the JSON it prints (`{"access_token":...}`) in Bitwarden as
-`google-drive-<name>-token`, beside the client's `google-backup-client-id`
-and `google-backup-client-secret`, and map all three to the Secret
+"Google Drive Token (<Person>)", beside the client's "Google Backup App
+Client ID" and "Google Backup App Client Secret", and map all three to the Secret
 `google-drive-backup-<name>-credentials` (keys `clientId`, `clientSecret`,
 `token`) in `bitwarden-secret`. The refresh token lasts until it is revoked:
 removing the app's access in the Google account, or six months without use.
