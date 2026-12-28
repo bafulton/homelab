@@ -55,7 +55,7 @@ uid: 65534
 
 image:
   repository: ghcr.io/bafulton/collector
-  tag: "1.0.0"
+  tag: "1.1.0"
 
 resources:
   requests:
