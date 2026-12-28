@@ -130,6 +130,15 @@ directory paths, as initialized on disk, that the pod mounts).
 
 {{/* The guard's volumes. Input: the site name; consumers add the data claim. */}}
 {{- define "family-storage.guardVolumes" -}}
+{{- include "family-storage.guardVolumesFor" (dict "site" . "writable" false) }}
+{{- end -}}
+
+{{/* The same, with the drive volume writable, for the one pod that writes
+the drive's top level. The guard's own mount stays read-only. A pod claims
+the drive in exactly one volume: two volumes of one claim with different
+readOnly settings are set up as one by the kubelet, which can then present
+the writable one read-only. Input: dict of site and writable. */}}
+{{- define "family-storage.guardVolumesFor" -}}
 - name: archive-guard-script
   configMap:
     name: family-storage-guard-script
@@ -139,8 +148,10 @@ directory paths, as initialized on disk, that the pod mounts).
     sizeLimit: 1Mi
 - name: archive-drive
   persistentVolumeClaim:
-    claimName: {{ include "family-storage.driveClaim" . }}
+    claimName: {{ include "family-storage.driveClaim" .site }}
+    {{- if not .writable }}
     readOnly: true
+    {{- end }}
 {{- end -}}
 
 {{- define "family-storage.guardToken" -}}

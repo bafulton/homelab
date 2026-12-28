@@ -100,7 +100,7 @@ spec:
             - { name: snapshots-script, mountPath: /snapshots, readOnly: true }
             - { name: snapshots-config, mountPath: /etc/archive-snapshots, readOnly: true }
             - { name: archive-guard-script, mountPath: /guard, readOnly: true }
-            - { name: archive-drive-maintenance, mountPath: /archive/drive }
+            - { name: archive-drive, mountPath: /archive/drive }
             - { name: tmp, mountPath: /tmp }
             - { name: metrics, mountPath: /metrics }
         - name: metrics
@@ -131,12 +131,10 @@ spec:
         {{- include "family-storage.guardToken" . | nindent 8 }}
         - name: metrics
           emptyDir: { medium: Memory, sizeLimit: 1Mi }
-        {{- include "family-storage.guardVolumes" $name | nindent 8 }}
         # The drive's top level, writable: snapshots/ and maintenance/ are
-        # outside data/. Only this container mounts it so.
-        - name: archive-drive-maintenance
-          persistentVolumeClaim:
-            claimName: {{ include "family-storage.driveClaim" $name }}
+        # outside data/. Only the snapshots container mounts it writable;
+        # the guard's mount of the same volume is read-only.
+        {{- include "family-storage.guardVolumesFor" (dict "site" $name "writable" true) | nindent 8 }}
         - name: snapshots-script
           configMap:
             name: family-storage-snapshots
