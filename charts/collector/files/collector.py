@@ -24,6 +24,10 @@ CONTROL = ".collector"
 # Work in progress. family-storage hides it from people, Syncthing ignores
 # it and the snapshot runner strips it, at any depth.
 STAGING = ".staging"
+# rsync writes each file here before moving it into place, so a run that
+# dies mid-file leaves nothing in the mirror. Cleared at the start of a run;
+# runs never overlap.
+TEMP = os.path.join(STORAGE, STAGING, "rsync-tmp")
 # rsync: some source files vanished during the transfer. Normal for a tree
 # that is in use; the next run copies whatever replaced them.
 VANISHED = 24
@@ -165,7 +169,7 @@ def back_up(cfg, path, day):
     # where the next run resumes it. Symlinks are not copied (the share
     # cannot hold them); the manifest records them.
     code, out, err = rsync("--recursive", "--times", "--itemize-changes",
-                           f"--partial-dir={STAGING}/rsync-partial",
+                           f"--partial-dir={STAGING}/rsync-partial", f"--temp-dir={TEMP}",
                            *filter_args(cfg, path), source(cfg, path), mirror + "/")
     copied = sum(1 for line in out.splitlines() if line.startswith(">f"))
     if code == 255:
@@ -192,6 +196,8 @@ def main():
     with open(CONFIG) as f:
         cfg = json.load(f)
     prepare_ssh()
+    shutil.rmtree(TEMP, ignore_errors=True)
+    os.makedirs(TEMP, exist_ok=True)
     now = datetime.datetime.now(datetime.timezone.utc)
     day = now.strftime("%Y-%m-%d")
     status_path = os.path.join(STORAGE, CONTROL, "status.json")

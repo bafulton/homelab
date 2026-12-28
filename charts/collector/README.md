@@ -22,9 +22,10 @@ once. For each path it:
    path stops there (`source_empty`): that is a filesystem that is not
    mounted, and the mirror stays as it is.
 2. Copies new and changed files into the path's folder with
-   `rsync --recursive --times`. Nothing in the mirror is deleted. A transfer
-   that stops part-way leaves its partial file in `.staging/rsync-partial`
-   beside it, and the next run resumes it.
+   `rsync --recursive --times`. Nothing in the mirror is deleted. Each file is
+   written in `.staging/rsync-tmp` at the drive root and moved into place
+   once complete. A transfer that stops part-way leaves its partial file in
+   `.staging/rsync-partial` beside it, and the next run resumes it.
 3. Lists the whole source tree (`rsync --list-only`) and saves it as
    `.collector/manifests/<path>.txt`: every file, directory and symlink with
    its mode, size and time, and each symlink's target.
