@@ -29,11 +29,18 @@ jobs:
 
       - name: Generate Diff
         run: |
+          # Avoid ECR Public's shared pull limit on hosted runners. Keep the chart's Redis tag.
+          cat > preview-values.yaml <<'EOF'
+          redis:
+            image:
+              repository: mirror.gcr.io/library/redis
+          EOF
           docker run \
             --network=host \
             -v /var/run/docker.sock:/var/run/docker.sock \
             -v $(pwd)/main:/base-branch \
             -v $(pwd)/pull-request:/target-branch \
+            -v "$PWD/preview-values.yaml:/argocd-config/values.yaml:ro" \
             -v $(pwd)/output:/output \
             -e TARGET_BRANCH=refs/pull/${{ github.event.number }}/merge \
             -e REPO=${{ github.repository }} \
