@@ -144,6 +144,7 @@ spec:
             - { name: config, mountPath: /etc/samba/smb.conf, subPath: smb.conf, readOnly: true }
             - { name: config, mountPath: /etc/passwd, subPath: passwd, readOnly: true }
             - { name: config, mountPath: /etc/group, subPath: group, readOnly: true }
+            - { name: dfree, mountPath: /etc/samba/dfree, subPath: dfree, readOnly: true }
             - { name: samba-state, mountPath: /var/lib/samba }
             - { name: samba-cache, mountPath: /var/cache/samba }
             - { name: samba-run, mountPath: /run/samba }
@@ -172,6 +173,12 @@ spec:
         - name: config
           configMap:
             name: family-storage-samba-{{ $name }}
+        # Samba runs the free-space script directly, so it needs its own mode.
+        - name: dfree
+          configMap:
+            name: family-storage-samba-{{ $name }}
+            items:
+              - { key: dfree, path: dfree, mode: 0555 }
         - name: accounts
           {{- if $hasService }}
           projected:

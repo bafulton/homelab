@@ -193,6 +193,9 @@ smb.conf: |
   # owner's, readable by the archive group.
   create mask = 0664
   directory mask = 0775
+  # Report the drive's space, not the in-memory share root's. A Mac checks
+  # a copy against the free space before it starts.
+  dfree command = /etc/samba/dfree
   log level = 1
   {{- range .shares }}
 
@@ -237,6 +240,19 @@ snapshot-dirs: |
   {{- end }}
   {{- end }}
   {{- end }}
+dfree: |
+  #!/bin/sh
+  # Samba's dfree command: total and free 1K blocks for the queried
+  # directory. Each share root is on the in-memory skeleton, so for a root
+  # it reports the first drive mounted beneath it. All of a site's folders
+  # are on that site's drive.
+  dir="${1:-.}"
+  for d in "$dir" "$dir"/*/; do
+    df -Pk "$d" 2>/dev/null | awk '
+      NR == 2 && $6 != "/srv" { print $2, $4; found = 1 }
+      END { exit !found }' && exit 0
+  done
+  df -Pk "$dir" | awk 'NR == 2 { print $2, $4 }'
 setup.sh: |
   # Runs before smbd, every start. It never writes to the drive.
   set -eu
