@@ -78,15 +78,16 @@ bitwarden-secret:
         # Google Drive Token (Emilie WFU)
         token: "a08d2f98-ef89-480b-913d-b52e015e4890"
 
-# docs.google.com serves exports of Docs, Sheets and Slides.
+# Exports of Docs, Sheets and Slides download from per-file hosts such as
+# doc-0k-0c-sheets.googleusercontent.com, which can't be listed, so the
+# collector reaches the internet on 443.
 network-access:
   workloads:
     collect:
       selector:
         app.kubernetes.io/name: google-drive-backup
       egress:
-        - to:
-            - fqdns: [oauth2.googleapis.com, www.googleapis.com, docs.google.com]
+        - to: [internet]
           ports: [443]
 
 signoz-alerts:
