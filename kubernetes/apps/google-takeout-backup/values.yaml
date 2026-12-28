@@ -20,7 +20,7 @@ schedule: "45 4 * * *"
 timeZone: America/New_York
 # A run stopped at the timeout resumes next time at the part it stopped in.
 timeoutSeconds: 79200
-suspend: true
+suspend: false
 
 # Deleting Takeout's parts from Drive needs the full drive scope.
 scope: drive

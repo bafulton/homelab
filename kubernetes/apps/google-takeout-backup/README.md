@@ -33,11 +33,11 @@ from Drive, not moved to the trash, once the export is unpacked.
 ## How a run works
 
 A run lists the Takeout folder in My Drive. Parts are named
-`takeout-<time>-<number>.tgz` (sometimes with a batch number before the part
-number), and one export's parts share the name before the part number. An
-export is unpacked once its parts are numbered 1 to n, none has changed for
-`settleHours`, and the previous daily run listed the same parts. Exports go
-oldest first.
+`takeout-<time>-<part>.tgz`, or `takeout-<time>-<batch>-<part>.tgz` when
+Takeout splits a large export into batches. Every part with the same time
+belongs to one export. An export is unpacked once its batches are numbered 1
+to m and each batch's parts 1 to n, none has changed for `settleHours`, and
+the previous daily run listed the same parts. Exports go oldest first.
 
 1. **Download.** Each part streams from Drive through `rclone cat` into
    `.staging` on the share, with no local copy. Every file in it is hashed
