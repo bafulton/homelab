@@ -78,16 +78,17 @@ successful run in 50 hours.
 ## Credentials
 
 The OAuth client is google-drive-backup's (see its README, "Credentials").
-This app's token needs the full `drive` scope, because it removes files that
+This app's token needs the full `drive` scope, because it deletes files that
 Takeout made:
 
 ```sh
 rclone authorize drive "<client id>" "<client secret>" --drive-scope drive
 ```
 
-Store the JSON it prints in Bitwarden and map it, with the client ID and
-secret, to the Secret `google-takeout-backup-<name>-credentials` (keys
-`clientId`, `clientSecret`, `token`) in `bitwarden-secret`.
+Store the JSON it prints in Bitwarden as `google-takeout-<name>-token` and
+map it, with `google-backup-client-id` and `google-backup-client-secret`, to
+the Secret `google-takeout-backup-<name>-credentials` (keys `clientId`,
+`clientSecret`, `token`) in `bitwarden-secret`.
 
 ## Adding an account
 
