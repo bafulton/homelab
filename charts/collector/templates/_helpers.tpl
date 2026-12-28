@@ -5,6 +5,22 @@ app.kubernetes.io/instance: {{ .Release.Name }}
 
 {{- define "collector.config" -}}
 {{- $v := .Values -}}
+{{- if eq $v.type "overleaf" -}}
+{{- $o := $v.overleaf -}}
+{{- dict
+      "source" (required "collector: set source" $v.source)
+      "gitUrl" $o.gitUrl
+      "webUrl" $o.webUrl
+      "gitTokenExpires" $o.gitTokenExpires
+      "includeArchived" $o.includeArchived
+      "pauseSeconds" $o.pauseSeconds
+      "throttleRetries" $o.throttleRetries
+      "throttleWaitSeconds" $o.throttleWaitSeconds
+      "staleAfterHours" $o.staleAfterHours
+    | toPrettyJson }}
+{{- else if ne $v.type "rsync" -}}
+{{- fail "collector: type must be rsync or overleaf" -}}
+{{- else -}}
 {{- if not $v.paths }}{{ fail "collector: list at least one path" }}{{ end -}}
 {{- range $v.paths }}
 {{- if not (and .name .remote .local) }}{{ fail "collector: every path needs name, remote and local" }}{{ end }}
@@ -16,4 +32,5 @@ app.kubernetes.io/instance: {{ .Release.Name }}
       "excludes" $v.excludes
       "removed" $v.removed
     | toPrettyJson }}
+{{- end -}}
 {{- end }}

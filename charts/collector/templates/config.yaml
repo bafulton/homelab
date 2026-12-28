@@ -5,10 +5,16 @@ metadata:
   labels:
     {{- include "collector.labels" . | nindent 4 }}
 data:
+  {{- if eq .Values.type "overleaf" }}
+  overleaf.py: |
+    {{- .Files.Get "files/overleaf.py" | nindent 4 }}
+  {{- else }}
   collector.py: |
     {{- .Files.Get "files/collector.py" | nindent 4 }}
+  {{- end }}
   config.json: |
     {{- include "collector.config" . | nindent 4 }}
+  {{- if eq .Values.type "rsync" }}
   # rsync runs `ssh -F /config/ssh_config remote rsync --server ...`. One
   # master connection carries every rsync of a run, so it authenticates once.
   ssh_config: |
@@ -32,3 +38,4 @@ data:
       ServerAliveCountMax 4
   known_hosts: |
     {{ .Values.remote.hostKeyAlias }} {{ required "collector: set remote.hostKey" .Values.remote.hostKey }}
+  {{- end }}

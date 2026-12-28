@@ -1,6 +1,10 @@
 # The source's name, as the logs and alerts call it, e.g. a cluster name.
 source: ""
 
+# What is backed up: `rsync`, a host's directories over SSH (remote, paths),
+# or `overleaf`, one Overleaf account's projects (overleaf). See README.md.
+type: rsync
+
 # Daily by default, at a quiet hour for the source.
 schedule: "0 3 * * *"
 timeZone: America/New_York
@@ -10,8 +14,8 @@ timeoutSeconds: 21600
 # Pause: no new runs start. A run in progress finishes.
 suspend: false
 
-# The source host, reached over SSH as the account whose files are backed
-# up. See README.md ("Connecting a source").
+# rsync: the source host, reached over SSH as the account whose files are
+# backed up. See README.md ("Connecting a source").
 remote:
   host: ""
   port: 22
@@ -34,7 +38,7 @@ storage:
   # The share's capacity is binding metadata only.
   size: 3600Gi
 
-# Each path is one source directory (`remote`, absolute or relative to the
+# rsync: each path is one source directory (`remote`, absolute or relative to the
 # login's home) mirrored into a folder of the drive (`local`).
 paths: []
 #  - name: home
@@ -42,12 +46,34 @@ paths: []
 #    local: home
 #    exclude: ["*.tmp"]
 
-# Excluded from every path, as rsync filter patterns.
+# rsync: excluded from every path, as rsync filter patterns.
 excludes: []
 
-# The drive folder that keeps files removed from the source, by date:
+# rsync: the drive folder that keeps files removed from the source, by date:
 # <removed>/<YYYY-MM-DD>/<local>/<path>. Nothing removes them automatically.
 removed: Removed
+
+# overleaf: one account's projects. See README.md ("Overleaf").
+overleaf:
+  # A Secret in the release's namespace with the account's Git token
+  # (`gitToken`) and olcli session cookie (`session`).
+  credentialsSecret: ""
+  # The day the Git token expires (YYYY-MM-DD). Runs fail from 14 days
+  # before, which raises the stale alert in time to replace it.
+  gitTokenExpires: ""
+  # Also back up archived and trashed projects. Needs an olcli with
+  # `list --include-archived --include-trashed`.
+  includeArchived: false
+  # Seconds between requests to Overleaf, and how a throttled project is
+  # retried: up to throttleRetries more times, waiting throttleWaitSeconds
+  # times the attempt number. See README.md ("Rate limits").
+  pauseSeconds: 5
+  throttleRetries: 3
+  throttleWaitSeconds: 60
+  # A project without a good fetch for this long fails the run.
+  staleAfterHours: 72
+  gitUrl: https://git.overleaf.com
+  webUrl: https://www.overleaf.com
 
 # The pod's user: nobody in the image, since ssh needs a passwd entry. It
 # owns the files the SMB mount presents.
@@ -55,7 +81,7 @@ uid: 65534
 
 image:
   repository: ghcr.io/bafulton/collector
-  tag: "1.0.0"
+  tag: "1.1.0"
 
 resources:
   requests:

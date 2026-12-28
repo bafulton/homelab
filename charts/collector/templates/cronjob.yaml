@@ -34,7 +34,7 @@ spec:
           containers:
             - name: collect
               image: "{{ .Values.image.repository }}:{{ .Values.image.tag }}"
-              args: ["/config/collector.py"]
+              args: [{{ eq .Values.type "overleaf" | ternary "/config/overleaf.py" "/config/collector.py" | quote }}]
               env:
                 - name: HOME
                   value: /tmp
@@ -49,9 +49,15 @@ spec:
                 - name: config
                   mountPath: /config
                   readOnly: true
+                {{- if eq .Values.type "overleaf" }}
+                - name: overleaf
+                  mountPath: /secrets/overleaf
+                  readOnly: true
+                {{- else }}
                 - name: ssh-key
                   mountPath: /secrets/ssh
                   readOnly: true
+                {{- end }}
                 - name: storage
                   mountPath: /storage
                   subPath: Files
@@ -61,6 +67,13 @@ spec:
             - name: config
               configMap:
                 name: {{ .Release.Name }}
+            {{- if eq .Values.type "overleaf" }}
+            # The account's Git token and session cookie, read by the runner.
+            - name: overleaf
+              secret:
+                secretName: {{ required "collector: set overleaf.credentialsSecret" .Values.overleaf.credentialsSecret }}
+                defaultMode: 0444
+            {{- else }}
             # World-readable inside the pod, which has no other process; the
             # runner copies the key to a private file for ssh. fsGroup would
             # make it group-readable instead, but would also have the kubelet
@@ -72,6 +85,7 @@ spec:
                 items:
                   - key: privateKey
                     path: privateKey
+            {{- end }}
             - name: storage
               persistentVolumeClaim:
                 claimName: {{ .Release.Name }}-storage

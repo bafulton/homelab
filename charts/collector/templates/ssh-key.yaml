@@ -1,3 +1,4 @@
+{{- if eq .Values.type "rsync" }}
 {{- /* The login key, generated once and kept across reconciliation. Its
 public half goes into the cluster's authorized_keys (README.md). */ -}}
 apiVersion: generators.external-secrets.io/v1alpha1
@@ -22,3 +23,4 @@ spec:
           apiVersion: generators.external-secrets.io/v1alpha1
           kind: SSHKey
           name: {{ .Release.Name }}-ssh
+{{- end }}
