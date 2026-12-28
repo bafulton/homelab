@@ -1,0 +1,15 @@
+apiVersion: v2
+name: google-takeout-backup
+description: Google Takeout exports of Google accounts, unpacked into their family-storage Backups drives
+type: application
+version: 1.0.0
+dependencies:
+  - name: bitwarden-secret
+    version: 1.0.0
+    repository: file://../../../charts/bitwarden-secret
+  - name: network-access
+    version: 1.0.0
+    repository: file://../../../charts/network-access
+  - name: signoz-alerts
+    version: 1.0.0
+    repository: file://../../../charts/signoz-alerts
