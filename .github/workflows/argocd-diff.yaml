@@ -29,20 +29,18 @@ jobs:
 
       - name: Generate Diff
         run: |
-          # Capture scheduling and image pull failures before preview deletes Kind.
-          (
-            until node=$(docker ps --format '{{.Names}}' | grep 'control-plane$' | head -1) && [[ -n "$node" ]]; do sleep 2; done
-            until docker exec "$node" kubectl --kubeconfig /etc/kubernetes/admin.conf \
-              -n argocd get events --watch; do
-              docker inspect "$node" >/dev/null 2>&1 || break
-              sleep 3
-            done
-          ) &
+          # Avoid ECR Public's shared pull limit on hosted runners. Keep the chart's Redis tag.
+          cat > preview-values.yaml <<'EOF'
+          redis:
+            image:
+              repository: mirror.gcr.io/library/redis
+          EOF
           docker run \
             --network=host \
             -v /var/run/docker.sock:/var/run/docker.sock \
             -v $(pwd)/main:/base-branch \
             -v $(pwd)/pull-request:/target-branch \
+            -v "$PWD/preview-values.yaml:/argocd-config/values.yaml:ro" \
             -v $(pwd)/output:/output \
             -e TARGET_BRANCH=refs/pull/${{ github.event.number }}/merge \
             -e REPO=${{ github.repository }} \
