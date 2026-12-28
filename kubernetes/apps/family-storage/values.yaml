@@ -268,7 +268,7 @@ samba:
   # Presentation only. Each user sees their own granted drives.
   shares:
     Archive:
-      - { drive: archive, as: Archive }
+      - { drive: archive }
     Backups:
       - { drive: backups-emilie-anticommute }
       - { drive: backups-emilie-github }
