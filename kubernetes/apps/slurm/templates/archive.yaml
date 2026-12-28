@@ -38,9 +38,8 @@ spec:
     driver: smb.csi.k8s.io
     volumeHandle: slurm-archive-files-university
     volumeAttributes:
-      # Fixed ClusterIP for family-storage-samba-university. Avoid a DNS
-      # dependency when the research node is disconnected from home.
-      source: "//10.96.0.223/svc-slurmarchive"
+      # Always select the university site, even if the default alias changes.
+      source: "//family-storage-samba-university.family-storage.svc.cluster.local/svc-slurmarchive"
     nodeStageSecretRef:
       name: family-storage-smb-slurmarchive
       namespace: family-storage
