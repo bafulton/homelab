@@ -1,6 +1,7 @@
 {{/* The reconciliation's input (files/reconcile.php). */}}
 {{- define "nextcloud-homelab.desired" -}}
 {{- $people := list }}
+{{- if .Values.smb.enabled }}
 {{- range .Values.people }}
 {{- if not (regexMatch "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$" .uid) }}
 {{- fail (printf "nextcloud: people.%s.uid must be a Pocket ID user ID" .name) }}
@@ -13,6 +14,7 @@
 {{- $mounts = append $mounts (dict "path" .path "login" .login "readOnly" (.readOnly | default false)) }}
 {{- end }}
 {{- $people = append $people (dict "uid" .uid "mounts" $mounts) }}
+{{- end }}
 {{- end }}
 {{- $oidc := dict
   "identifier" .Values.oidc.identifier
