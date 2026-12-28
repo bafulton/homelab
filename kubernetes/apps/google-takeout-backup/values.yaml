@@ -1,58 +1,38 @@
 # Each Google account's scheduled Takeout exports, unpacked into its
-# Backups / Google Takeout drive and then moved to the Drive trash. Takeout
-# delivers them to Drive as .tgz parts. See README.md.
+# Backups / Google Takeout drive and then deleted from Drive. See README.md.
 
-# Each account is its own CronJob (google-takeout-backup-<name>) with its own
-# drive mount and credentials Secret (google-takeout-backup-<name>-credentials,
-# keys clientId, clientSecret and token), so one account's failure never
-# holds up another.
+# One CronJob per account (google-takeout-backup-<name>), each with its own
+# credentials Secret, google-takeout-backup-<name>-credentials.
 accounts:
   - name: ben
     storage:
-      # backups-ben-google-takeout's home service login (family-storage).
       login: googletakeoutbenbackup
-      # The site's own Samba Service, never the default alias, so an
-      # unavailable site never fails over.
       address: family-storage-samba-home.family-storage.svc.cluster.local
-      # The node the site's Samba accepts host mounts from.
       node: gmktec
   - name: emilie
     storage:
-      # backups-emilie-google-takeout's home service login (family-storage).
       login: googletakeoutemiliebackup
       address: family-storage-samba-home.family-storage.svc.cluster.local
       node: gmktec
 
-# Daily, at a quiet hour. Most runs only list the Takeout folder.
+# Daily. Most runs only list the Takeout folder.
 schedule: "45 4 * * *"
 timeZone: America/New_York
-# A run that takes longer is stopped and counts as failed. Every part it
-# finished stays, and the next run resumes at the part it stopped in.
+# A run stopped at the timeout resumes next time at the part it stopped in.
 timeoutSeconds: 79200
-# Pause: no new runs start. A run in progress finishes.
 suspend: false
 
-# The token's OAuth scope. Removing the parts from Drive needs full Drive
-# access: Takeout, not this app, created them.
+# Deleting Takeout's parts from Drive needs the full drive scope.
 scope: drive
-# The My Drive folder Takeout delivers to.
 folder: Takeout
-# Move unpacked parts to the Drive trash, which Google empties after 30
-# days, rather than deleting them outright. Trashed parts still count
-# against the account's storage until then.
-useTrash: true
 # An export is unpacked once no part has changed for this long and two
 # daily runs have listed the same parts.
 settleHours: 6
-# Runs fail once the newest unpacked export is older than this. Takeout's
-# schedule exports every 2 months, for a year at a time.
-maxExportAgeDays: 70
+# Runs fail once the newest export is older than this. Takeout exports
+# monthly.
+maxExportAgeDays: 40
 
-# The share's capacity is binding metadata only.
 storageSize: 3600Gi
-
-# The pod's user: nobody in the image. It owns the files the SMB mount
-# presents.
 uid: 65534
 
 image:
@@ -71,12 +51,10 @@ bitwarden-secret:
   secrets:
     - name: google-takeout-backup-ben-credentials
       data:
-        # google-backup-client-id and google-backup-client-secret: the
-        # household's Google OAuth client, shared with google-drive-backup.
+        # google-backup-client-id, google-backup-client-secret
         clientId: "TODO-bitwarden-id"
         clientSecret: "TODO-bitwarden-id"
-        # google-takeout-ben-token: the account's drive-scope token from
-        # `rclone authorize` (README, Credentials).
+        # google-takeout-ben-token
         token: "TODO-bitwarden-id"
     - name: google-takeout-backup-emilie-credentials
       data:
@@ -85,9 +63,6 @@ bitwarden-secret:
         # google-takeout-emilie-token
         token: "TODO-bitwarden-id"
 
-# Every account's collector reaches only Google's token endpoint and the
-# Drive API (listing, downloads and trashing parts). Its SMB share is
-# mounted by the node, which the site's Samba admits.
 network-access:
   workloads:
     collect:
@@ -101,14 +76,13 @@ network-access:
 signoz-alerts:
   alerts:
     - name: Google Takeout Backup Stale
-      description: A google-takeout-backup account has had no successful run in 50 hours. Runs fail when no new export has arrived in 70 days, when an export cannot be unpacked, or when the token is refused; the latest Job's run_done line names the problem. See kubernetes/apps/google-takeout-backup/README.md.
+      description: A google-takeout-backup account has had no successful run in 50 hours. Runs fail when no new export has arrived in 40 days, when an export cannot be unpacked, or when the token is refused; the latest Job's run_done line names the problem. See kubernetes/apps/google-takeout-backup/README.md.
       severity: warning
       type: promql
-      # Per account. An account that has never succeeded counts from its
-      # CronJob's creation. A run unpacking a large export can take most of
-      # a day, so the threshold covers two daily runs.
+      # An account that has never succeeded counts from its CronJob's
+      # creation. A large export can take most of a day, so the threshold
+      # covers two daily runs.
       query: 'time() - max by (cronjob) (kube_cronjob_status_last_successful_time{namespace="google-takeout-backup"} or kube_cronjob_created{namespace="google-takeout-backup"})'
       op: ">"
       threshold: 180000
-      # The hold-down rides out scrape gaps.
       for: 1h0m0s

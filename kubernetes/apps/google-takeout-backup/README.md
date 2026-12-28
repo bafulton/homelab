@@ -6,9 +6,8 @@ read-only for people in Finder as Backups / Google Takeout:
 
 ```
 Takeout/                  the latest export, unpacked (Google Photos, Mail, ...)
-Removed/<date>/           files a newer export no longer had
 Exports.csv               every export unpacked: when it was made, its parts
-                          and size, files written, files moved to Removed
+                          and size, files changed and deleted
 ```
 
 Each account in `accounts` is its own CronJob, `google-takeout-backup-<name>`,
@@ -24,12 +23,12 @@ In [Takeout](https://takeout.google.com), signed in as the account:
   [google-drive-backup](../google-drive-backup/README.md) mirrors hourly.
   Leaving Drive out also keeps each export from carrying the last one.
 - **Destination:** Add to Drive.
-- **Frequency:** Export every 2 months for 1 year. Set it again when the
-  year runs out; the stale alert says when.
+- **Frequency:** Monthly for 1 year, expiring December. Set it again when
+  the year runs out; the stale alert says when.
 - **File type and size:** `.tgz`, 50 GB.
 
-Takeout needs free Drive storage for a whole export. Parts move to the
-Drive trash once unpacked, and Google empties the trash after 30 days.
+Takeout needs free Drive storage for a whole export. Its parts are deleted
+from Drive, not moved to the trash, once the export is unpacked.
 
 ## How a run works
 
@@ -40,29 +39,27 @@ export is unpacked once its parts are numbered 1 to n, none has changed for
 `settleHours`, and the previous daily run listed the same parts. Exports go
 oldest first.
 
-1. Each part streams from Drive through `rclone cat` straight into the
-   share, with no local copy. Every file in it is hashed as it arrives and
-   compared with the manifest of what the drive holds: a file is written only
-   when its contents changed, into `.staging` first and then renamed into
-   place, with its time from the archive. The bytes read must match the
-   part's size in Drive.
-2. After the last part, every stored file that this export did not contain
-   moves to `Removed/<date>/`, in its original place.
-3. The export's row goes into `Exports.csv`, and its parts move to the
-   Drive trash.
+1. **Download.** Each part streams from Drive through `rclone cat` into
+   `.staging` on the share, with no local copy. Every file in it is hashed
+   as it arrives and compared with the manifest of what `Takeout/` holds.
+   Only files whose contents changed stay in staging. The bytes read must
+   match the part's size in Drive.
+2. **Replace.** Once every part is in, the export replaces the previous one:
+   files it no longer has are deleted from `Takeout/`, and the changed files
+   move into place, with their times from the archive. Unchanged files are
+   left as they are, so snapshots share them.
+3. **Delete from Drive.** The export's row goes into `Exports.csv`, and its
+   parts are deleted from Drive.
 
-A failed run loses nothing. Files stored before the failure stay, and the
-next run resumes at the part it stopped in. Until that export finishes,
-`Takeout/` mixes the two exports: files from the parts already unpacked are
-new, the rest are from the previous export, and nothing has moved to
-`Removed/` yet. `.collector/status.json` names the export in place
-(`current`), and `.collector/progress.json` exists only while one is
-partly unpacked. The drive's snapshots (the `backups` policy: daily for 14
-days, monthly for a year, yearly for 5) keep earlier versions of changed
-files.
+A failed run loses nothing. `Takeout/` keeps the previous export until the
+new one is fully downloaded, and the next run resumes at the part it
+stopped in. `.collector/status.json` names the export in place (`current`),
+and `.collector/progress.json` exists only while one is partly downloaded.
+The drive's snapshots (the `backups` policy: daily for 14 days, monthly for
+a year, yearly for 5) keep earlier exports' files.
 
 The JSON log lines (`export_waiting`, `part_start`, `part_done` with files
-written and unchanged, `export_done`, `export_removed_from_drive`,
+changed and unchanged, `export_done`, `export_removed_from_drive`,
 `export_error`, `run_done`) say what each run did.
 
 | Situation | What happens |
@@ -122,12 +119,8 @@ secret, to the Secret `google-takeout-backup-<name>-credentials` (keys
 - **Run now:** `kubectl create job --from=cronjob/google-takeout-backup-<name>` as above.
 - **Refused token:** authorize the account again and replace its token in
   Bitwarden.
-- **Restore:** copy from `Takeout/`, `Removed/<date>/` or the drive's
-  Earlier Versions. Parts already unpacked stay in the Drive trash for 30
-  days.
-- **Free space:** `Removed/` is never pruned automatically. Delete old dates
-  from it through an administrator's maintenance access when they are no
-  longer wanted.
+- **Restore:** copy from `Takeout/`, or from the drive's Earlier Versions
+  for files an earlier export had.
 - **Remove an account:** suspend or remove its entry, remove the app's
   access in the Google account, then follow family-storage's "Rotate or
   revoke" for the storage login. The drive's contents stay in place.

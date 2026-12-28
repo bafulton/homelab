@@ -2,13 +2,13 @@
 
 Takeout delivers each scheduled export to the account's Drive, in the
 Takeout folder, as numbered .tgz parts. Once every part of an export has
-settled, each part streams from Drive through rclone straight into the
-drive's service share, mounted at /storage, which then holds the latest
-export unpacked in Takeout/. A file is written only when its contents
-changed. Files a newer export no longer has move to Removed/<date>/. Once
-the whole export is in place, its parts move to the Drive trash. A failed
-run keeps everything already stored, and the next run resumes at the part
-it stopped in. See kubernetes/apps/google-takeout-backup/README.md.
+settled, each part streams from Drive through rclone into staging on the
+drive's service share, mounted at /storage. Only files whose contents
+changed are kept there. Once every part is in, the export replaces the
+previous one in Takeout/: changed files move into place and files it no
+longer has are deleted. Its parts are then deleted from Drive. A failed run
+leaves Takeout/ as it was, and the next run resumes at the part it stopped
+in. See kubernetes/apps/google-takeout-backup/README.md.
 """
 
 import csv
@@ -34,6 +34,7 @@ CONTROL = ".collector"
 # Work in progress. family-storage hides it from people, Syncthing ignores
 # it and the snapshot runner strips it, at any depth.
 STAGING = ".staging"
+STAGED = os.path.join(STORAGE, STAGING, "takeout")
 INDEX = "Exports.csv"
 # Every path in an export starts with this folder.
 ROOT = "Takeout"
@@ -101,7 +102,9 @@ def write_rclone_config(cfg):
                 f"client_secret = {values['clientSecret']}\n"
                 f"scope = {cfg['scope']}\n"
                 f"token = {values['token']}\n"
-                f"use_trash = {'true' if cfg['useTrash'] else 'false'}\n")
+                # Parts are deleted outright: trashed ones would count
+                # against the account's storage for another 30 days.
+                "use_trash = false\n")
     os.chmod(RCLONE_CONFIG, 0o600)
 
 
@@ -187,11 +190,12 @@ def member_path(name):
     return "/".join(parts)
 
 
-def store(tar, member, path, manifest, tmp):
-    """Write one file unless the manifest shows the same contents. Returns
-    whether it wrote."""
+def store(tar, member, path, manifest, staged):
+    """Stage one file unless the drive already holds the same contents.
+    Returns whether it was staged."""
     source = tar.extractfile(member)
     digest = hashlib.sha256()
+    tmp = os.path.join(STAGED, "file.tmp")
     with open(tmp, "wb") as out:
         while True:
             chunk = source.read(CHUNK)
@@ -200,30 +204,29 @@ def store(tar, member, path, manifest, tmp):
             digest.update(chunk)
             out.write(chunk)
     entry = {"size": member.size, "sha256": digest.hexdigest()}
-    target = os.path.join(STORAGE, path)
+    dest = os.path.join(STAGED, "files", path)
     previous = manifest.get(path)
-    if previous and previous["size"] == entry["size"] and previous["sha256"] == entry["sha256"] \
-            and os.path.isfile(target):
+    if previous == entry and os.path.isfile(os.path.join(STORAGE, path)):
         os.remove(tmp)
+        if staged.pop(path, None) is not None:
+            os.remove(dest)
         return False
-    os.makedirs(os.path.dirname(target), exist_ok=True)
-    if os.path.isdir(target):
-        raise RuntimeError(f"{path} is a folder in the stored export and a file in this one")
+    os.makedirs(os.path.dirname(dest), exist_ok=True)
     os.utime(tmp, (member.mtime, member.mtime))
-    os.replace(tmp, target)
-    manifest[path] = entry
+    os.replace(tmp, dest)
+    staged[path] = entry
     return True
 
 
 def apply_part(cfg, export, entry, manifest, progress):
-    """Stream one part from Drive into the share."""
-    tmp = os.path.join(STORAGE, STAGING, "takeout", "file.tmp")
-    os.makedirs(os.path.dirname(tmp), exist_ok=True)
+    """Stream one part from Drive into staging."""
+    os.makedirs(STAGED, exist_ok=True)
     proc = subprocess.Popen(rclone_args("cat", f"google:{cfg['folder']}/{entry['Name']}"),
                             stdout=subprocess.PIPE, stderr=subprocess.PIPE)
     counted = Counted(proc.stdout)
     written = unchanged = 0
     seen = set(progress["seen"])
+    staged = dict(progress["staged"])
     damaged = None
     try:
         with tarfile.open(fileobj=io.BufferedReader(counted, CHUNK), mode="r|gz") as tar:
@@ -233,12 +236,11 @@ def apply_part(cfg, export, entry, manifest, progress):
                     log("member_skipped", export=export, part=entry["Name"], member=member.name[:200])
                     continue
                 if member.isdir():
-                    os.makedirs(os.path.join(STORAGE, path), exist_ok=True)
                     continue
                 if path in seen:
                     log("member_repeated", export=export, member=path[:200])
                 seen.add(path)
-                if store(tar, member, path, manifest, tmp):
+                if store(tar, member, path, manifest, staged):
                     written += 1
                 else:
                     unchanged += 1
@@ -263,26 +265,35 @@ def apply_part(cfg, export, entry, manifest, progress):
     if counted.count != entry["Size"]:
         raise RuntimeError(f"{entry['Name']}: read {counted.count} bytes of {entry['Size']}")
     progress["seen"] = sorted(seen)
+    progress["staged"] = staged
     return written, unchanged
 
 
-def remove_missing(manifest, seen, started):
-    """Move every stored file the export no longer has to Removed/<date>/."""
-    removed_root = os.path.join(STORAGE, "Removed", started.date().isoformat())
-    moved = 0
-    for path in sorted(set(manifest) - seen):
-        source = os.path.join(STORAGE, path)
+def replace_export(manifest, progress):
+    """Make Takeout/ the staged export: delete the files it no longer has,
+    then move its changed files into place. Safe to repeat after a failure
+    part-way. Returns how many files were deleted."""
+    gone = sorted(set(manifest) - set(progress["seen"]))
+    for path in gone:
+        target = os.path.join(STORAGE, path)
+        if os.path.isfile(target):
+            os.remove(target)
+        del manifest[path]
+    for path, entry in sorted(progress["staged"].items()):
+        source = os.path.join(STAGED, "files", path)
+        target = os.path.join(STORAGE, path)
         if os.path.isfile(source):
-            target = os.path.join(removed_root, path)
+            if os.path.isdir(target):
+                raise RuntimeError(f"{path} is a folder in the stored export and a file in this one")
             os.makedirs(os.path.dirname(target), exist_ok=True)
             os.replace(source, target)
-            moved += 1
-        del manifest[path]
+        manifest[path] = entry
     # Folders the export no longer has, now empty.
-    for directory, _, _ in sorted(os.walk(os.path.join(STORAGE, ROOT)), reverse=True):
-        if directory != os.path.join(STORAGE, ROOT) and not os.listdir(directory):
+    root = os.path.join(STORAGE, ROOT)
+    for directory, _, _ in sorted(os.walk(root), reverse=True):
+        if directory != root and not os.listdir(directory):
             os.rmdir(directory)
-    return moved
+    return len(gone)
 
 
 def remove_parts(cfg, export, parts):
@@ -291,20 +302,20 @@ def remove_parts(cfg, export, parts):
                                 stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, timeout=600)
         if result.returncode != 0:
             raise explain(result.stderr, f"removing {entry['Name']} from Drive failed")
-    log("export_removed_from_drive", export=export, parts=len(parts), trash=cfg["useTrash"])
+    log("export_removed_from_drive", export=export, parts=len(parts))
 
 
 def write_index(applied):
     out = io.StringIO()
     writer = csv.DictWriter(out, fieldnames=["Export", "Exported", "Parts", "Bytes", "Unpacked",
-                                             "Files", "Written", "Moved to Removed",
+                                             "Files", "Written", "Deleted",
                                              "Removed from Drive"])
     writer.writeheader()
     for export, info in sorted(applied.items(), reverse=True):
         writer.writerow({"Export": export, "Exported": info.get("exported", ""),
                          "Parts": info.get("parts", ""), "Bytes": info.get("bytes", ""),
                          "Unpacked": info.get("applied", ""), "Files": info.get("files", ""),
-                         "Written": info.get("written", ""), "Moved to Removed": info.get("moved", ""),
+                         "Written": info.get("written", ""), "Deleted": info.get("deleted", ""),
                          "Removed from Drive": info.get("removedFromDrive", "")})
     path = os.path.join(STORAGE, INDEX)
     try:
@@ -322,14 +333,16 @@ def exported_at(export):
         tzinfo=datetime.timezone.utc)
 
 
-def process(cfg, export, parts, state, manifest, started):
-    """Unpack one complete export, resuming at the part a failed run stopped
-    in, then remove it from Drive."""
+def process(cfg, export, parts, state, manifest):
+    """Download one complete export into staging, resuming at the part a
+    failed run stopped in, replace the stored export with it, then delete it
+    from Drive."""
     applied = state.setdefault("applied", {})
     if export not in applied:
         progress = read_json(control("progress.json"), {})
         if progress.get("export") != export:
-            progress = {"export": export, "partsDone": [], "seen": [], "written": 0}
+            shutil.rmtree(STAGED, ignore_errors=True)
+            progress = {"export": export, "partsDone": [], "seen": [], "staged": {}}
         for number in sorted(parts):
             entry = parts[number]
             if entry["Name"] in progress["partsDone"]:
@@ -337,24 +350,22 @@ def process(cfg, export, parts, state, manifest, started):
             log("part_start", export=export, part=entry["Name"], bytes=entry["Size"])
             written, unchanged = apply_part(cfg, export, entry, manifest, progress)
             progress["partsDone"].append(entry["Name"])
-            progress["written"] += written
-            save_json(control("manifest.json"), manifest)
             save_json(control("progress.json"), progress)
-            log("part_done", export=export, part=entry["Name"], written=written, unchanged=unchanged)
-        seen = set(progress["seen"])
-        moved = remove_missing(manifest, seen, started)
+            log("part_done", export=export, part=entry["Name"], changed=written, unchanged=unchanged)
+        deleted = replace_export(manifest, progress)
         save_json(control("manifest.json"), manifest)
         applied[export] = {"exported": exported_at(export).isoformat(), "parts": len(parts),
                            "bytes": sum(e["Size"] for e in parts.values()),
-                           "applied": now().isoformat(), "files": len(seen),
-                           "written": progress["written"], "moved": moved}
+                           "applied": now().isoformat(), "files": len(progress["seen"]),
+                           "written": len(progress["staged"]), "deleted": deleted}
         state["current"] = export
         save_json(control("status.json"), state)
         os.remove(control("progress.json"))
-        shutil.rmtree(os.path.join(STORAGE, STAGING, "takeout"), ignore_errors=True)
-        log("export_done", export=export, files=len(seen), written=progress["written"], moved=moved)
-    # Listed parts of an unpacked export are leftovers: a removal that
-    # failed part-way, or parts restored from the trash.
+        shutil.rmtree(STAGED, ignore_errors=True)
+        log("export_done", export=export, files=len(progress["seen"]),
+            written=len(progress["staged"]), deleted=deleted)
+    # Listed parts of an unpacked export are leftovers: a deletion that
+    # failed part-way.
     remove_parts(cfg, export, parts)
     applied[export]["removedFromDrive"] = now().isoformat()
     save_json(control("status.json"), state)
@@ -392,7 +403,7 @@ def main():
                     problems.append(f"{export} is older than the unpacked {newest}: remove it from Drive by hand")
                     continue
             try:
-                process(cfg, export, parts, state, manifest, started)
+                process(cfg, export, parts, state, manifest)
             except Refused:
                 raise
             except Exception as exc:  # the next run resumes at this part

@@ -10,7 +10,6 @@ google.homelab.io/account: {{ .account.name }}
       "source" (printf "google-takeout-%s" .account.name)
       "scope" $v.scope
       "folder" $v.folder
-      "useTrash" $v.useTrash
       "settleHours" $v.settleHours
       "maxExportAgeDays" $v.maxExportAgeDays
     | toPrettyJson }}
