@@ -1,0 +1,432 @@
+# Nextcloud at https://files.fultonhuffman.com: each person's family-storage
+# drives in a browser, with share links for people outside the household.
+# Sign-in is Pocket ID only. The drives stay on Samba; Nextcloud reaches them
+# with SMB logins of its own and keeps only its own state here. See README.md.
+
+# Activation gate. The ApplicationSet syncs this app as soon as this file
+# exists, so nothing renders until this is true. Enable it only after the
+# operator steps in README.md ("Before enabling").
+enabled: false
+# Enable only after private validation. Turn off first to withdraw access.
+publicRoute: false
+
+# People, by their Pocket ID user ID: the `sub` claim, which Nextcloud uses
+# as the account name, so renaming someone in Pocket ID keeps their account.
+# Each mount is one family-storage service login (its `client: nextcloud`
+# grant in kubernetes/apps/family-storage), presented at `path`. Read-only
+# mounts are enforced by Samba first; Nextcloud only hides the edit controls.
+# Removing a mount here removes it from Nextcloud on the next start and
+# leaves the drive untouched.
+people:
+  - name: emilie
+    uid: 9b7126f0-7cf6-4977-b6f3-52b8e9bee45b
+    mounts:
+      - { path: /Archive, login: ncemiliearchive }
+      - { path: /Backups/Anticommute, login: ncemilieanticommute, readOnly: true }
+      - { path: /Backups/GitHub, login: ncemiliegithub, readOnly: true }
+      - { path: /Backups/Google Drive - Personal, login: ncemiliegoogledrive, readOnly: true }
+      - { path: /Backups/Google Drive - WFU, login: ncemiliegoogledrivewfu, readOnly: true }
+      - { path: /Backups/Google Takeout, login: ncemiliegoogletakeout, readOnly: true }
+      - { path: /Backups/Overleaf, login: ncemilieoverleaf, readOnly: true }
+      - { path: /Backups/Zotero, login: ncemiliezotero, readOnly: true }
+
+# The family-storage site Nextcloud reads, always the site's own Service so
+# an unavailable site shows its drives as unavailable, never as another
+# site's copy.
+smb:
+  host: family-storage-samba-home.family-storage.svc.cluster.local
+  # The ServiceAccount family-storage lets read these logins' passwords
+  # (samba.clients.nextcloud there).
+  credentialsServiceAccount: nextcloud-smb-credentials
+
+oidc:
+  identifier: pocket-id
+  discoveryUri: https://auth.fultonhuffman.com/.well-known/openid-configuration
+  # The Pocket ID client (opentofu/pocket-id), restricted to app-nextcloud.
+  # Its secret is in Bitwarden (bitwarden-secret below).
+  clientId: f811d391-fc37-4787-af3b-9c7fbaa7ea5f
+
+# Apps and settings the start-up reconciliation applies (files/reconcile.php).
+apps:
+  enable: [files_external, user_oidc]
+  # Onboarding and outbound features this deployment does not use, and
+  # federation (sharing with other Nextcloud servers).
+  disable:
+    - app_api
+    - federation
+    - firstrunwizard
+    - nextcloud_announcements
+    - recommendations
+    - support
+    - survey_client
+    - updatenotification
+appConfig:
+  core:
+    # Share links for people without an account: optional password, upload
+    # allowed (file drop), expiring after 30 days unless the sharer changes it.
+    shareapi_allow_links: "yes"
+    shareapi_allow_public_upload: "yes"
+    shareapi_default_expire_date: "yes"
+    shareapi_expire_after_n_days: "30"
+    shareapi_enforce_expire_date: "no"
+    shareapi_allow_resharing: "no"
+    # Nobody can look up other accounts from the share dialog.
+    shareapi_allow_share_dialog_user_enumeration: "no"
+  files_sharing:
+    outgoing_server2server_share_enabled: "no"
+    incoming_server2server_share_enabled: "no"
+    lookupServerEnabled: "no"
+    lookupServerUploadEnabled: "no"
+  files:
+    # Nothing is stored in Nextcloud itself: every upload goes to a drive.
+    default_quota: "0 B"
+  files_external:
+    allow_user_mounting: "no"
+  user_oidc:
+    # Pocket ID is the only sign-in: the login page goes straight to it.
+    # /login?direct=1 keeps the break-glass form.
+    allow_multiple_user_backends: "0"
+
+# Postgres for Nextcloud's metadata: accounts, the file index, shares.
+postgres:
+  image:
+    repository: docker.io/library/postgres
+    tag: 18.7-alpine
+  resources:
+    requests:
+      cpu: 50m
+      memory: 256Mi
+    limits:
+      memory: 1Gi
+
+# Redis for file locking and the distributed cache. Nothing durable.
+redis:
+  image:
+    repository: docker.io/library/redis
+    tag: 8.12.2-alpine
+  resources:
+    requests:
+      cpu: 20m
+      memory: 64Mi
+    limits:
+      memory: 256Mi
+
+# Nextcloud's own disks. Its code, config and apps are small and precious
+# (config); its data directory holds app data and previews, never anyone's
+# files (state). Postgres is small and precious. All three are snapshotted
+# nightly and backed up off-node; the drives themselves are family-storage's.
+longhorn-storage:
+  # Set true together with `enabled` the first time, and leave it on:
+  # turning it off deletes the claims. `enabled: false` alone keeps them.
+  enabled: false
+  pvcs:
+    - name: nextcloud-html
+      size: 8Gi
+      storageClass: config
+      backupGroup: nextcloud
+    - name: nextcloud-data
+      size: 20Gi
+      storageClass: state
+      backupGroup: nextcloud
+    - name: nextcloud-postgres
+      size: 5Gi
+      storageClass: config
+      backupGroup: nextcloud
+  jobs:
+    - name: nextcloud-daily
+      cron: "20 3 * * *"
+      groups:
+        - nextcloud
+      retain: 7
+    - name: nextcloud-backup
+      task: backup
+      cron: "50 3 * * *"
+      groups:
+        - nextcloud
+      retain: 14
+
+nextcloud:
+  image:
+    registry: ghcr.io
+    repository: bafulton/nextcloud
+    tag: "1.0.0"
+  # Reloader restarts the pod when the reconciliation's input or a credential
+  # it reads changes, so the next start applies it.
+  podAnnotations:
+    prometheus.io/scrape: "true"
+    prometheus.io/port: "9100"
+  deploymentAnnotations:
+    reloader.stakater.com/search: "true"
+  nextcloud:
+    host: files.fultonhuffman.com
+    trustedDomains: [files.fultonhuffman.com]
+    # The break-glass account, the only password login
+    # (https://files.fultonhuffman.com/login?direct=1). Generated once.
+    existingSecret:
+      enabled: true
+      secretName: nextcloud-admin
+      usernameKey: username
+      passwordKey: password
+    extraEnv:
+      # Traefik's pods: trusted to report the viewer's address, which the
+      # edge listener receives by PROXY protocol. Brute-force throttling
+      # keys on it.
+      - name: TRUSTED_PROXIES
+        value: 10.244.0.0/16
+      - name: FORWARDED_FOR_HEADERS
+        value: HTTP_X_FORWARDED_FOR
+      - name: OVERWRITEPROTOCOL
+        value: https
+      - name: OVERWRITEHOST
+        value: files.fultonhuffman.com
+      - name: OVERWRITECLIURL
+        value: https://files.fultonhuffman.com
+    configs:
+      homelab.config.php: |-
+        <?php
+        $CONFIG = array (
+          // No starter files: a person's files are their drives.
+          'skeletondirectory' => '',
+          'templatedirectory' => '',
+          // No app store, update checks or other outbound calls; apps and
+          // updates come with the image.
+          'appstoreenabled' => false,
+          'has_internet_connection' => false,
+          'updatechecker' => false,
+          'lost_password_link' => 'disabled',
+          'auth.bruteforce.protection.enabled' => true,
+          'files_external_allow_create_new_local' => false,
+          // Previews are made when someone looks, never in advance across
+          // the drives.
+          'preview_max_filesize_image' => 50,
+          'maintenance_window_start' => 7,
+          'default_phone_region' => 'US',
+          'log_type' => 'errorlog',
+          'loglevel' => 2,
+        );
+    # On every start, after any install or upgrade: copy user_oidc from the
+    # image, then apply files/reconcile.php (apps, settings, Pocket ID and
+    # each person's mounts).
+    hooks:
+      before-starting: |-
+        #!/bin/sh
+        set -eu
+        rsync -a --delete /usr/src/user_oidc/ /var/www/html/custom_apps/user_oidc/
+        if php /var/www/html/occ status --output=json | grep -q '"needsDbUpgrade":true'; then
+          php /var/www/html/occ upgrade --no-interaction
+        fi
+        php /opt/homelab/reconcile.php
+    # Serve only the scan timestamp. No credentials or Nextcloud volumes.
+    extraSidecarContainers:
+      - name: scan-metrics
+        image: busybox:1.38.0@sha256:850f8d5ddea5167d5818f023fbbf809d9dcffc9d3c844e597e26b27b401ab7d5
+        command: [httpd, -f, -p, "9100", -h, /stats]
+        ports:
+          - { name: scan-metrics, containerPort: 9100 }
+        securityContext:
+          runAsUser: 65534
+          runAsNonRoot: true
+          readOnlyRootFilesystem: true
+          allowPrivilegeEscalation: false
+          capabilities: { drop: [ALL] }
+        resources:
+          requests: { cpu: 1m, memory: 4Mi }
+          limits: { memory: 16Mi }
+        volumeMounts:
+          - { name: scan-stats, mountPath: /stats, readOnly: true }
+    extraVolumes:
+      - name: scan-stats
+        emptyDir: { sizeLimit: 1Mi }
+      - name: homelab-reconcile
+        configMap:
+          name: nextcloud-reconcile
+      # One key per login, copied from family-storage (templates/smb-credentials.yaml).
+      - name: smb-credentials
+        secret:
+          secretName: nextcloud-smb
+          defaultMode: 0440
+      - name: oidc-credentials
+        secret:
+          secretName: nextcloud-oidc
+          defaultMode: 0440
+          items:
+            - { key: clientSecret, path: client-secret }
+      - name: reconcile-work
+        emptyDir:
+          medium: Memory
+          sizeLimit: 1Mi
+    extraVolumeMounts:
+      - { name: scan-stats, mountPath: /run/scan-stats }
+      - { name: homelab-reconcile, mountPath: /opt/homelab/reconcile.php, subPath: reconcile.php, readOnly: true }
+      - { name: homelab-reconcile, mountPath: /etc/nextcloud-homelab/desired.json, subPath: desired.json, readOnly: true }
+      - { name: smb-credentials, mountPath: /var/run/nextcloud-smb, readOnly: true }
+      - { name: oidc-credentials, mountPath: /var/run/nextcloud-oidc, readOnly: true }
+      - { name: reconcile-work, mountPath: /run/nextcloud-reconcile }
+    # www-data's group, so it can read the credentials and own the volumes.
+    podSecurityContext:
+      fsGroup: 33
+      fsGroupChangePolicy: OnRootMismatch
+  internalDatabase:
+    enabled: false
+  externalDatabase:
+    enabled: true
+    type: postgresql
+    host: nextcloud-postgres:5432
+    database: nextcloud
+    existingSecret:
+      enabled: true
+      secretName: nextcloud-postgres
+      usernameKey: username
+      passwordKey: password
+  externalRedis:
+    enabled: true
+    host: nextcloud-redis
+    port: "6379"
+    existingSecret:
+      enabled: true
+      secretName: nextcloud-redis
+      passwordKey: password
+  # Background jobs every 5 minutes, and an hourly rescan of every drive for
+  # changes made outside Nextcloud (Finder, Syncthing, collectors), which
+  # opening a folder only finds one folder at a time. A rescan never overlaps
+  # the previous one and stops after 55 minutes. SMB change notification is
+  # not used: Nextcloud documents it as reliable only against Windows servers.
+  cronjob:
+    enabled: true
+    type: sidecar
+    sidecar:
+      command:
+        - /bin/sh
+        - -c
+        - |
+          set -eu
+          if [ ! -f /run/scan-stats/metrics ]; then
+            echo 'nextcloud_scan_last_success_timestamp_seconds 0' > /run/scan-stats/metrics
+          fi
+          printf '%s\n' \
+            '*/5 * * * * php -f /var/www/html/cron.php' \
+            '17 * * * * flock -n /tmp/nextcloud-scan.lock timeout 3300 php /var/www/html/occ files:scan --all --quiet && echo "nextcloud_scan_last_success_timestamp_seconds $(php -r "echo time();")" > /run/scan-stats/new && mv /run/scan-stats/new /run/scan-stats/metrics' \
+            > /var/spool/cron/crontabs/www-data
+          exec /cron.sh
+      resources:
+        requests:
+          cpu: 20m
+          memory: 128Mi
+        limits:
+          memory: 1Gi
+  persistence:
+    enabled: true
+    existingClaim: nextcloud-html
+    nextcloudData:
+      enabled: true
+      existingClaim: nextcloud-data
+  resources:
+    requests:
+      cpu: 100m
+      memory: 512Mi
+    limits:
+      memory: 2Gi
+  # The first start installs Nextcloud and runs the reconciliation.
+  startupProbe:
+    enabled: true
+    initialDelaySeconds: 30
+    periodSeconds: 10
+    failureThreshold: 60
+  # Every byte a person reads or writes crosses to Samba at home, so
+  # Nextcloud stays on the home network rather than at a remote node.
+  nodeSelector:
+    homelab.io/location: local
+  tolerations:
+    - key: homelab.io/prefer-off
+      operator: Exists
+      effect: PreferNoSchedule
+
+# Public through the OCI edge forwarder only (TLS passed through, terminated
+# here): no Cloudflare Tunnel or LAN entrance. The edge listener's
+# certificate list and the forwarder's SNI list both name this host.
+gateway-route:
+  routes:
+    - name: public
+      access: apps
+      listeners: [edge]
+      hostnames:
+        - files.fultonhuffman.com
+      service:
+        name: nextcloud
+        port: 8080
+      backends:
+        - selector:
+            app.kubernetes.io/name: nextcloud
+            app.kubernetes.io/component: app
+          ports: [80]
+
+# The Pocket ID client secret for oidc.clientId.
+bitwarden-secret:
+  secrets:
+    - name: nextcloud-oidc
+      target:
+        annotations:
+          reloader.stakater.com/match: "true"
+      data:
+        # nextcloud-oidc-client-secret
+        clientSecret: 12e4471c-94c0-497b-80ee-b52e016b5b45
+
+network-access:
+  workloads:
+    # The web pod, with its cron container. It reaches Pocket ID at its
+    # public address for sign-in, and only its own Samba site's server.
+    app:
+      selector:
+        app.kubernetes.io/name: nextcloud
+        app.kubernetes.io/component: app
+      # gateway-route supplies web ingress only when published.
+      ingress:
+        - from: [metrics]
+          ports: [9100]
+      egress:
+        - to: [postgres]
+          ports: [5432]
+        - to: [redis]
+          ports: [6379]
+        - to:
+            - pods:
+                namespace: family-storage
+                selector:
+                  app.kubernetes.io/name: family-storage-samba
+                  archive.homelab.io/site: home
+          ports: [445]
+        - to:
+            - fqdns: [auth.fultonhuffman.com]
+          ports: [443]
+    postgres:
+      selector:
+        app.kubernetes.io/name: nextcloud-postgres
+      ingress:
+        - from: [app]
+          ports: [5432]
+    redis:
+      selector:
+        app.kubernetes.io/name: nextcloud-redis
+      ingress:
+        - from: [app]
+          ports: [6379]
+
+signoz-alerts:
+  alerts:
+    - name: Nextcloud Down
+      description: files.fultonhuffman.com has no available Nextcloud pod. Finder access to the drives is unaffected. Check the pod's before-starting reconciliation in its logs. See kubernetes/apps/nextcloud/README.md.
+      severity: warning
+      type: promql
+      query: 'min by (namespace) (kube_deployment_status_replicas_available{namespace="nextcloud"})'
+      op: "<"
+      threshold: 1
+      # A node drain or an upgrade restarts it.
+      for: 15m0s
+    - name: Nextcloud Scan Overdue
+      description: No successful hourly scan in three hours. Check cron and home Samba before relying on the file index.
+      severity: warning
+      type: promql
+      query: 'time() - (max(nextcloud_scan_last_success_timestamp_seconds) or vector(0))'
+      op: ">"
+      threshold: 3600
+      for: 2h0m0s

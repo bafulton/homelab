@@ -1,0 +1,9 @@
+{{- if .Values.enabled }}
+{{- if not (index .Values "longhorn-storage" "enabled") }}
+{{- fail "nextcloud: enable longhorn-storage and keep it enabled to retain state" }}
+{{- end }}
+{{- $secret := index (index .Values "bitwarden-secret" "secrets") 0 }}
+{{- if not (include "bitwarden-secret.isUUID" $secret.data.clientSecret) }}
+{{- fail "nextcloud: clientSecret must be a Bitwarden UUID" }}
+{{- end }}
+{{- end }}

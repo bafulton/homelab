@@ -145,6 +145,8 @@ def main():
           [f"{api.ip}/32"])
     controller = values(APPS / "slurm")["network-access"]["workloads"]["controller"]
     check("Slurm controller", list(fields(controller["egress"], "cidr")), [pod])
+    nextcloud = values(APPS / "nextcloud")["nextcloud"]["nextcloud"]["extraEnv"]
+    check("Nextcloud proxies", [e["value"] for e in nextcloud if e["name"] == "TRUSTED_PROXIES"], [pod])
     storage = values(APPS / "family-storage")
     check("Syncthing", storage["syncthing"]["allowedNetworks"], [pod])
     policy = json.loads(strip_hujson(untemplate((ROOT / "opentofu/tailscale/policy.hujson.tftpl").read_text())))

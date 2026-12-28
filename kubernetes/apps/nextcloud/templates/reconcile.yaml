@@ -1,0 +1,19 @@
+{{- if .Values.enabled }}
+{{- /*
+What the before-starting hook applies on every start (files/reconcile.php):
+apps, app settings, the Pocket ID provider and each person's mounts. Holds no
+secrets; those are files the script reads. Reloader restarts the pod when
+it changes, so the next start applies it.
+*/ -}}
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: nextcloud-reconcile
+  annotations:
+    reloader.stakater.com/match: "true"
+data:
+  reconcile.php: |
+    {{- .Files.Get "files/reconcile.php" | nindent 4 }}
+  desired.json: |
+    {{- include "nextcloud-homelab.desired" . | nindent 4 }}
+{{- end }}
