@@ -595,7 +595,9 @@ Use `family-storage-samba.family-storage.svc.cluster.local` for the default
 (`samba.defaultSite`, currently home) or the explicit site Service below.
 The default is a DNS alias, never failover. Pin publishers and disconnected
 clients to their granted site. Prefer the site-specific Service FQDN for
-new CSI mounts. Verify the first mount from the site's node plugin. Use
+new CSI mounts. The SMB CSI node plugin resolves cluster names such as
+`family-storage-samba-<site>.family-storage.svc.cluster.local` using
+`ClusterFirstWithHostNet`. Verify the first mount from the site's node plugin. Use
 the site's fixed ClusterIP if staging must work without cluster DNS.
 A partition can leave existing jobs and storage processes running. New
 Kubernetes pods still require a working control plane to be scheduled.

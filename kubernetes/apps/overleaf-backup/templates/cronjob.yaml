@@ -1,0 +1,83 @@
+{{- range .Values.accounts }}
+{{- $name := printf "%s-%s" $.Release.Name .name }}
+---
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: {{ $name }}
+  labels:
+    {{- include "overleaf-backup.labels" (dict "root" $ "account" .) | nindent 4 }}
+spec:
+  schedule: {{ $.Values.schedule | quote }}
+  timeZone: {{ $.Values.timeZone | quote }}
+  suspend: {{ $.Values.suspend }}
+  concurrencyPolicy: Forbid
+  startingDeadlineSeconds: 3600
+  successfulJobsHistoryLimit: 1
+  failedJobsHistoryLimit: 3
+  jobTemplate:
+    spec:
+      backoffLimit: 0
+      activeDeadlineSeconds: {{ $.Values.timeoutSeconds }}
+      ttlSecondsAfterFinished: 604800
+      template:
+        metadata:
+          labels:
+            {{- include "overleaf-backup.labels" (dict "root" $ "account" .) | nindent 12 }}
+        spec:
+          restartPolicy: Never
+          automountServiceAccountToken: false
+          enableServiceLinks: false
+          securityContext:
+            runAsNonRoot: true
+            runAsUser: {{ $.Values.uid }}
+            runAsGroup: {{ $.Values.uid }}
+            seccompProfile:
+              type: RuntimeDefault
+          containers:
+            - name: collect
+              image: "{{ $.Values.image.repository }}:{{ $.Values.image.tag }}"
+              args: ["/config/overleaf.py"]
+              env:
+                - name: HOME
+                  value: /tmp
+                - name: COLLECTOR_CONFIG
+                  value: /config/{{ .name }}.json
+              resources:
+                {{- toYaml $.Values.resources | nindent 16 }}
+              securityContext:
+                allowPrivilegeEscalation: false
+                readOnlyRootFilesystem: true
+                capabilities:
+                  drop: ["ALL"]
+              volumeMounts:
+                - name: config
+                  mountPath: /config
+                  readOnly: true
+                - name: credentials
+                  mountPath: /secrets/overleaf
+                  readOnly: true
+                - name: storage
+                  mountPath: /storage
+                  subPath: Files
+                - name: tmp
+                  mountPath: /tmp
+          volumes:
+            - name: config
+              configMap:
+                name: {{ $.Release.Name }}
+            # The account's Git token and session cookie. World-readable
+            # inside the pod, which has no other process; fsGroup would make
+            # them group-readable instead, but would also have the kubelet
+            # walk the whole SMB share.
+            - name: credentials
+              secret:
+                secretName: {{ $name }}-credentials
+                defaultMode: 0444
+            - name: storage
+              persistentVolumeClaim:
+                claimName: {{ $name }}-storage
+            - name: tmp
+              emptyDir:
+                sizeLimit: 256Mi
+{{- end }}

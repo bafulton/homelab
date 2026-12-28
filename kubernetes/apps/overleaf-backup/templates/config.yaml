@@ -1,0 +1,14 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ .Release.Name }}
+  labels:
+    app.kubernetes.io/name: overleaf-backup
+    app.kubernetes.io/instance: {{ .Release.Name }}
+data:
+  overleaf.py: |
+    {{- .Files.Get "files/overleaf.py" | nindent 4 }}
+  {{- range .Values.accounts }}
+  {{ required "overleaf-backup: every account needs a name" .name }}.json: |
+    {{- include "overleaf-backup.config" (dict "root" $ "account" .) | nindent 4 }}
+  {{- end }}

@@ -1,0 +1,97 @@
+# Overleaf projects, cloned and refreshed daily in each account's Backups /
+# Overleaf drive. olcli lists an account's projects over its session, and
+# git fetches them with its Git token. See README.md.
+
+# Each account is its own CronJob (overleaf-backup-<name>) with its own drive
+# mount and credentials Secret (overleaf-backup-<name>-credentials, keys
+# gitToken and session), so one account's failure never holds up another.
+accounts:
+  - name: ben
+    storage:
+      # backups-ben-overleaf's home service login (family-storage).
+      login: overleafbenbackup
+      # The site's own Samba Service, never the default alias, so an
+      # unavailable site never fails over.
+      address: family-storage-samba-home.family-storage.svc.cluster.local
+      # The node the site's Samba accepts host mounts from.
+      node: gmktec
+    # The day Overleaf shows the Git token expiring (YYYY-MM-DD). Runs fail
+    # from 14 days before, which raises the stale alert in time to replace it.
+    gitTokenExpires: "2027-12-27"
+
+# Daily, at a quiet hour.
+schedule: "30 3 * * *"
+timeZone: America/New_York
+# A run that takes longer is stopped and counts as failed. Everything it
+# fetched stays, and the next run continues from there.
+timeoutSeconds: 21600
+# Pause: no new runs start. A run in progress finishes.
+suspend: false
+
+# Also back up archived and trashed projects. Needs an olcli with
+# `list --include-archived --include-trashed`.
+includeArchived: false
+# Seconds between requests to Overleaf, and how a throttled project is
+# retried: up to throttleRetries more times, waiting throttleWaitSeconds
+# times the attempt number. See README.md ("Rate limits").
+pauseSeconds: 5
+throttleRetries: 3
+throttleWaitSeconds: 60
+# A project without a good fetch for this long fails the run.
+staleAfterHours: 72
+gitUrl: https://git.overleaf.com
+webUrl: https://www.overleaf.com
+
+# The share's capacity is binding metadata only.
+storageSize: 3600Gi
+
+# The pod's user: nobody in the image. It owns the files the SMB mount
+# presents.
+uid: 65534
+
+image:
+  repository: ghcr.io/bafulton/collector
+  tag: "1.1.0"
+
+resources:
+  requests:
+    cpu: 50m
+    memory: 128Mi
+  limits:
+    memory: 512Mi
+
+bitwarden-secret:
+  secrets:
+    - name: overleaf-backup-ben-credentials
+      data:
+        # overleaf-ben-git-token: the account's Overleaf Git authentication token.
+        gitToken: "2d5519ec-a89d-4f53-8970-b52e003a6542"
+        # overleaf-ben-session: the overleaf_session2 cookie from
+        # `olcli auth --browser`. Daily runs keep it alive.
+        session: "47576819-3664-46b7-adba-b52e003abc3c"
+
+# Every account's collector reaches only Overleaf's web app (listing) and git
+# bridge. Its SMB share is mounted by the node, which the site's Samba admits.
+network-access:
+  workloads:
+    collect:
+      selector:
+        app.kubernetes.io/name: overleaf-backup
+      egress:
+        - to:
+            - fqdns: [www.overleaf.com, git.overleaf.com]
+          ports: [443]
+
+signoz-alerts:
+  alerts:
+    - name: Overleaf Backup Stale
+      description: An overleaf-backup account has had no successful run in 26 hours. The latest Job's run_done line names the problem (an expired session or Git token, or projects without a good fetch). See kubernetes/apps/overleaf-backup/README.md.
+      severity: warning
+      type: promql
+      # Per account. An account that has never succeeded counts from its
+      # CronJob's creation.
+      query: 'time() - max by (cronjob) (kube_cronjob_status_last_successful_time{namespace="overleaf-backup"} or kube_cronjob_created{namespace="overleaf-backup"})'
+      op: ">"
+      threshold: 93600
+      # The hold-down rides out scrape gaps.
+      for: 1h0m0s
