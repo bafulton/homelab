@@ -27,6 +27,11 @@ tcp:
   services:
     home-gateway:
       loadBalancer:
+        # The viewer's address, ahead of the untouched TLS, so the cluster's
+        # edge listener (which trusts it) logs and throttles real clients.
+        # Game ports keep their own path without one.
+        proxyProtocol:
+          version: 2
         servers:
           - address: "${upstream}"
 %{ for p in game_ports ~}
