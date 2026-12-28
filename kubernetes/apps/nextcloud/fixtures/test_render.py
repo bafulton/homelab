@@ -1,5 +1,6 @@
 """Run after helm dependency update, with PyYAML installed."""
 from pathlib import Path
+import json
 import subprocess
 import yaml
 
@@ -30,3 +31,10 @@ assert route["parentRefs"] == [{"name": "traefik-apps", "namespace": "traefik-ap
 render(*fixture, "--set", "enabled=false,publicRoute=true", failure="enabled")
 render(*fixture, "--set", "longhorn-storage.enabled=false", failure="enable longhorn-storage")
 render(*fixture, "--set-string", "bitwarden-secret.secrets[0].name=nextcloud-oidc,bitwarden-secret.secrets[0].data.clientSecret=literal", failure="Bitwarden UUID")
+
+bootstrap = render(*fixture, "--set", "smb.enabled=false,publicRoute=false")
+assert not any(o["kind"] in ("HTTPRoute", "SecretStore", "ServiceAccount") for o in bootstrap)
+assert not any(o["metadata"]["name"] == "nextcloud-smb" for o in bootstrap)
+config, = [o for o in bootstrap if o["metadata"]["name"] == "nextcloud-reconcile"]
+assert json.loads(config["data"]["desired.json"])["people"] == []
+render(*fixture, "--set", "smb.enabled=false,publicRoute=true", failure="private bootstrap")

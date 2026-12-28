@@ -1,3 +1,6 @@
+{{- if and .Values.publicRoute (not .Values.smb.enabled) }}
+{{- fail "nextcloud: do not publish during private bootstrap" }}
+{{- end }}
 {{- if .Values.enabled }}
 {{- if not (index .Values "longhorn-storage" "enabled") }}
 {{- fail "nextcloud: enable longhorn-storage and keep it enabled to retain state" }}

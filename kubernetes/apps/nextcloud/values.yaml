@@ -6,7 +6,7 @@
 # Activation gate. The ApplicationSet syncs this app as soon as this file
 # exists, so nothing renders until this is true. Enable it only after the
 # operator steps in README.md ("Before enabling").
-enabled: false
+enabled: true
 # Enable only after private validation. Turn off first to withdraw access.
 publicRoute: false
 
@@ -34,6 +34,8 @@ people:
 # an unavailable site shows its drives as unavailable, never as another
 # site's copy.
 smb:
+  # Bootstrap privately before issuing the service logins.
+  enabled: false
   host: family-storage-samba-home.family-storage.svc.cluster.local
   # The ServiceAccount family-storage lets read these logins' passwords
   # (samba.clients.nextcloud there).
@@ -116,9 +118,8 @@ redis:
 # files (state). Postgres is small and precious. All three are snapshotted
 # nightly and backed up off-node; the drives themselves are family-storage's.
 longhorn-storage:
-  # Set true together with `enabled` the first time, and leave it on:
-  # turning it off deletes the claims. `enabled: false` alone keeps them.
-  enabled: false
+  # Keep enabled even when stopping the app. Turning this off deletes the claims.
+  enabled: true
   pvcs:
     - name: nextcloud-html
       size: 8Gi
@@ -244,6 +245,9 @@ nextcloud:
       - name: smb-credentials
         secret:
           secretName: nextcloud-smb
+          # No Secret during private bootstrap. With mounts configured, the
+          # reconciliation refuses to start without every password.
+          optional: true
           defaultMode: 0440
       - name: oidc-credentials
         secret:

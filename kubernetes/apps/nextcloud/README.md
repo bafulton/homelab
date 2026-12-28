@@ -131,9 +131,8 @@ account `breakglass` signs in at `/login?direct=1` with the password in
 
 ## Before enabling
 
-1. Merge family-storage's Nextcloud logins and confirm the home Samba rollout
-   created `family-storage-smb-ncemilie*` and the
-   `family-storage-client-nextcloud` Role.
+1. Keep `publicRoute: false` and `smb.enabled: false` during first install.
+   This creates no SMB credential store and reconciles zero mounts.
 2. Publish `ghcr.io/bafulton/nextcloud:1.0.0` (images/nextcloud) and make the
    package public.
 3. Store the Pocket ID client's secret in Bitwarden as
@@ -142,13 +141,18 @@ account `breakglass` signs in at `/login?direct=1` with the password in
    group are in [`opentofu/pocket-id`](../../../opentofu/pocket-id/README.md).
 4. Set `enabled: true` and `longhorn-storage.enabled: true`. Leave
    `publicRoute: false`. The web Service has no HTTPRoute or gateway ingress.
+5. Check private health and OIDC below. During a confirmed Samba restart
+   window merge the family-storage logins. Verify the eight
+   `family-storage-smb-ncemilie*` Secrets and `family-storage-client-nextcloud`
+   Role before setting `smb.enabled: true`. The next start requires every
+   login. Turning this switch off later removes every configured mount.
 
 ## Checks before publication
 
 Run `helm dependency update` and `python3 fixtures/test_render.py` from
 this directory. After Argo sync, check the three PVCs are Bound, all
 ExternalSecrets are Ready, the app and cron containers started and the
-reconciler logged eight mounts. Confirm no HTTPRoute exists in nextcloud.
+reconciler logged zero mounts at bootstrap and eight after SMB activation. Confirm no HTTPRoute exists in nextcloud.
 Use a temporary local `kubectl -n nextcloud port-forward svc/nextcloud 18080:8080`
 and request `/status.php` with Host `files.fultonhuffman.com`. Check installed,
 no upgrade pending, and maintenance off. Verify the redirect from `/login`.

@@ -1,6 +1,8 @@
 # An enabled render with a placeholder Bitwarden ID, for review and CI:
 #   helm template nextcloud . -n nextcloud --include-crds -f fixtures/enabled.yaml
 enabled: true
+smb:
+  enabled: true
 longhorn-storage:
   enabled: true
 bitwarden-secret:
