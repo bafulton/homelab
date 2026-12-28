@@ -508,12 +508,12 @@ Archive/
 Backups/
 ├── Anticommute/
 ├── GitHub/
-├── Google Drive/
+├── Google Drive - Personal/
 ├── Google Drive - WFU/
 ├── Google Takeout/
 ├── Overleaf/
 ├── Zotero/
-└── Earlier Versions/{Anticommute,GitHub,Google Drive,Google Drive - WFU,Google Takeout,Overleaf,Zotero}/
+└── Earlier Versions/{Anticommute,GitHub,Google Drive - Personal,Google Drive - WFU,Google Takeout,Overleaf,Zotero}/
 ```
 
 Cross-share copies may travel through the Mac. Copy first and verify

@@ -65,10 +65,9 @@ drives:
     services:
       - { site: university, login: slurmarchive, uid: 3003, access: rw }
     policy: default
-  # Google Drive, mirrored hourly by kubernetes/apps/google-drive-backup.
   - id: backups-emilie-google-drive
     path: backups/emilie/google-drive
-    name: Google Drive
+    name: Google Drive - Personal
     diskGroup: primary
     owners: [emilie]
     users: { emilie: ro }
@@ -76,8 +75,6 @@ drives:
       - { site: home, login: googledriveemiliebackup, uid: 3008, access: rw }
     writer: home
     policy: default
-  # Emilie's WFU Google Drive, mirrored hourly by
-  # kubernetes/apps/google-drive-backup.
   - id: backups-emilie-google-drive-wfu
     path: backups/emilie/google-drive-wfu
     name: Google Drive - WFU
@@ -88,7 +85,6 @@ drives:
       - { site: home, login: googledriveemiliewfubackup, uid: 3012, access: rw }
     writer: home
     policy: default
-  # Google Takeout exports, unpacked by kubernetes/apps/google-takeout-backup.
   - id: backups-emilie-google-takeout
     path: backups/emilie/google-takeout
     name: Google Takeout
@@ -138,7 +134,6 @@ drives:
       - { site: university, login: anticommutebackup, uid: 3005, access: rw }
     writer: university
     policy: backups
-  # Google Drive, mirrored hourly by kubernetes/apps/google-drive-backup.
   - id: backups-ben-google-drive
     path: backups/ben/google-drive
     name: Google Drive
@@ -149,7 +144,6 @@ drives:
       - { site: home, login: googledrivebenbackup, uid: 3010, access: rw }
     writer: home
     policy: default
-  # Google Takeout exports, unpacked by kubernetes/apps/google-takeout-backup.
   - id: backups-ben-google-takeout
     path: backups/ben/google-takeout
     name: Google Takeout
