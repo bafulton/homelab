@@ -24,7 +24,8 @@ olcli.
 
 olcli lists the account's projects over its session cookie. Each project
 then comes from Overleaf's Git integration (`git.overleaf.com`, username
-`git`, the account's Git token), which carries Overleaf's own history. A
+`git`, the account's Git token). Its history starts at the project's first
+clone, and each later change on Overleaf adds a commit. A
 project where Overleaf refuses Git comes through olcli's git remote helper
 instead, which commits a snapshot whenever a file changed. A clone keeps the
 method it was made with: the two build unrelated histories. A project whose
@@ -99,8 +100,8 @@ account's `gitTokenExpires` to the date Overleaf shows.
 - **Run now:** `kubectl create job --from=cronjob/overleaf-backup-<name>` as above.
 - **Expired session:** sign in again with `olcli auth --browser` and replace
   the account's session secret in Bitwarden.
-- **Restore:** copy files from `Projects/<id>/`. Every earlier version
-  Overleaf had is in its git history (`git log`), and the drive's Earlier
+- **Restore:** copy files from `Projects/<id>/`. Every version since the
+  first backup is in its git history (`git log`), and the drive's Earlier
   Versions hold past states of the folder. A clone copied off the drive can
   be pushed to a new Overleaf project.
 - **Remove an account:** suspend or remove its entry, revoke its Git token
