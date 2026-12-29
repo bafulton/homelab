@@ -446,7 +446,7 @@ This creates:
 - `clusterconfig/talosconfig` - Your talosctl client config
 - `secrets.yaml` - Cluster secrets (CA certs, keys, tokens), created on the first run only
 
-**Important**: The `clusterconfig/` directory and `secrets.yaml` contain secrets and should NOT be committed to git. Back up `secrets.yaml` securely (e.g., password manager) - you'll need it for disaster recovery or regenerating configs.
+**Important**: The `clusterconfig/` directory and `secrets.yaml` contain secrets and should NOT be committed to git. They're backed up in the Bitwarden item "Homelab Bootstrap Secrets" (with `.env`), the only copy outside this machine. You'll need `secrets.yaml` for disaster recovery or regenerating configs. `generate-configs.sh` notes this at the top of each file it writes and reminds you to update the item: `talosconfig` gets a new client certificate on every run.
 
 ### Adding a new node later
 

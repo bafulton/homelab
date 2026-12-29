@@ -33,6 +33,20 @@ ENV_VARS=(TS_CLIENT_ID TS_CLIENT_SECRET BEELINK_USB_DISK BEELINK_TM_DISK RPI5_US
 log()  { printf "\n==> %s\n" "$*"; }
 err()  { printf "\n[error] %s\n" "$*" >&2; exit 1; }
 
+# .env, secrets.yaml and clusterconfig/talosconfig are gitignored, so this
+# Bitwarden item is their only backup. Update it whenever one of them changes.
+BITWARDEN_ITEM="Homelab Bootstrap Secrets"
+SECRETS_CREATED=false
+
+# Puts the Bitwarden reminder at the top of generated file $1 (a YAML comment).
+add_bitwarden_note() {
+  local tmp="$1.tmp"
+  { printf '# Backed up in Bitwarden as "%s". If you change this file, update that Bitwarden item too.\n' "${BITWARDEN_ITEM}"
+    cat "$1"; } > "${tmp}"
+  chmod 600 "${tmp}"
+  mv "${tmp}" "$1"
+}
+
 load_env() {
   if [[ ! -f "${ENV_FILE}" ]]; then
     err "Missing .env file. Copy .env.example to .env and fill in your values."
@@ -73,9 +87,10 @@ generate_secrets() {
   else
     log "Generating new cluster secrets"
     talosctl gen secrets -o "${SECRETS_FILE}"
-    chmod 600 "${SECRETS_FILE}"
+    add_bitwarden_note "${SECRETS_FILE}"
+    SECRETS_CREATED=true
     printf "  Created: %s\n" "${SECRETS_FILE}"
-    printf "  IMPORTANT: Back up this file securely - it contains cluster CA & keys!\n"
+    printf "  IMPORTANT: it holds the cluster CA & keys. Add it to the Bitwarden item \"%s\".\n" "${BITWARDEN_ITEM}"
   fi
 }
 
@@ -153,6 +168,7 @@ generate_configs() {
   done
 
   talosctl gen config "${common[@]}" --output-types talosconfig -o "${OUTPUT_DIR}/talosconfig"
+  add_bitwarden_note "${OUTPUT_DIR}/talosconfig"
   chmod 600 "${OUTPUT_DIR}"/*
 
   printf "\nGenerated configs in %s/\n" "${OUTPUT_DIR}"
@@ -210,6 +226,14 @@ print_summary() {
   printf "  %s/talosconfig\n" "${OUTPUT_DIR}"
   printf "\nSecrets file (back up securely!):\n"
   printf "  %s\n" "${SECRETS_FILE}"
+
+  # Every run issues a new talosctl client certificate, so talosconfig always changes.
+  printf "\nACTION: update the Bitwarden item \"%s\" with:\n" "${BITWARDEN_ITEM}"
+  printf "  %s/talosconfig (new client certificate on every run)\n" "${OUTPUT_DIR}"
+  if [[ "${SECRETS_CREATED}" == true ]]; then
+    printf "  %s (newly created this run)\n" "${SECRETS_FILE}"
+  fi
+  printf "  and %s too, if you edited it.\n" "${ENV_FILE}"
 }
 
 main() {
