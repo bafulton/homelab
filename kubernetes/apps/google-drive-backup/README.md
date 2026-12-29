@@ -105,7 +105,9 @@ removing the app's access in the Google account, or six months without use.
 
 ## Operations
 
-- **Pause:** set `suspend: true`. A run in progress finishes.
+- Set `suspend: true` on one account to pause its schedule or at the top level
+  to pause all accounts. A run in progress finishes. Remove the account override
+  to resume once any separately suspended Job has been retired.
 - **Run now:** `kubectl create job --from=cronjob/google-drive-backup-<name>` as above.
 - **Refused token:** authorize the account again and replace its token in
   Bitwarden.

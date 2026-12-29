@@ -10,7 +10,7 @@ metadata:
 spec:
   schedule: {{ $.Values.schedule | quote }}
   timeZone: {{ $.Values.timeZone | quote }}
-  suspend: {{ $.Values.suspend }}
+  suspend: {{ or $.Values.suspend (default false .suspend) }}
   concurrencyPolicy: Forbid
   startingDeadlineSeconds: 3600
   successfulJobsHistoryLimit: 1
