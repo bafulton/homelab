@@ -154,6 +154,7 @@ drives:
     users: { ben: ro }
     services:
       - { site: home, login: googledrivebenbackup, uid: 3010, access: rw }
+      - { site: home, login: ncbengoogledrive, uid: 3021, access: ro, client: nextcloud }
     writer: home
     policy: default
   - id: backups-ben-google-takeout
@@ -164,6 +165,7 @@ drives:
     users: { ben: ro }
     services:
       - { site: home, login: googletakeoutbenbackup, uid: 3011, access: rw }
+      - { site: home, login: ncbengoogletakeout, uid: 3022, access: ro, client: nextcloud }
     writer: home
     policy: backups
   - id: backups-ben-overleaf
@@ -174,6 +176,7 @@ drives:
     users: { ben: ro }
     services:
       - { site: home, login: overleafbenbackup, uid: 3006, access: rw }
+      - { site: home, login: ncbenoverleaf, uid: 3023, access: ro, client: nextcloud }
     writer: home
     policy: backups
   - id: backups-ben-github
@@ -182,6 +185,8 @@ drives:
     diskGroup: primary
     owners: [ben]
     users: { ben: ro }
+    services:
+      - { site: home, login: ncbengithub, uid: 3024, access: ro, client: nextcloud }
     writer: home
     policy: backups
 
