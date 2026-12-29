@@ -59,6 +59,8 @@ drives:
   - id: archive
     path: archive
     name: Archive
+    # Avoid repeatedly hashing large SMB uploads while they are still growing.
+    fsWatcherTimeoutS: 3600
     diskGroup: primary
     owners: [emilie]
     users: { emilie: rw }
