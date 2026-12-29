@@ -28,7 +28,7 @@ tailscale:
 mcRouter:
   image:
     repository: itzg/mc-router
-    tag: "1.58.10"
+    tag: "1.59.0"
   resources:
     requests:
       cpu: 10m
