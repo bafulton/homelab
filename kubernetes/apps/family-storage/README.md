@@ -616,6 +616,35 @@ for CSI clients. CSI traffic originates on the host, and each site admits
 only its own node's. Slurm grants **all researchers** RW on live
 Archive, including deletion. Revisit before enrolling another researcher.
 
+### Native clients
+
+An application that speaks SMB itself, rather than through a CSI mount,
+holds its logins' passwords in its own namespace. Name it under
+`samba.clients` with its namespace and the ServiceAccount its External
+Secrets store authenticates as, then add `client: <name>` to each of its
+service entries. The chart renders a `family-storage-client-<name>` Role
+that can `get` exactly those logins' `family-storage-smb-<login>` Secrets,
+bound to that ServiceAccount. The client copies each with a Kubernetes
+`SecretStore` (`remoteNamespace: family-storage`), as Gameplane does for its
+CA.
+
+```yaml
+drives:
+  - id: archive
+    services:
+      - { site: home, login: ncemiliearchive, uid: 3013, access: rw, client: nextcloud }
+samba:
+  clients:
+    nextcloud: { namespace: nextcloud, serviceAccount: nextcloud-smb-credentials }
+```
+
+A login still opens one drive at one site (`svc-<login>/Files`, live data
+only), and `ro` is enforced by Samba and the share mount. Add the client's
+pods to that site's Samba ingress. Rotating or revoking a login follows
+"Rotate or revoke" below. Removing `client` also removes the read grant,
+but the copy in the client's namespace stays until its ExternalSecret is
+deleted.
+
 **Publish.** Allow one RW login on a writer drive. Connect to `svc-<login>/Files`.
 A failed run loses nothing: the drive keeps what it held before the run and
 what the run had already stored when it failed. Each collector writes in the

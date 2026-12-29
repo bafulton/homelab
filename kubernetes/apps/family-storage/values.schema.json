@@ -36,7 +36,8 @@
                 "site": { "$ref": "#/definitions/id" },
                 "login": { "$ref": "#/definitions/user" },
                 "uid": { "type": "integer", "minimum": 3001, "maximum": 3999 },
-                "access": { "$ref": "#/definitions/access" }
+                "access": { "$ref": "#/definitions/access" },
+                "client": { "$ref": "#/definitions/id" }
               }
             }
           }
