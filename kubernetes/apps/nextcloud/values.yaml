@@ -8,7 +8,7 @@
 # operator steps in README.md ("Before enabling").
 enabled: true
 # Enable only after private validation. Turn off first to withdraw access.
-publicRoute: false
+publicRoute: true
 
 # People, by their Pocket ID user ID: the `sub` claim, which Nextcloud uses
 # as the account name, so renaming someone in Pocket ID keeps their account.
