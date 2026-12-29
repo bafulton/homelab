@@ -38,3 +38,15 @@ assert not any(o["metadata"]["name"] == "nextcloud-smb" for o in bootstrap)
 config, = [o for o in bootstrap if o["metadata"]["name"] == "nextcloud-reconcile"]
 assert json.loads(config["data"]["desired.json"])["people"] == []
 render(*fixture, "--set", "smb.enabled=false,publicRoute=true", failure="private bootstrap")
+
+# One password per configured drive, with no unrelated Secret references.
+desired, = [o for o in private if o["metadata"]["name"] == "nextcloud-reconcile"]
+people = json.loads(desired["data"]["desired.json"])["people"]
+logins = [mount["login"] for person in people for mount in person["mounts"]]
+assert len(logins) == len(set(logins))
+if logins:
+    smb, = [o["spec"] for o in private if o["metadata"]["name"] == "nextcloud-smb"]
+    assert smb["secretStoreRef"] == {"name": "family-storage-smb", "kind": "SecretStore"}
+    assert sorted((d["secretKey"], d["remoteRef"]["key"], d["remoteRef"]["property"])
+                  for d in smb["data"]) == sorted(
+        (login, "family-storage-smb-" + login, "password") for login in logins)

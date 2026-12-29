@@ -34,8 +34,8 @@ people:
 # an unavailable site shows its drives as unavailable, never as another
 # site's copy.
 smb:
-  # Bootstrap privately before issuing the service logins.
-  enabled: false
+  # Reconcile only the service logins granted by family-storage.
+  enabled: true
   host: family-storage-samba-home.family-storage.svc.cluster.local
   # The ServiceAccount family-storage lets read these logins' passwords
   # (samba.clients.nextcloud there).
