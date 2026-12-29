@@ -116,7 +116,7 @@ rejected.
 **Addresses:** `cidrs` takes `cidr` and optional `except` entries, for LAN or
 tailnet devices. `0.0.0.0/0` is rejected. Use `internet` instead.
 
-**Names:** `fqdns` lists exact hostnames, for egress only. See
+**Names:** `fqdns` lists hostnames, for egress only. See
 [Names](#names).
 
 ## Names
@@ -139,10 +139,16 @@ resolution is unchanged. The proxy records the addresses behind each listed
 name, and the workload may connect only to those, on the rule's ports.
 Workloads without `fqdns` peers are not intercepted.
 
-Names are exact, lowercase hostnames. Patterns such as `*.example.com` are
-rejected; list each host a workload uses. Keep `internet` only for workloads
-that reach hosts they cannot list, such as user-supplied URLs or a CDN whose
-hostnames change, and say why beside the rule.
+Names are exact, lowercase hostnames. When a service hands out per-request
+hosts under one domain, a name may start with a single `*.` label instead:
+`*.googleusercontent.com` allows `doc-0k-0c-sheets.googleusercontent.com`,
+but neither `googleusercontent.com` nor `a.b.googleusercontent.com`. The
+wildcard needs at least two labels after it, so `*.com` is rejected, as are
+other patterns. Use one only for a domain whose every host belongs to the
+same provider, and say which hosts it covers beside the rule. Keep `internet`
+only for workloads that reach hosts they cannot list this way, such as
+user-supplied URLs or a CDN whose hostnames change, and say why beside the
+rule.
 
 An allowed address is not tied to its name. Behind a shared front end such
 as Cloudflare, one address serves many sites, and the workload can reach all

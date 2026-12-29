@@ -83,10 +83,15 @@ Output: JSON object {"kind": "Endpoints"|"Entities"|"CIDRSet"|"FQDNs", "value": 
 {{- if or (not (kindIs "slice" $value)) (not $value) -}}{{- fail "network-access: fqdns must be a nonempty list" -}}{{- end -}}
 {{- $names := list -}}
 {{- range $value -}}
-{{- if not (regexMatch "^([a-z0-9]([-a-z0-9]*[a-z0-9])?\\.)+[a-z]([-a-z0-9]*[a-z0-9])?$" (toString .)) -}}
-{{- fail (printf "network-access: fqdns entry %q must be an exact lowercase hostname; patterns are not supported" (toString .)) -}}
+{{- $name := toString . -}}
+{{- if regexMatch "^\\*\\.([a-z0-9]([-a-z0-9]*[a-z0-9])?\\.)+[a-z]([-a-z0-9]*[a-z0-9])?$" $name -}}
+{{- /* One leading wildcard label over a name with at least two labels. */ -}}
+{{- $names = append $names (dict "matchPattern" $name) -}}
+{{- else if regexMatch "^([a-z0-9]([-a-z0-9]*[a-z0-9])?\\.)+[a-z]([-a-z0-9]*[a-z0-9])?$" $name -}}
+{{- $names = append $names (dict "matchName" $name) -}}
+{{- else -}}
+{{- fail (printf "network-access: fqdns entry %q must be a lowercase hostname, optionally with one leading *. label" $name) -}}
 {{- end -}}
-{{- $names = append $names (dict "matchName" .) -}}
 {{- end -}}
 {{- dict "kind" "FQDNs" "value" $names | toJson -}}
 {{- else -}}
