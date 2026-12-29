@@ -5,10 +5,10 @@ FROM ghcr.io/astral-sh/uv:0.14.0 AS uv
 # Local accounts are maintained by apply-accounts.sh (jobs resolve theirs
 # through nss_slurm). Unconfigured sssd would otherwise fail repeatedly under
 # supervisord.
-FROM ghcr.io/slinkyproject/login:26.05-ubuntu26.04 AS login-base
+FROM ghcr.io/slinkyproject/login:26.11-ubuntu26.04 AS login-base
 RUN rm /etc/supervisor/conf.d/sssd.conf
 
-FROM ghcr.io/slinkyproject/slurmd:26.05-ubuntu26.04 AS worker-base
+FROM ghcr.io/slinkyproject/slurmd:26.11-ubuntu26.04 AS worker-base
 RUN rm /etc/supervisor/conf.d/sssd.conf
 
 # slurmctld loads every MPI plugin the packages ship, and the pmix ones need
