@@ -32,6 +32,10 @@ spec:
     - vers=3.1.1
     - seal
     - nosharesock
+    # Unpacking writes far more than Samba and this pod can buffer, so
+    # writes bypass the client cache and outstanding requests are capped.
+    - cache=none
+    - max_credits=256
     - nounix
     - uid={{ $.Values.uid }}
     - forceuid

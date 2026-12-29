@@ -7,8 +7,6 @@
 # organization.
 accounts:
   - name: ben
-    # Hold the initial mirror after both the SMB client and server hit their memory limits.
-    suspend: true
     storage:
       directWrites: true
       login: googledrivebenbackup

@@ -8,7 +8,7 @@
 # operator steps in README.md ("Before enabling").
 enabled: true
 # Enable only after private validation. Turn off first to withdraw access.
-publicRoute: false
+publicRoute: true
 
 # People, by their Pocket ID user ID: the `sub` claim, which Nextcloud uses
 # as the account name, so renaming someone in Pocket ID keeps their account.
@@ -29,13 +29,20 @@ people:
       - { path: /Backups/Google Takeout, login: ncemiliegoogletakeout, readOnly: true }
       - { path: /Backups/Overleaf, login: ncemilieoverleaf, readOnly: true }
       - { path: /Backups/Zotero, login: ncemiliezotero, readOnly: true }
+  - name: ben
+    uid: c761899f-8634-4d24-ba3a-8cbdcc5575d0
+    mounts:
+      - { path: /Backups/GitHub, login: ncbengithub, readOnly: true }
+      - { path: /Backups/Google Drive, login: ncbengoogledrive, readOnly: true }
+      - { path: /Backups/Google Takeout, login: ncbengoogletakeout, readOnly: true }
+      - { path: /Backups/Overleaf, login: ncbenoverleaf, readOnly: true }
 
 # The family-storage site Nextcloud reads, always the site's own Service so
 # an unavailable site shows its drives as unavailable, never as another
 # site's copy.
 smb:
-  # Bootstrap privately before issuing the service logins.
-  enabled: false
+  # Reconcile only the service logins granted by family-storage.
+  enabled: true
   host: family-storage-samba-home.family-storage.svc.cluster.local
   # The ServiceAccount family-storage lets read these logins' passwords
   # (samba.clients.nextcloud there).
@@ -51,9 +58,14 @@ oidc:
 # Apps and settings the start-up reconciliation applies (files/reconcile.php).
 apps:
   enable: [files_external, user_oidc]
-  # Onboarding and outbound features this deployment does not use, and
-  # federation (sharing with other Nextcloud servers).
   disable:
+    # Keep Files as the only workspace for both accounts.
+    - activity
+    - circles  # Teams
+    - dashboard
+    - office
+    - photos
+    # Onboarding, outbound features and federation.
     - app_api
     - federation
     - firstrunwizard
@@ -186,6 +198,7 @@ nextcloud:
       homelab.config.php: |-
         <?php
         $CONFIG = array (
+          'defaultapp' => 'files',
           // No starter files: a person's files are their drives.
           'skeletondirectory' => '',
           'templatedirectory' => '',

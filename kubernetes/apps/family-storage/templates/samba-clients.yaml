@@ -1,0 +1,51 @@
+{{- /*
+Native SMB clients: applications that connect to Samba themselves, such as
+Nextcloud, rather than through a CSI mount on the node. Each needs the
+passwords of its own service logins in its own namespace. A service entry
+with `client: <name>` lets that client's ServiceAccount (samba.clients) read
+exactly that login's generated Secret, and nothing else here. The client
+copies it with an External Secrets SecretStore of its own. See README.md
+("Native clients").
+*/ -}}
+{{- $clients := .Values.samba.clients | default dict }}
+{{- $grants := dict }}
+{{- range .Values.drives }}
+{{- range $svc := .services }}
+{{- with $svc.client }}
+{{- if not (hasKey $clients .) }}
+{{- fail (printf "family-storage: service %s names unknown client %s" $svc.login .) }}
+{{- end }}
+{{- $_ := set $grants . (append (get $grants . | default list) (printf "family-storage-smb-%s" $svc.login)) }}
+{{- end }}
+{{- end }}
+{{- end }}
+{{- range $name := keys $grants | sortAlpha }}
+{{- $client := index $clients $name }}
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: family-storage-client-{{ $name }}
+rules:
+  - apiGroups: [""]
+    resources: [secrets]
+    resourceNames: {{ index $grants $name | sortAlpha | toJson }}
+    verbs: [get]
+  # External Secrets checks the store by asking whether it may read Secrets.
+  - apiGroups: [authorization.k8s.io]
+    resources: [selfsubjectrulesreviews]
+    verbs: [create]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: family-storage-client-{{ $name }}
+subjects:
+  - kind: ServiceAccount
+    name: {{ required (printf "family-storage: samba.clients.%s.serviceAccount" $name) $client.serviceAccount }}
+    namespace: {{ required (printf "family-storage: samba.clients.%s.namespace" $name) $client.namespace }}
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: Role
+  name: family-storage-client-{{ $name }}
+{{- end }}

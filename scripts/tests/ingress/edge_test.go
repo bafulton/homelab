@@ -51,7 +51,7 @@ func TestSharedEdgeListener(t *testing.T) {
 				for _, r := range refs {
 					names[r.(map[string]any)["name"]] = true
 				}
-				if len(refs) != 2 || !names["media-fultonhuffman-com-tls"] || !names["games-fultonhuffman-com-tls"] {
+				if len(refs) != 3 || !names["media-fultonhuffman-com-tls"] || !names["games-fultonhuffman-com-tls"] || !names["files-fultonhuffman-com-tls"] {
 					t.Fatalf("missing edge certificates: %v", refs)
 				}
 			}

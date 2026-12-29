@@ -20,17 +20,18 @@ flowchart LR
 
 ## What a person sees
 
-Emilie signs in with Pocket ID and sees the same drives as in Finder:
+After Pocket ID sign-in, each person sees their own drives. Only Emilie has Archive.
 
-| Folder | Drive | Access |
-|---|---|---|
-| `Archive/` | `archive` | read-write |
-| `Backups/Anticommute/`, `GitHub/`, `Google Drive - Personal/`, `Google Drive - WFU/`, `Google Takeout/`, `Overleaf/`, `Zotero/` | `backups-emilie-*` | read-only |
+| Person | Folder | Drive | Access |
+|---|---|---|---|
+| Emilie | `Archive/` | `archive` | read-write |
+| Emilie | `Backups/Anticommute/`, `GitHub/`, `Google Drive - Personal/`, `Google Drive - WFU/`, `Google Takeout/`, `Overleaf/`, `Zotero/` | `backups-emilie-*` | read-only |
+| Ben | `Backups/GitHub/`, `Google Drive/`, `Google Takeout/`, `Overleaf/` | `backups-ben-*` | read-only |
 
 Every mount is a family-storage service login with `client: nextcloud`
-(`ncemilie<drive>`), applicable to that one account. Samba enforces each
+(`ncemilie<drive>` or `ncben<drive>`), applicable to that one account. Samba enforces each
 login's access. Nextcloud also marks the Backups mounts read-only, so the web
-interface does not offer edits that Samba would refuse. Her own Nextcloud
+interface does not offer edits that Samba would refuse. Each person’s Nextcloud
 storage has a zero quota and no starter files, so nothing lands outside the
 drives. `Backups/` itself is only a container for the mounts. Nextcloud
 creates it the first time the account's top folder is listed, which the web
@@ -143,7 +144,7 @@ account `breakglass` signs in at `/login?direct=1` with the password in
    `publicRoute: false`. The web Service has no HTTPRoute or gateway ingress.
 5. Check private health and OIDC below. During a confirmed Samba restart
    window merge the family-storage logins. Verify the eight
-   `family-storage-smb-ncemilie*` Secrets and `family-storage-client-nextcloud`
+   `family-storage-smb-ncemilie*` and four `family-storage-smb-ncben*` Secrets and `family-storage-client-nextcloud`
    Role before setting `smb.enabled: true`. The next start requires every
    login. Turning this switch off later removes every configured mount.
 
@@ -152,7 +153,7 @@ account `breakglass` signs in at `/login?direct=1` with the password in
 Run `helm dependency update` and `python3 fixtures/test_render.py` from
 this directory. After Argo sync, check the three PVCs are Bound, all
 ExternalSecrets are Ready, the app and cron containers started and the
-reconciler logged zero mounts at bootstrap and eight after SMB activation. Confirm no HTTPRoute exists in nextcloud.
+reconciler logged zero mounts at bootstrap and twelve after SMB activation. Confirm no HTTPRoute exists in nextcloud.
 Use a temporary local `kubectl -n nextcloud port-forward svc/nextcloud 18080:8080`
 and request `/status.php` with Host `files.fultonhuffman.com`. Check installed,
 no upgrade pending, and maintenance off. Verify the redirect from `/login`.
@@ -170,9 +171,11 @@ the following checks immediately and withdraw the route on failure.
 
 - Sign in as Emilie from outside the tailnet. The account is her Pocket ID
   user ID, and she sees Archive and the seven Backups folders.
+- Sign in as Ben. Check for four Backups folders and no Archive. Verify
+  that same-named folders use the correct account’s own login.
 - A Pocket ID account outside `app-nextcloud` is refused.
 - Upload to Backups is refused (403) and Samba's `smbstatus` shows each
-  `ncemilie*` login reading only its own share.
+  `ncemilie*` or `ncben*` login reading only its own share.
 - Edit in the web, see it over SMB; edit in Finder, see it after opening the
   folder; a deep change appears after the next hourly rescan.
 - A share link downloads without signing in, with and without a password; a
