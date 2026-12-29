@@ -32,6 +32,11 @@ spec:
     - vers=3.1.1
     - seal
     - nosharesock
+    {{- if .storage.directWrites }}
+    # Avoid a second backlog of cached writes when the archive disk is busy.
+    - cache=none
+    - max_credits=256
+    {{- end }}
     - nounix
     - uid={{ $.Values.uid }}
     - forceuid

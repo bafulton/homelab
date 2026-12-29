@@ -10,6 +10,7 @@ accounts:
     # Hold the initial mirror after both the SMB client and server hit their memory limits.
     suspend: true
     storage:
+      directWrites: true
       login: googledrivebenbackup
       address: family-storage-samba-home.family-storage.svc.cluster.local
       node: gmktec

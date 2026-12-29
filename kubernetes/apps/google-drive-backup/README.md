@@ -120,3 +120,19 @@ removing the app's access in the Google account, or six months without use.
 - **Remove an account:** suspend or remove its entry, remove the app's
   access in the Google account, then follow family-storage's "Rotate or
   revoke" for the storage login. The drive's contents stay in place.
+
+### Large initial mirrors
+
+Ben’s initial mirror filled the collector’s 1 GiB limit with SMB writeback
+while the corresponding Samba worker used about 900 MiB of anonymous memory.
+For this account, `storage.directWrites` uses `cache=none` to bypass the
+client data cache and `max_credits=256` to limit outstanding SMB requests.
+This can slow small files. The credit setting is not a process memory limit.
+Other accounts retain their normal mount settings.
+
+Change mount options while the account is suspended and its volume is
+unmounted. On the next run, check the CIFS options in the collector’s
+`/proc/mounts` and watch `file_writeback` in its cgroup `memory.stat`
+alongside Samba’s `anon` and both containers’ `memory.events`. A suspended
+Job still counts as active for the CronJob’s Forbid policy. Retire it before
+resuming the schedule so the next run mounts the volume afresh.
