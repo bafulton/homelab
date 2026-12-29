@@ -29,6 +29,13 @@ people:
       - { path: /Backups/Google Takeout, login: ncemiliegoogletakeout, readOnly: true }
       - { path: /Backups/Overleaf, login: ncemilieoverleaf, readOnly: true }
       - { path: /Backups/Zotero, login: ncemiliezotero, readOnly: true }
+  - name: ben
+    uid: c761899f-8634-4d24-ba3a-8cbdcc5575d0
+    mounts:
+      - { path: /Backups/GitHub, login: ncbengithub, readOnly: true }
+      - { path: /Backups/Google Drive, login: ncbengoogledrive, readOnly: true }
+      - { path: /Backups/Google Takeout, login: ncbengoogletakeout, readOnly: true }
+      - { path: /Backups/Overleaf, login: ncbenoverleaf, readOnly: true }
 
 # The family-storage site Nextcloud reads, always the site's own Service so
 # an unavailable site shows its drives as unavailable, never as another
