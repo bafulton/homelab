@@ -13,7 +13,7 @@ RUN rm /etc/supervisor/conf.d/sssd.conf
 
 # slurmctld loads every MPI plugin the packages ship, and the pmix ones need
 # the PMIx library, which only Slinky's slurmd image carries.
-FROM ghcr.io/slinkyproject/slurmctld:26.05-ubuntu26.04 AS controller
+FROM ghcr.io/slinkyproject/slurmctld:26.11-ubuntu26.04 AS controller
 RUN apt-get update \
     && DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends libpmix2t64 \
     && rm -rf /var/lib/apt/lists/* \
