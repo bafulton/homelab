@@ -18,9 +18,16 @@ kind: ProxyClass
 metadata:
   name: family-storage-{{ $name }}
 spec:
+  metrics:
+    enable: true
   statefulSet:
     pod:
+      annotations:
+        prometheus.io/scrape: "true"
+        prometheus.io/port: "9002"
       labels:
+        app.kubernetes.io/name: family-storage-proxy
+        app.kubernetes.io/instance: {{ .hostname | quote }}
         archive.homelab.io/site: {{ $name }}
       {{- with $placement.priorityClassName }}
       priorityClassName: {{ . }}
@@ -53,6 +60,14 @@ spec:
       port: 445
       targetPort: smb
       protocol: TCP
+{{- include "network-access.policy" (dict
+      "name" (printf "%s-%s-proxy-metrics" $.Release.Name $name)
+      "namespace" "tailscale"
+      "owner" $.Release.Name
+      "selector" (dict "tailscale.com/managed" "true"
+                       "tailscale.com/parent-resource-ns" $.Release.Namespace
+                       "tailscale.com/parent-resource" (printf "family-storage-samba-%s-tailscale" $name))
+      "ingress" (list (dict "from" (list "metrics") "ports" (list 9002)))) }}
 {{- end }}
 {{- end }}
 {{- end }}
