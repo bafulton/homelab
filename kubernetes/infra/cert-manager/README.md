@@ -110,6 +110,6 @@ renewal is not automatic client trust distribution.
 
 [traefik-admin](../traefik-admin/README.md) owns its wildcard Certificate/Secret in
 namespace `traefik-admin`; [traefik-apps](../traefik-apps/README.md) owns the household-local
-private-CA certificate plus the media/games public certificates in namespace `traefik-apps`.
+private-CA certificate plus the media/games/files public certificates in namespace `traefik-apps`.
 Public certificates use `letsencrypt-production`; household-local uses `homelab-ca`. No cross-namespace
 Secret sharing is needed.

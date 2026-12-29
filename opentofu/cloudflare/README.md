@@ -147,7 +147,7 @@ To expose a specific subdomain on `catfish-mountain.com` (or any private domain)
 - The cloudflared deployment receives its tunnel token through Bitwarden
 - Cloudflare handles TLS termination for public domains (Universal SSL)
 - A few `fultonhuffman.com` names bypass the tunnel with DNS-only (`proxied = false`) A records pointing at the OCI edge forwarder. Their address comes from the controller-managed `oci-forwarder-outputs` Secret
-  - `media.fultonhuffman.com`, so Jellyfin's video does not cross Cloudflare's CDN, and `games.fultonhuffman.com`, for BottleShip's multi-GB game bundles. The wildcard CNAME and the tunnel ingress rule are both left intact, which is also the rollback - remove a record and its traffic returns to the tunnel
+  - `media.fultonhuffman.com`, so Jellyfin's video does not cross Cloudflare's CDN, `games.fultonhuffman.com`, for BottleShip's multi-GB game bundles, and `files.fultonhuffman.com`, for Nextcloud's research data. Removing a record sends new DNS lookups back to the tunnel. For Nextcloud, first set `publicRoute: false` in the app chart and verify Argo CD removed the HTTPRoute. The tunnel has no files route.
   - Game servers (`game_direct`): one record per game in the forwarder's `var.games`, plus a wildcard such as `*.minecraft` for a game routed by hostname. Game traffic is plain TCP and UDP, which the tunnel can't carry
 - Private domain TLS (*.catfish-mountain.com) is handled by Let's Encrypt in the cluster
 - The tunnel always routes to `traefik-apps.traefik-apps.svc.cluster.local:80` - Traefik handles routing to services

@@ -82,6 +82,7 @@ traefik:
         certificateRefs:
           - name: media-fultonhuffman-com-tls
           - name: games-fultonhuffman-com-tls
+          - name: files-fultonhuffman-com-tls
         mode: Terminate
   topologySpreadConstraints:
   - maxSkew: 1
