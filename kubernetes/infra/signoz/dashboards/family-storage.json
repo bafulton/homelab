@@ -41,6 +41,24 @@
               "width": 6,
               "x": 6,
               "y": 0
+            },
+            {
+              "content": {
+                "$ref": "#/spec/panels/derp_inbound"
+              },
+              "height": 6,
+              "width": 6,
+              "x": 0,
+              "y": 6
+            },
+            {
+              "content": {
+                "$ref": "#/spec/panels/derp_outbound"
+              },
+              "height": 6,
+              "width": 6,
+              "x": 6,
+              "y": 6
             }
           ]
         }
@@ -660,6 +678,142 @@
                           "legend": "{{site}} / {{drive}}",
                           "name": "A",
                           "query": "(time() - max by (site, drive) (family_storage_conflict_scan_seconds)) / 60",
+                          "stats": false,
+                          "step": 0
+                        }
+                      }
+                    ]
+                  }
+                }
+              }
+            }
+          ]
+        }
+      },
+      "derp_inbound": {
+        "kind": "Panel",
+        "spec": {
+          "display": {
+            "name": "DERP share of inbound bytes (%)",
+            "description": "Five-minute byte share across all clients of each archive proxy. Inbound includes uploads. Idle or missing series leave a gap. Direct and peer relay traffic count only in the denominator."
+          },
+          "links": [],
+          "plugin": {
+            "kind": "signoz/TimeSeriesPanel",
+            "spec": {
+              "axes": {
+                "isLogScale": false,
+                "softMin": 0
+              },
+              "chartAppearance": {
+                "fillMode": "none",
+                "lineInterpolation": "linear",
+                "lineStyle": "solid",
+                "showPoints": false,
+                "spanGaps": {
+                  "fillLessThan": "",
+                  "fillOnlyBelow": false
+                }
+              },
+              "formatting": {
+                "decimalPrecision": "1",
+                "unit": "none"
+              },
+              "legend": {
+                "customColors": null,
+                "mode": "list",
+                "position": "bottom"
+              },
+              "thresholds": [],
+              "visualization": {
+                "fillSpans": false,
+                "timePreference": "global_time"
+              }
+            }
+          },
+          "queries": [
+            {
+              "kind": "time_series",
+              "spec": {
+                "plugin": {
+                  "kind": "signoz/CompositeQuery",
+                  "spec": {
+                    "queries": [
+                      {
+                        "type": "promql",
+                        "spec": {
+                          "disabled": false,
+                          "legend": "{{signoz_k8s_instance}}",
+                          "name": "A",
+                          "query": "100 * sum by (signoz_k8s_instance) (rate(tailscaled_inbound_bytes_total{k8s_namespace_name=\"tailscale\",signoz_k8s_name=\"family-storage-proxy\",path=\"derp\"}[5m])) / (sum by (signoz_k8s_instance) (rate(tailscaled_inbound_bytes_total{k8s_namespace_name=\"tailscale\",signoz_k8s_name=\"family-storage-proxy\"}[5m])) > 0)",
+                          "stats": false,
+                          "step": 0
+                        }
+                      }
+                    ]
+                  }
+                }
+              }
+            }
+          ]
+        }
+      },
+      "derp_outbound": {
+        "kind": "Panel",
+        "spec": {
+          "display": {
+            "name": "DERP share of outbound bytes (%)",
+            "description": "Five-minute byte share across all clients of each archive proxy. Outbound includes downloads. Idle or missing series leave a gap. Direct and peer relay traffic count only in the denominator."
+          },
+          "links": [],
+          "plugin": {
+            "kind": "signoz/TimeSeriesPanel",
+            "spec": {
+              "axes": {
+                "isLogScale": false,
+                "softMin": 0
+              },
+              "chartAppearance": {
+                "fillMode": "none",
+                "lineInterpolation": "linear",
+                "lineStyle": "solid",
+                "showPoints": false,
+                "spanGaps": {
+                  "fillLessThan": "",
+                  "fillOnlyBelow": false
+                }
+              },
+              "formatting": {
+                "decimalPrecision": "1",
+                "unit": "none"
+              },
+              "legend": {
+                "customColors": null,
+                "mode": "list",
+                "position": "bottom"
+              },
+              "thresholds": [],
+              "visualization": {
+                "fillSpans": false,
+                "timePreference": "global_time"
+              }
+            }
+          },
+          "queries": [
+            {
+              "kind": "time_series",
+              "spec": {
+                "plugin": {
+                  "kind": "signoz/CompositeQuery",
+                  "spec": {
+                    "queries": [
+                      {
+                        "type": "promql",
+                        "spec": {
+                          "disabled": false,
+                          "legend": "{{signoz_k8s_instance}}",
+                          "name": "A",
+                          "query": "100 * sum by (signoz_k8s_instance) (rate(tailscaled_outbound_bytes_total{k8s_namespace_name=\"tailscale\",signoz_k8s_name=\"family-storage-proxy\",path=\"derp\"}[5m])) / (sum by (signoz_k8s_instance) (rate(tailscaled_outbound_bytes_total{k8s_namespace_name=\"tailscale\",signoz_k8s_name=\"family-storage-proxy\"}[5m])) > 0)",
                           "stats": false,
                           "step": 0
                         }

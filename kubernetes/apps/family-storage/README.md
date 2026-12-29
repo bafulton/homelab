@@ -687,6 +687,34 @@ writer to a different replica.
 
 ## Operations
 
+### Measure relayed archive traffic
+
+From the repo root with kubectl access to the proxy pods, run either command.
+The sampler reads existing Tailscale counters twice and needs no deployment.
+
+```sh
+python3 scripts/archive-derp.py home --seconds 30
+python3 scripts/archive-derp.py university --seconds 30
+```
+
+In SigNoz, open **Family Storage → Site connectivity**. Each line shows the
+percentage of bytes that crossed DERP over five minutes for one site's SMB
+proxy, aggregated across clients. Read inbound for uploads and outbound for
+downloads. A connection can use different paths in each direction. The
+denominator includes direct IPv4, direct IPv6 and peer relay bytes, so a zero
+DERP share alone cannot prove a direct path. These are tunnel counters, not
+file progress. An idle proxy or missing data leaves a gap.
+
+**Rollout** — Schedule the initial [metrics change](https://tailscale.com/docs/kubernetes-operator/manage-and-configure/expose-metrics)
+outside active transfers. Changing the ProxyClass pod template can reconnect
+SMB clients at both sites. After rollout, check for
+`tailscaled_inbound_bytes_total` and `tailscaled_outbound_bytes_total` with
+`signoz_k8s_name="family-storage-proxy"` and the expected
+`signoz_k8s_instance` for each site. Compare the panels with a five-minute
+sample during a steady transfer. If samples show traffic but the panels stay
+empty, check scraper discovery, labels and TCP 9002 access before interpreting
+the result. Reverting the template can also interrupt transfers.
+
 ### Take a disk offline or replace it
 
 1. Close files and eject Finder shares. Stop publishers, drain any jobs that
