@@ -58,9 +58,14 @@ oidc:
 # Apps and settings the start-up reconciliation applies (files/reconcile.php).
 apps:
   enable: [files_external, user_oidc]
-  # Onboarding and outbound features this deployment does not use, and
-  # federation (sharing with other Nextcloud servers).
   disable:
+    # Keep Files as the only workspace for both accounts.
+    - activity
+    - circles  # Teams
+    - dashboard
+    - office
+    - photos
+    # Onboarding, outbound features and federation.
     - app_api
     - federation
     - firstrunwizard
@@ -193,6 +198,7 @@ nextcloud:
       homelab.config.php: |-
         <?php
         $CONFIG = array (
+          'defaultapp' => 'files',
           // No starter files: a person's files are their drives.
           'skeletondirectory' => '',
           'templatedirectory' => '',
