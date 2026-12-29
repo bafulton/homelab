@@ -28,7 +28,7 @@ its archive site enabled, a fixed address and, when set, a valid device ID.
 {{- end -}}
 
 {{/*
-The Syncthing folders, as a JSON list of {id, path, modes: {site: type}}.
+The Syncthing folders, as a JSON list of {id, path, modes: {site: type}, fsWatcherTimeoutS?}.
 No writer means send-receive everywhere; a `writer` sends only and
 every other site receives only. Folders never nest, and every folder is a
 drive, so it carries a folder marker the guard and Syncthing
@@ -49,7 +49,11 @@ both check.
 {{- $_ := set $modes . (eq . $writer | ternary "sendonly" "receiveonly") -}}
 {{- end -}}
 {{- end -}}
-{{- $folders = append $folders (dict "id" .id "path" $path "modes" $modes) -}}
+{{- $folder := dict "id" .id "path" $path "modes" $modes -}}
+{{- with .fsWatcherTimeoutS -}}
+{{- $_ := set $folder "fsWatcherTimeoutS" . -}}
+{{- end -}}
+{{- $folders = append $folders $folder -}}
 {{- end -}}
 {{- range $a := $folders -}}
 {{- range $b := $folders -}}
@@ -104,7 +108,7 @@ config.xml: |
   {{- end }}
   {{- end }}
   {{- range $folders }}
-      <folder id="{{ .id }}" label="{{ .path }}" path="/data/{{ .path }}" type="{{ index .modes $name }}" rescanIntervalS="3600" fsWatcherEnabled="true" fsWatcherDelayS="10" ignorePerms="false" autoNormalize="true">
+      <folder id="{{ .id }}" label="{{ .path }}" path="/data/{{ .path }}" type="{{ index .modes $name }}" rescanIntervalS="3600" fsWatcherEnabled="true" fsWatcherDelayS="10"{{ with .fsWatcherTimeoutS }} fsWatcherTimeoutS="{{ . | int }}"{{ end }} ignorePerms="false" autoNormalize="true">
           <filesystemType>basic</filesystemType>
           {{- range $peer := $peers }}
           {{- with (index $root.Values.syncthing.sites $peer).deviceID }}

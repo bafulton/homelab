@@ -192,6 +192,13 @@ Every logical drive is one Syncthing folder. The ID stays stable across display 
 The [family storage map](../../../docs/family-storage-map.md#logical-drives)
 lists every drive with its writer site.
 
+Archive sets `fsWatcherTimeoutS: 3600` at both sites. Syncthing normally
+batches changes for 10 seconds. For a file that keeps changing, its default
+one-minute timeout can trigger repeated hashing of a growing upload. Archive
+lets the watcher wait up to an hour for writes to settle. This can also
+delay deletions. The independent hourly rescan can still encounter an
+unfinished upload. Other drives use Syncthing's default timeout.
+
 Every folder:
 
 - uses `.archive-folder` as its Syncthing marker. Syncthing never creates a
