@@ -1,7 +1,7 @@
 dependencies:
 - name: argo-cd
   repository: https://argoproj.github.io/argo-helm
-  version: 10.21.1
+  version: 10.21.2
 - name: gateway-route
   repository: file://../../../charts/gateway-route
   version: 1.0.0
@@ -11,5 +11,5 @@ dependencies:
 - name: network-access
   repository: file://../../../charts/network-access
   version: 1.0.0
-digest: sha256:0753189c3a651d464477f73a34e5138db22bb6e2187413ce11b5bdd0abff91ec
-generated: "2026-12-30T14:00:51.15605142Z"
+digest: sha256:275314f5079c377341b180658c7e6270bdab9fd64492b50fceb8e78d7954b9a9
+generated: "2026-12-30T22:47:36.787231113Z"
