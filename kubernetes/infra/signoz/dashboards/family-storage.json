@@ -10,7 +10,7 @@
   "spec": {
     "display": {
       "name": "Family Storage",
-      "description": "Check both sites before moving work between them. Missing or stale observations mean status is unknown. Queues cover only scanned changes."
+      "description": "Storage health and Tailscale activity are independent of replication. Pausing Syncthing removes its deployments and stops its detailed reports. Missing or stale health data is unknown."
     },
     "duration": "",
     "layouts": [
@@ -21,12 +21,12 @@
             "collapse": {
               "open": true
             },
-            "title": "Site connectivity"
+            "title": "Storage and replication"
           },
           "items": [
             {
               "content": {
-                "$ref": "#/spec/panels/age"
+                "$ref": "#/spec/panels/free"
               },
               "height": 6,
               "width": 6,
@@ -35,7 +35,56 @@
             },
             {
               "content": {
-                "$ref": "#/spec/panels/peers_connected"
+                "$ref": "#/spec/panels/replication"
+              },
+              "height": 6,
+              "width": 6,
+              "x": 6,
+              "y": 0
+            },
+            {
+              "content": {
+                "$ref": "#/spec/panels/observed"
+              },
+              "height": 6,
+              "width": 6,
+              "x": 0,
+              "y": 6
+            },
+            {
+              "content": {
+                "$ref": "#/spec/panels/snapshot_problems"
+              },
+              "height": 6,
+              "width": 6,
+              "x": 6,
+              "y": 6
+            }
+          ]
+        }
+      },
+      {
+        "kind": "Grid",
+        "spec": {
+          "display": {
+            "collapse": {
+              "open": true
+            },
+            "title": "Tailscale traffic · DERP percentages are blank when idle"
+          },
+          "items": [
+            {
+              "content": {
+                "$ref": "#/spec/panels/inbound"
+              },
+              "height": 6,
+              "width": 6,
+              "x": 0,
+              "y": 0
+            },
+            {
+              "content": {
+                "$ref": "#/spec/panels/outbound"
               },
               "height": 6,
               "width": 6,
@@ -70,9 +119,85 @@
             "collapse": {
               "open": true
             },
-            "title": "Work remaining at the receiving site"
+            "title": "Snapshots and disk health"
           },
           "items": [
+            {
+              "content": {
+                "$ref": "#/spec/panels/archive_age"
+              },
+              "height": 6,
+              "width": 6,
+              "x": 0,
+              "y": 0
+            },
+            {
+              "content": {
+                "$ref": "#/spec/panels/backup_age"
+              },
+              "height": 6,
+              "width": 6,
+              "x": 6,
+              "y": 0
+            },
+            {
+              "content": {
+                "$ref": "#/spec/panels/errors"
+              },
+              "height": 6,
+              "width": 6,
+              "x": 0,
+              "y": 6
+            },
+            {
+              "content": {
+                "$ref": "#/spec/panels/scrub_problem"
+              },
+              "height": 6,
+              "width": 6,
+              "x": 6,
+              "y": 6
+            },
+            {
+              "content": {
+                "$ref": "#/spec/panels/scrub_age"
+              },
+              "height": 6,
+              "width": 12,
+              "x": 0,
+              "y": 12
+            }
+          ]
+        }
+      },
+      {
+        "kind": "Grid",
+        "spec": {
+          "display": {
+            "collapse": {
+              "open": true
+            },
+            "title": "Syncthing · detailed reports stop when paused"
+          },
+          "items": [
+            {
+              "content": {
+                "$ref": "#/spec/panels/age"
+              },
+              "height": 6,
+              "width": 6,
+              "x": 0,
+              "y": 0
+            },
+            {
+              "content": {
+                "$ref": "#/spec/panels/peers_connected"
+              },
+              "height": 6,
+              "width": 6,
+              "x": 6,
+              "y": 0
+            },
             {
               "content": {
                 "$ref": "#/spec/panels/pending_items"
@@ -80,7 +205,7 @@
               "height": 6,
               "width": 6,
               "x": 0,
-              "y": 0
+              "y": 6
             },
             {
               "content": {
@@ -89,7 +214,7 @@
               "height": 6,
               "width": 6,
               "x": 6,
-              "y": 0
+              "y": 6
             },
             {
               "content": {
@@ -98,7 +223,7 @@
               "height": 6,
               "width": 6,
               "x": 0,
-              "y": 6
+              "y": 12
             },
             {
               "content": {
@@ -107,7 +232,7 @@
               "height": 6,
               "width": 6,
               "x": 6,
-              "y": 6
+              "y": 12
             }
           ]
         }
@@ -814,6 +939,754 @@
                           "legend": "{{signoz_k8s_instance}}",
                           "name": "A",
                           "query": "100 * sum by (signoz_k8s_instance) (rate(tailscaled_outbound_bytes_total{k8s_namespace_name=\"tailscale\",signoz_k8s_name=\"family-storage-proxy\",path=\"derp\"}[5m])) / (sum by (signoz_k8s_instance) (rate(tailscaled_outbound_bytes_total{k8s_namespace_name=\"tailscale\",signoz_k8s_name=\"family-storage-proxy\"}[5m])) > 0)",
+                          "stats": false,
+                          "step": 0
+                        }
+                      }
+                    ]
+                  }
+                }
+              }
+            }
+          ]
+        }
+      },
+      "free": {
+        "kind": "Panel",
+        "spec": {
+          "display": {
+            "name": "Free space (TiB)",
+            "description": "Available space on each physical drive. All shares at a site use the same disk."
+          },
+          "links": [],
+          "plugin": {
+            "kind": "signoz/TimeSeriesPanel",
+            "spec": {
+              "axes": {
+                "isLogScale": false,
+                "softMin": 0
+              },
+              "chartAppearance": {
+                "fillMode": "none",
+                "lineInterpolation": "linear",
+                "lineStyle": "solid",
+                "showPoints": false,
+                "spanGaps": {
+                  "fillLessThan": "",
+                  "fillOnlyBelow": false
+                }
+              },
+              "formatting": {
+                "decimalPrecision": "2",
+                "unit": "none"
+              },
+              "legend": {
+                "customColors": null,
+                "mode": "list",
+                "position": "bottom"
+              },
+              "thresholds": [],
+              "visualization": {
+                "fillSpans": false,
+                "timePreference": "global_time"
+              }
+            }
+          },
+          "queries": [
+            {
+              "kind": "time_series",
+              "spec": {
+                "plugin": {
+                  "kind": "signoz/CompositeQuery",
+                  "spec": {
+                    "queries": [
+                      {
+                        "type": "promql",
+                        "spec": {
+                          "disabled": false,
+                          "legend": "{{site}}",
+                          "name": "A",
+                          "query": "min by (site) (family_storage_free_bytes) / 1099511627776",
+                          "stats": false,
+                          "step": 0
+                        }
+                      }
+                    ]
+                  }
+                }
+              }
+            }
+          ]
+        }
+      },
+      "replication": {
+        "kind": "Panel",
+        "spec": {
+          "display": {
+            "name": "Syncthing availability (2 running, 1 unavailable, 0 paused or absent)",
+            "description": "A pause removes the deployment. Use the snapshot deployment as the site inventory when Syncthing is absent. A running replica does not guarantee a connected peer or current data."
+          },
+          "links": [],
+          "plugin": {
+            "kind": "signoz/TimeSeriesPanel",
+            "spec": {
+              "axes": {
+                "isLogScale": false,
+                "softMin": 0
+              },
+              "chartAppearance": {
+                "fillMode": "none",
+                "lineInterpolation": "linear",
+                "lineStyle": "solid",
+                "showPoints": false,
+                "spanGaps": {
+                  "fillLessThan": "",
+                  "fillOnlyBelow": false
+                }
+              },
+              "formatting": {
+                "decimalPrecision": "0",
+                "unit": "none"
+              },
+              "legend": {
+                "customColors": null,
+                "mode": "list",
+                "position": "bottom"
+              },
+              "thresholds": [],
+              "visualization": {
+                "fillSpans": false,
+                "timePreference": "global_time"
+              }
+            }
+          },
+          "queries": [
+            {
+              "kind": "time_series",
+              "spec": {
+                "plugin": {
+                  "kind": "signoz/CompositeQuery",
+                  "spec": {
+                    "queries": [
+                      {
+                        "type": "promql",
+                        "spec": {
+                          "disabled": false,
+                          "legend": "{{site}}",
+                          "name": "A",
+                          "query": "clamp_max(max by (site) (label_replace(kube_deployment_status_replicas_available{namespace=\"family-storage\",deployment=~\"family-storage-syncthing-(.+)\"}, \"site\", \"$1\", \"deployment\", \"family-storage-syncthing-(.+)\")), 1) + 1 or (0 * max by (site) (label_replace(kube_deployment_status_replicas_available{namespace=\"family-storage\",deployment=~\"family-storage-snapshots-(.+)\"}, \"site\", \"$1\", \"deployment\", \"family-storage-snapshots-(.+)\")))",
+                          "stats": false,
+                          "step": 0
+                        }
+                      }
+                    ]
+                  }
+                }
+              }
+            }
+          ]
+        }
+      },
+      "observed": {
+        "kind": "Panel",
+        "spec": {
+          "display": {
+            "name": "Maintenance report age (minutes)",
+            "description": "Treat disk and snapshot data as unknown above 15 minutes or if a site disappears."
+          },
+          "links": [],
+          "plugin": {
+            "kind": "signoz/TimeSeriesPanel",
+            "spec": {
+              "axes": {
+                "isLogScale": false,
+                "softMin": 0
+              },
+              "chartAppearance": {
+                "fillMode": "none",
+                "lineInterpolation": "linear",
+                "lineStyle": "solid",
+                "showPoints": false,
+                "spanGaps": {
+                  "fillLessThan": "",
+                  "fillOnlyBelow": false
+                }
+              },
+              "formatting": {
+                "decimalPrecision": "1",
+                "unit": "none"
+              },
+              "legend": {
+                "customColors": null,
+                "mode": "list",
+                "position": "bottom"
+              },
+              "thresholds": [],
+              "visualization": {
+                "fillSpans": false,
+                "timePreference": "global_time"
+              }
+            }
+          },
+          "queries": [
+            {
+              "kind": "time_series",
+              "spec": {
+                "plugin": {
+                  "kind": "signoz/CompositeQuery",
+                  "spec": {
+                    "queries": [
+                      {
+                        "type": "promql",
+                        "spec": {
+                          "disabled": false,
+                          "legend": "{{site}}",
+                          "name": "A",
+                          "query": "(time() - max by (site) (family_storage_maintenance_observed_seconds)) / 60",
+                          "stats": false,
+                          "step": 0
+                        }
+                      }
+                    ]
+                  }
+                }
+              }
+            }
+          ]
+        }
+      },
+      "snapshot_problems": {
+        "kind": "Panel",
+        "spec": {
+          "display": {
+            "name": "Drives with snapshot problems",
+            "description": "Count of logical drives with capture or pruning warnings or no recent snapshot within two scheduled intervals."
+          },
+          "links": [],
+          "plugin": {
+            "kind": "signoz/TimeSeriesPanel",
+            "spec": {
+              "axes": {
+                "isLogScale": false,
+                "softMin": 0
+              },
+              "chartAppearance": {
+                "fillMode": "none",
+                "lineInterpolation": "linear",
+                "lineStyle": "solid",
+                "showPoints": false,
+                "spanGaps": {
+                  "fillLessThan": "",
+                  "fillOnlyBelow": false
+                }
+              },
+              "formatting": {
+                "decimalPrecision": "0",
+                "unit": "none"
+              },
+              "legend": {
+                "customColors": null,
+                "mode": "list",
+                "position": "bottom"
+              },
+              "thresholds": [],
+              "visualization": {
+                "fillSpans": false,
+                "timePreference": "global_time"
+              }
+            }
+          },
+          "queries": [
+            {
+              "kind": "time_series",
+              "spec": {
+                "plugin": {
+                  "kind": "signoz/CompositeQuery",
+                  "spec": {
+                    "queries": [
+                      {
+                        "type": "promql",
+                        "spec": {
+                          "disabled": false,
+                          "legend": "{{site}}",
+                          "name": "A",
+                          "query": "sum by (site) (max by (site, drive) (family_storage_snapshot_problem))",
+                          "stats": false,
+                          "step": 0
+                        }
+                      }
+                    ]
+                  }
+                }
+              }
+            }
+          ]
+        }
+      },
+      "archive_age": {
+        "kind": "Panel",
+        "spec": {
+          "display": {
+            "name": "Latest Archive snapshot age (hours)",
+            "description": "Elapsed time since the latest snapshot. Backup schedules vary by drive. Drives without a snapshot are excluded from age and flagged in snapshot problems."
+          },
+          "links": [],
+          "plugin": {
+            "kind": "signoz/TimeSeriesPanel",
+            "spec": {
+              "axes": {
+                "isLogScale": false,
+                "softMin": 0
+              },
+              "chartAppearance": {
+                "fillMode": "none",
+                "lineInterpolation": "linear",
+                "lineStyle": "solid",
+                "showPoints": false,
+                "spanGaps": {
+                  "fillLessThan": "",
+                  "fillOnlyBelow": false
+                }
+              },
+              "formatting": {
+                "decimalPrecision": "2",
+                "unit": "none"
+              },
+              "legend": {
+                "customColors": null,
+                "mode": "list",
+                "position": "bottom"
+              },
+              "thresholds": [],
+              "visualization": {
+                "fillSpans": false,
+                "timePreference": "global_time"
+              }
+            }
+          },
+          "queries": [
+            {
+              "kind": "time_series",
+              "spec": {
+                "plugin": {
+                  "kind": "signoz/CompositeQuery",
+                  "spec": {
+                    "queries": [
+                      {
+                        "type": "promql",
+                        "spec": {
+                          "disabled": false,
+                          "legend": "{{site}}",
+                          "name": "A",
+                          "query": "(time() - min by (site) (family_storage_snapshot_seconds{drive=\"archive\"} > 0)) / 3600",
+                          "stats": false,
+                          "step": 0
+                        }
+                      }
+                    ]
+                  }
+                }
+              }
+            }
+          ]
+        }
+      },
+      "backup_age": {
+        "kind": "Panel",
+        "spec": {
+          "display": {
+            "name": "Oldest of the latest backup snapshots (hours)",
+            "description": "Elapsed time since the latest snapshot. Backup schedules vary by drive. Drives without a snapshot are excluded from age and flagged in snapshot problems."
+          },
+          "links": [],
+          "plugin": {
+            "kind": "signoz/TimeSeriesPanel",
+            "spec": {
+              "axes": {
+                "isLogScale": false,
+                "softMin": 0
+              },
+              "chartAppearance": {
+                "fillMode": "none",
+                "lineInterpolation": "linear",
+                "lineStyle": "solid",
+                "showPoints": false,
+                "spanGaps": {
+                  "fillLessThan": "",
+                  "fillOnlyBelow": false
+                }
+              },
+              "formatting": {
+                "decimalPrecision": "2",
+                "unit": "none"
+              },
+              "legend": {
+                "customColors": null,
+                "mode": "list",
+                "position": "bottom"
+              },
+              "thresholds": [],
+              "visualization": {
+                "fillSpans": false,
+                "timePreference": "global_time"
+              }
+            }
+          },
+          "queries": [
+            {
+              "kind": "time_series",
+              "spec": {
+                "plugin": {
+                  "kind": "signoz/CompositeQuery",
+                  "spec": {
+                    "queries": [
+                      {
+                        "type": "promql",
+                        "spec": {
+                          "disabled": false,
+                          "legend": "{{site}}",
+                          "name": "A",
+                          "query": "(time() - min by (site) (family_storage_snapshot_seconds{drive=~\"backups-.+\"} > 0)) / 3600",
+                          "stats": false,
+                          "step": 0
+                        }
+                      }
+                    ]
+                  }
+                }
+              }
+            }
+          ]
+        }
+      },
+      "errors": {
+        "kind": "Panel",
+        "spec": {
+          "display": {
+            "name": "Btrfs device errors",
+            "description": "Cumulative device error counters. Investigate increases before clearing counters."
+          },
+          "links": [],
+          "plugin": {
+            "kind": "signoz/TimeSeriesPanel",
+            "spec": {
+              "axes": {
+                "isLogScale": false,
+                "softMin": 0
+              },
+              "chartAppearance": {
+                "fillMode": "none",
+                "lineInterpolation": "linear",
+                "lineStyle": "solid",
+                "showPoints": false,
+                "spanGaps": {
+                  "fillLessThan": "",
+                  "fillOnlyBelow": false
+                }
+              },
+              "formatting": {
+                "decimalPrecision": "0",
+                "unit": "none"
+              },
+              "legend": {
+                "customColors": null,
+                "mode": "list",
+                "position": "bottom"
+              },
+              "thresholds": [],
+              "visualization": {
+                "fillSpans": false,
+                "timePreference": "global_time"
+              }
+            }
+          },
+          "queries": [
+            {
+              "kind": "time_series",
+              "spec": {
+                "plugin": {
+                  "kind": "signoz/CompositeQuery",
+                  "spec": {
+                    "queries": [
+                      {
+                        "type": "promql",
+                        "spec": {
+                          "disabled": false,
+                          "legend": "{{site}}",
+                          "name": "A",
+                          "query": "max by (site) (family_storage_device_errors)",
+                          "stats": false,
+                          "step": 0
+                        }
+                      }
+                    ]
+                  }
+                }
+              }
+            }
+          ]
+        }
+      },
+      "scrub_problem": {
+        "kind": "Panel",
+        "spec": {
+          "display": {
+            "name": "Scrub problems (1 indicates failure)",
+            "description": "A scrub reported errors or failed after the last successful run. Check scrub age separately."
+          },
+          "links": [],
+          "plugin": {
+            "kind": "signoz/TimeSeriesPanel",
+            "spec": {
+              "axes": {
+                "isLogScale": false,
+                "softMin": 0
+              },
+              "chartAppearance": {
+                "fillMode": "none",
+                "lineInterpolation": "linear",
+                "lineStyle": "solid",
+                "showPoints": false,
+                "spanGaps": {
+                  "fillLessThan": "",
+                  "fillOnlyBelow": false
+                }
+              },
+              "formatting": {
+                "decimalPrecision": "0",
+                "unit": "none"
+              },
+              "legend": {
+                "customColors": null,
+                "mode": "list",
+                "position": "bottom"
+              },
+              "thresholds": [],
+              "visualization": {
+                "fillSpans": false,
+                "timePreference": "global_time"
+              }
+            }
+          },
+          "queries": [
+            {
+              "kind": "time_series",
+              "spec": {
+                "plugin": {
+                  "kind": "signoz/CompositeQuery",
+                  "spec": {
+                    "queries": [
+                      {
+                        "type": "promql",
+                        "spec": {
+                          "disabled": false,
+                          "legend": "{{site}}",
+                          "name": "A",
+                          "query": "max by (site) (family_storage_scrub_problem)",
+                          "stats": false,
+                          "step": 0
+                        }
+                      }
+                    ]
+                  }
+                }
+              }
+            }
+          ]
+        }
+      },
+      "scrub_age": {
+        "kind": "Panel",
+        "spec": {
+          "display": {
+            "name": "Last successful scrub (days ago)",
+            "description": "Investigate after 35 days. A site without a successful scrub has no age."
+          },
+          "links": [],
+          "plugin": {
+            "kind": "signoz/TimeSeriesPanel",
+            "spec": {
+              "axes": {
+                "isLogScale": false,
+                "softMin": 0
+              },
+              "chartAppearance": {
+                "fillMode": "none",
+                "lineInterpolation": "linear",
+                "lineStyle": "solid",
+                "showPoints": false,
+                "spanGaps": {
+                  "fillLessThan": "",
+                  "fillOnlyBelow": false
+                }
+              },
+              "formatting": {
+                "decimalPrecision": "1",
+                "unit": "none"
+              },
+              "legend": {
+                "customColors": null,
+                "mode": "list",
+                "position": "bottom"
+              },
+              "thresholds": [],
+              "visualization": {
+                "fillSpans": false,
+                "timePreference": "global_time"
+              }
+            }
+          },
+          "queries": [
+            {
+              "kind": "time_series",
+              "spec": {
+                "plugin": {
+                  "kind": "signoz/CompositeQuery",
+                  "spec": {
+                    "queries": [
+                      {
+                        "type": "promql",
+                        "spec": {
+                          "disabled": false,
+                          "legend": "{{site}}",
+                          "name": "A",
+                          "query": "(time() - max by (site) (family_storage_scrub_success_seconds > 0)) / 86400",
+                          "stats": false,
+                          "step": 0
+                        }
+                      }
+                    ]
+                  }
+                }
+              }
+            }
+          ]
+        }
+      },
+      "inbound": {
+        "kind": "Panel",
+        "spec": {
+          "display": {
+            "name": "Inbound traffic (KiB/s)",
+            "description": "Five-minute average across all clients and paths at each SMB proxy. Zero means idle. A gap means insufficient samples."
+          },
+          "links": [],
+          "plugin": {
+            "kind": "signoz/TimeSeriesPanel",
+            "spec": {
+              "axes": {
+                "isLogScale": false,
+                "softMin": 0
+              },
+              "chartAppearance": {
+                "fillMode": "none",
+                "lineInterpolation": "linear",
+                "lineStyle": "solid",
+                "showPoints": false,
+                "spanGaps": {
+                  "fillLessThan": "",
+                  "fillOnlyBelow": false
+                }
+              },
+              "formatting": {
+                "decimalPrecision": "2",
+                "unit": "none"
+              },
+              "legend": {
+                "customColors": null,
+                "mode": "list",
+                "position": "bottom"
+              },
+              "thresholds": [],
+              "visualization": {
+                "fillSpans": false,
+                "timePreference": "global_time"
+              }
+            }
+          },
+          "queries": [
+            {
+              "kind": "time_series",
+              "spec": {
+                "plugin": {
+                  "kind": "signoz/CompositeQuery",
+                  "spec": {
+                    "queries": [
+                      {
+                        "type": "promql",
+                        "spec": {
+                          "disabled": false,
+                          "legend": "{{signoz_k8s_instance}}",
+                          "name": "A",
+                          "query": "sum by (signoz_k8s_instance) (rate(tailscaled_inbound_bytes_total{k8s_namespace_name=\"tailscale\",signoz_k8s_name=\"family-storage-proxy\"}[5m])) / 1024",
+                          "stats": false,
+                          "step": 0
+                        }
+                      }
+                    ]
+                  }
+                }
+              }
+            }
+          ]
+        }
+      },
+      "outbound": {
+        "kind": "Panel",
+        "spec": {
+          "display": {
+            "name": "Outbound traffic (KiB/s)",
+            "description": "Five-minute average across all clients and paths at each SMB proxy. Zero means idle. A gap means insufficient samples."
+          },
+          "links": [],
+          "plugin": {
+            "kind": "signoz/TimeSeriesPanel",
+            "spec": {
+              "axes": {
+                "isLogScale": false,
+                "softMin": 0
+              },
+              "chartAppearance": {
+                "fillMode": "none",
+                "lineInterpolation": "linear",
+                "lineStyle": "solid",
+                "showPoints": false,
+                "spanGaps": {
+                  "fillLessThan": "",
+                  "fillOnlyBelow": false
+                }
+              },
+              "formatting": {
+                "decimalPrecision": "2",
+                "unit": "none"
+              },
+              "legend": {
+                "customColors": null,
+                "mode": "list",
+                "position": "bottom"
+              },
+              "thresholds": [],
+              "visualization": {
+                "fillSpans": false,
+                "timePreference": "global_time"
+              }
+            }
+          },
+          "queries": [
+            {
+              "kind": "time_series",
+              "spec": {
+                "plugin": {
+                  "kind": "signoz/CompositeQuery",
+                  "spec": {
+                    "queries": [
+                      {
+                        "type": "promql",
+                        "spec": {
+                          "disabled": false,
+                          "legend": "{{signoz_k8s_instance}}",
+                          "name": "A",
+                          "query": "sum by (signoz_k8s_instance) (rate(tailscaled_outbound_bytes_total{k8s_namespace_name=\"tailscale\",signoz_k8s_name=\"family-storage-proxy\"}[5m])) / 1024",
                           "stats": false,
                           "step": 0
                         }
