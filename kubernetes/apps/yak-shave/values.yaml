@@ -21,7 +21,7 @@ image:
   # Immutable per commit, so there is no tag to overwrite and no VERSION to
   # remember to bump - the failure mode the images/ guard exists for cannot
   # happen here. Renovate deliberately does not track this.
-  tag: "sha-22de832d90dfc4cff6d8cc3f9f4a5ad1c4d6c223"
+  tag: "sha-84362504d1b6a186929c197671b2a689ee17800d"
   pullPolicy: IfNotPresent
 
 # Two, one per node. The spread is enforced rather than preferred: beelink
