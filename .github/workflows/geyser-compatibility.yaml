@@ -1,0 +1,22 @@
+name: Geyser-Paper Compatibility Check
+
+on:
+  pull_request:
+    paths:
+      - 'kubernetes/apps/minecraft-gateway/values.yaml'
+      - '.github/scripts/check_geyser_compatibility.py'
+      - '.github/workflows/geyser-compatibility.yaml'
+
+permissions:
+  contents: read
+
+jobs:
+  check-compatibility:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Check Geyser's Java version against stable Paper
+        run: python3 .github/scripts/check_geyser_compatibility.py "${{ github.event.pull_request.base.sha }}"

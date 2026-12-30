@@ -67,6 +67,23 @@ The ports are open to the whole internet, so every server needs its
 whitelist on before its name is shared. Add Bedrock players with Floodgate's
 `fwhitelist add <gamertag>` in the server's console.
 
+## Geyser and Paper versions
+
+Geyser joins the servers as a Java client of exactly one version, and the
+servers run stable Paper (`latest-paper`). The two must agree, so Geyser
+moves only as far as stable Paper has:
+
+- Renovate tracks Geyser builds in `images/geyser-standalone` and the
+  image tag here, and automerges both.
+- The Geyser-Paper Compatibility Check
+  (`.github/scripts/check_geyser_compatibility.py`) runs on pull requests
+  that change the image tag. It reads the Java version from that image's
+  Geyser jar and fails if it is newer than stable Paper, which keeps the
+  pull request open.
+- When Paper's next version goes stable, re-run the failed check on that
+  pull request and it merges. The servers move to the new Paper as they
+  restart, so restart them once the new Geyser is out.
+
 ## Troubleshooting
 
 ```sh
