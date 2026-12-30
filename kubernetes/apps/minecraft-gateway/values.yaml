@@ -39,8 +39,6 @@ mcRouter:
 geyser:
   image:
     repository: ghcr.io/bafulton/geyser-standalone
-    # Geyser 2.12.2-1352, the newest build that speaks Java 26.3, the
-    # version stable Paper runs on the Minecraft servers.
     tag: "1.0.32"
   # Where Bedrock clients send NetherNet (WebRTC) traffic, told to them
   # during signaling: the edge's public name. Geyser looks it up when
