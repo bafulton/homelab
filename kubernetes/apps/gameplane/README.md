@@ -171,6 +171,8 @@ password on each: the ports are open to the internet.
   change it on the server's **Backups** tab, and restore from there too. The
   destination Secret and Garage key are in values.yaml; the restic password
   is in Bitwarden, and nothing can read the backups without it.
+- **Bedrock worlds** convert to Java and replace a server's world with
+  `docs/minecraft-bedrock-world-import.md`.
 - **The API's database** (accounts, roles, settings) is `gameplane-api-data`,
   with nightly snapshots and an off-node backup.
 
