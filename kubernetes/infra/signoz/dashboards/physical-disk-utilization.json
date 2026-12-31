@@ -9,11 +9,96 @@
   ],
   "spec": {
     "display": {
-      "description": "Physical storage utilization and SMART health across the homelab's physical nodes (ocifree's virtual cloud volume is excluded) — data drives (/var/mnt/*), node system drives (/var), Longhorn managed storage, all non-virtual filesystems, and smartctl SMART health. The Time Machine USB drive (beelink /var/mnt/tm) has no SMART data: its SanDisk 55DD bridge does not pass SMART through.",
+      "description": "Five-minute disk load, filesystem capacity and SMART health. Archive Passports are gmktec sda (home) and research sdb (university). The load charts use the physical device inventory. Recheck device names in Talos after hardware changes or reboots. The Time Machine USB bridge on beelink does not expose SMART data.",
       "name": "Physical Disk Health"
     },
     "duration": "",
     "layouts": [
+      {
+        "kind": "Grid",
+        "spec": {
+          "display": {
+            "collapse": {
+              "open": true
+            },
+            "title": "Physical disk load · 5 min average · Home Passport = gmktec sda · University Passport = research sdb"
+          },
+          "items": [
+            {
+              "content": {
+                "$ref": "#/spec/panels/disk-busy"
+              },
+              "height": 8,
+              "width": 6,
+              "x": 0,
+              "y": 0
+            },
+            {
+              "content": {
+                "$ref": "#/spec/panels/disk-depth"
+              },
+              "height": 8,
+              "width": 6,
+              "x": 6,
+              "y": 0
+            },
+            {
+              "content": {
+                "$ref": "#/spec/panels/disk-write-latency"
+              },
+              "height": 8,
+              "width": 6,
+              "x": 0,
+              "y": 8
+            },
+            {
+              "content": {
+                "$ref": "#/spec/panels/disk-write-rate"
+              },
+              "height": 8,
+              "width": 6,
+              "x": 6,
+              "y": 8
+            },
+            {
+              "content": {
+                "$ref": "#/spec/panels/disk-read-latency"
+              },
+              "height": 8,
+              "width": 6,
+              "x": 0,
+              "y": 16
+            },
+            {
+              "content": {
+                "$ref": "#/spec/panels/disk-read-rate"
+              },
+              "height": 8,
+              "width": 6,
+              "x": 6,
+              "y": 16
+            },
+            {
+              "content": {
+                "$ref": "#/spec/panels/disk-write-iops"
+              },
+              "height": 8,
+              "width": 6,
+              "x": 0,
+              "y": 24
+            },
+            {
+              "content": {
+                "$ref": "#/spec/panels/disk-read-iops"
+              },
+              "height": 8,
+              "width": 6,
+              "x": 6,
+              "y": 24
+            }
+          ]
+        }
+      },
       {
         "kind": "Grid",
         "spec": {
@@ -972,6 +1057,503 @@
                     "legend": "{{k8s.node.name}} {{mountpoint}}",
                     "name": "A",
                     "query": "sum by (\"k8s.node.name\", mountpoint) ({\"system.filesystem.usage\", \"k8s.node.name\"!=\"ocifree\", state=\"used\", mountpoint=~\"/var/mnt/.+\"}) / (sum by (\"k8s.node.name\", mountpoint) ({\"system.filesystem.usage\", \"k8s.node.name\"!=\"ocifree\", state=\"used\", mountpoint=~\"/var/mnt/.+\"}) + sum by (\"k8s.node.name\", mountpoint) ({\"system.filesystem.usage\", \"k8s.node.name\"!=\"ocifree\", state=\"free\", mountpoint=~\"/var/mnt/.+\"})) * 100",
+                    "stats": false,
+                    "step": 0
+                  }
+                }
+              }
+            }
+          ]
+        }
+      },
+      "disk-busy": {
+        "kind": "Panel",
+        "spec": {
+          "display": {
+            "description": "Share of time with I/O in progress. Compare with latency and queue depth, particularly on devices that handle requests in parallel.",
+            "name": "Disk busy time (%)"
+          },
+          "links": [],
+          "plugin": {
+            "kind": "signoz/TimeSeriesPanel",
+            "spec": {
+              "axes": {
+                "isLogScale": false,
+                "softMax": 100,
+                "softMin": 0
+              },
+              "chartAppearance": {
+                "fillMode": "none",
+                "lineInterpolation": "linear",
+                "lineStyle": "solid",
+                "showPoints": false,
+                "spanGaps": {
+                  "fillLessThan": "",
+                  "fillOnlyBelow": false
+                }
+              },
+              "formatting": {
+                "decimalPrecision": "2",
+                "unit": "percent"
+              },
+              "legend": {
+                "customColors": null,
+                "mode": "list",
+                "position": "bottom"
+              },
+              "thresholds": [],
+              "visualization": {
+                "fillSpans": false,
+                "timePreference": "global_time"
+              }
+            }
+          },
+          "queries": [
+            {
+              "kind": "time_series",
+              "spec": {
+                "name": "A",
+                "plugin": {
+                  "kind": "signoz/PromQLQuery",
+                  "spec": {
+                    "disabled": false,
+                    "legend": "{{k8s.node.name}} {{device}}",
+                    "name": "A",
+                    "query": "100 * max by (\"k8s.node.name\", device) (rate({\"system.disk.io_time\",\"k8s.node.name\"=~\"gmktec|rpi5\",device=~\"sda|nvme[0-9]+n[0-9]+|mmcblk[0-9]+\"}[5m]) or rate({\"system.disk.io_time\",\"k8s.node.name\"=~\"beelink|research\",device=~\"sd[ab]|nvme[0-9]+n[0-9]+|mmcblk[0-9]+\"}[5m]))",
+                    "stats": false,
+                    "step": 0
+                  }
+                }
+              }
+            }
+          ]
+        }
+      },
+      "disk-depth": {
+        "kind": "Panel",
+        "spec": {
+          "display": {
+            "description": "Average number of requests queued or being serviced, calculated from weighted I/O time.",
+            "name": "Average outstanding I/O"
+          },
+          "links": [],
+          "plugin": {
+            "kind": "signoz/TimeSeriesPanel",
+            "spec": {
+              "axes": {
+                "isLogScale": false,
+                "softMin": 0
+              },
+              "chartAppearance": {
+                "fillMode": "none",
+                "lineInterpolation": "linear",
+                "lineStyle": "solid",
+                "showPoints": false,
+                "spanGaps": {
+                  "fillLessThan": "",
+                  "fillOnlyBelow": false
+                }
+              },
+              "formatting": {
+                "decimalPrecision": "2",
+                "unit": "none"
+              },
+              "legend": {
+                "customColors": null,
+                "mode": "list",
+                "position": "bottom"
+              },
+              "thresholds": [],
+              "visualization": {
+                "fillSpans": false,
+                "timePreference": "global_time"
+              }
+            }
+          },
+          "queries": [
+            {
+              "kind": "time_series",
+              "spec": {
+                "name": "A",
+                "plugin": {
+                  "kind": "signoz/PromQLQuery",
+                  "spec": {
+                    "disabled": false,
+                    "legend": "{{k8s.node.name}} {{device}}",
+                    "name": "A",
+                    "query": "max by (\"k8s.node.name\", device) (rate({\"system.disk.weighted_io_time\",\"k8s.node.name\"=~\"gmktec|rpi5\",device=~\"sda|nvme[0-9]+n[0-9]+|mmcblk[0-9]+\"}[5m]) or rate({\"system.disk.weighted_io_time\",\"k8s.node.name\"=~\"beelink|research\",device=~\"sd[ab]|nvme[0-9]+n[0-9]+|mmcblk[0-9]+\"}[5m]))",
+                    "stats": false,
+                    "step": 0
+                  }
+                }
+              }
+            }
+          ]
+        }
+      },
+      "disk-write-latency": {
+        "kind": "Panel",
+        "spec": {
+          "display": {
+            "description": "Mean time per completed write, including queueing. A gap means no completions or missing samples.",
+            "name": "Write latency (ms)"
+          },
+          "links": [],
+          "plugin": {
+            "kind": "signoz/TimeSeriesPanel",
+            "spec": {
+              "axes": {
+                "isLogScale": false,
+                "softMin": 0
+              },
+              "chartAppearance": {
+                "fillMode": "none",
+                "lineInterpolation": "linear",
+                "lineStyle": "solid",
+                "showPoints": false,
+                "spanGaps": {
+                  "fillLessThan": "",
+                  "fillOnlyBelow": false
+                }
+              },
+              "formatting": {
+                "decimalPrecision": "2",
+                "unit": "none"
+              },
+              "legend": {
+                "customColors": null,
+                "mode": "list",
+                "position": "bottom"
+              },
+              "thresholds": [],
+              "visualization": {
+                "fillSpans": false,
+                "timePreference": "global_time"
+              }
+            }
+          },
+          "queries": [
+            {
+              "kind": "time_series",
+              "spec": {
+                "name": "A",
+                "plugin": {
+                  "kind": "signoz/PromQLQuery",
+                  "spec": {
+                    "disabled": false,
+                    "legend": "{{k8s.node.name}} {{device}}",
+                    "name": "A",
+                    "query": "1000 * max by (\"k8s.node.name\", device) (rate({\"system.disk.operation_time\",\"k8s.node.name\"=~\"gmktec|rpi5\",device=~\"sda|nvme[0-9]+n[0-9]+|mmcblk[0-9]+\",direction=\"write\"}[5m]) or rate({\"system.disk.operation_time\",\"k8s.node.name\"=~\"beelink|research\",device=~\"sd[ab]|nvme[0-9]+n[0-9]+|mmcblk[0-9]+\",direction=\"write\"}[5m])) / (max by (\"k8s.node.name\", device) (rate({\"system.disk.operations\",\"k8s.node.name\"=~\"gmktec|rpi5\",device=~\"sda|nvme[0-9]+n[0-9]+|mmcblk[0-9]+\",direction=\"write\"}[5m]) or rate({\"system.disk.operations\",\"k8s.node.name\"=~\"beelink|research\",device=~\"sd[ab]|nvme[0-9]+n[0-9]+|mmcblk[0-9]+\",direction=\"write\"}[5m])) > 0)",
+                    "stats": false,
+                    "step": 0
+                  }
+                }
+              }
+            }
+          ]
+        }
+      },
+      "disk-write-rate": {
+        "kind": "Panel",
+        "spec": {
+          "display": {
+            "description": "Physical bytes transferred per second, including filesystem work from all workloads on the drive.",
+            "name": "Write throughput (MiB/s)"
+          },
+          "links": [],
+          "plugin": {
+            "kind": "signoz/TimeSeriesPanel",
+            "spec": {
+              "axes": {
+                "isLogScale": false,
+                "softMin": 0
+              },
+              "chartAppearance": {
+                "fillMode": "none",
+                "lineInterpolation": "linear",
+                "lineStyle": "solid",
+                "showPoints": false,
+                "spanGaps": {
+                  "fillLessThan": "",
+                  "fillOnlyBelow": false
+                }
+              },
+              "formatting": {
+                "decimalPrecision": "2",
+                "unit": "none"
+              },
+              "legend": {
+                "customColors": null,
+                "mode": "list",
+                "position": "bottom"
+              },
+              "thresholds": [],
+              "visualization": {
+                "fillSpans": false,
+                "timePreference": "global_time"
+              }
+            }
+          },
+          "queries": [
+            {
+              "kind": "time_series",
+              "spec": {
+                "name": "A",
+                "plugin": {
+                  "kind": "signoz/PromQLQuery",
+                  "spec": {
+                    "disabled": false,
+                    "legend": "{{k8s.node.name}} {{device}}",
+                    "name": "A",
+                    "query": "max by (\"k8s.node.name\", device) (rate({\"system.disk.io\",\"k8s.node.name\"=~\"gmktec|rpi5\",device=~\"sda|nvme[0-9]+n[0-9]+|mmcblk[0-9]+\",direction=\"write\"}[5m]) or rate({\"system.disk.io\",\"k8s.node.name\"=~\"beelink|research\",device=~\"sd[ab]|nvme[0-9]+n[0-9]+|mmcblk[0-9]+\",direction=\"write\"}[5m])) / 1048576",
+                    "stats": false,
+                    "step": 0
+                  }
+                }
+              }
+            }
+          ]
+        }
+      },
+      "disk-read-latency": {
+        "kind": "Panel",
+        "spec": {
+          "display": {
+            "description": "Mean time per completed read, including queueing. A gap means no completions or missing samples.",
+            "name": "Read latency (ms)"
+          },
+          "links": [],
+          "plugin": {
+            "kind": "signoz/TimeSeriesPanel",
+            "spec": {
+              "axes": {
+                "isLogScale": false,
+                "softMin": 0
+              },
+              "chartAppearance": {
+                "fillMode": "none",
+                "lineInterpolation": "linear",
+                "lineStyle": "solid",
+                "showPoints": false,
+                "spanGaps": {
+                  "fillLessThan": "",
+                  "fillOnlyBelow": false
+                }
+              },
+              "formatting": {
+                "decimalPrecision": "2",
+                "unit": "none"
+              },
+              "legend": {
+                "customColors": null,
+                "mode": "list",
+                "position": "bottom"
+              },
+              "thresholds": [],
+              "visualization": {
+                "fillSpans": false,
+                "timePreference": "global_time"
+              }
+            }
+          },
+          "queries": [
+            {
+              "kind": "time_series",
+              "spec": {
+                "name": "A",
+                "plugin": {
+                  "kind": "signoz/PromQLQuery",
+                  "spec": {
+                    "disabled": false,
+                    "legend": "{{k8s.node.name}} {{device}}",
+                    "name": "A",
+                    "query": "1000 * max by (\"k8s.node.name\", device) (rate({\"system.disk.operation_time\",\"k8s.node.name\"=~\"gmktec|rpi5\",device=~\"sda|nvme[0-9]+n[0-9]+|mmcblk[0-9]+\",direction=\"read\"}[5m]) or rate({\"system.disk.operation_time\",\"k8s.node.name\"=~\"beelink|research\",device=~\"sd[ab]|nvme[0-9]+n[0-9]+|mmcblk[0-9]+\",direction=\"read\"}[5m])) / (max by (\"k8s.node.name\", device) (rate({\"system.disk.operations\",\"k8s.node.name\"=~\"gmktec|rpi5\",device=~\"sda|nvme[0-9]+n[0-9]+|mmcblk[0-9]+\",direction=\"read\"}[5m]) or rate({\"system.disk.operations\",\"k8s.node.name\"=~\"beelink|research\",device=~\"sd[ab]|nvme[0-9]+n[0-9]+|mmcblk[0-9]+\",direction=\"read\"}[5m])) > 0)",
+                    "stats": false,
+                    "step": 0
+                  }
+                }
+              }
+            }
+          ]
+        }
+      },
+      "disk-read-rate": {
+        "kind": "Panel",
+        "spec": {
+          "display": {
+            "description": "Physical bytes transferred per second, including filesystem work from all workloads on the drive.",
+            "name": "Read throughput (MiB/s)"
+          },
+          "links": [],
+          "plugin": {
+            "kind": "signoz/TimeSeriesPanel",
+            "spec": {
+              "axes": {
+                "isLogScale": false,
+                "softMin": 0
+              },
+              "chartAppearance": {
+                "fillMode": "none",
+                "lineInterpolation": "linear",
+                "lineStyle": "solid",
+                "showPoints": false,
+                "spanGaps": {
+                  "fillLessThan": "",
+                  "fillOnlyBelow": false
+                }
+              },
+              "formatting": {
+                "decimalPrecision": "2",
+                "unit": "none"
+              },
+              "legend": {
+                "customColors": null,
+                "mode": "list",
+                "position": "bottom"
+              },
+              "thresholds": [],
+              "visualization": {
+                "fillSpans": false,
+                "timePreference": "global_time"
+              }
+            }
+          },
+          "queries": [
+            {
+              "kind": "time_series",
+              "spec": {
+                "name": "A",
+                "plugin": {
+                  "kind": "signoz/PromQLQuery",
+                  "spec": {
+                    "disabled": false,
+                    "legend": "{{k8s.node.name}} {{device}}",
+                    "name": "A",
+                    "query": "max by (\"k8s.node.name\", device) (rate({\"system.disk.io\",\"k8s.node.name\"=~\"gmktec|rpi5\",device=~\"sda|nvme[0-9]+n[0-9]+|mmcblk[0-9]+\",direction=\"read\"}[5m]) or rate({\"system.disk.io\",\"k8s.node.name\"=~\"beelink|research\",device=~\"sd[ab]|nvme[0-9]+n[0-9]+|mmcblk[0-9]+\",direction=\"read\"}[5m])) / 1048576",
+                    "stats": false,
+                    "step": 0
+                  }
+                }
+              }
+            }
+          ]
+        }
+      },
+      "disk-write-iops": {
+        "kind": "Panel",
+        "spec": {
+          "display": {
+            "description": "Completed write operations per second at the physical device.",
+            "name": "Write operations/s"
+          },
+          "links": [],
+          "plugin": {
+            "kind": "signoz/TimeSeriesPanel",
+            "spec": {
+              "axes": {
+                "isLogScale": false,
+                "softMin": 0
+              },
+              "chartAppearance": {
+                "fillMode": "none",
+                "lineInterpolation": "linear",
+                "lineStyle": "solid",
+                "showPoints": false,
+                "spanGaps": {
+                  "fillLessThan": "",
+                  "fillOnlyBelow": false
+                }
+              },
+              "formatting": {
+                "decimalPrecision": "2",
+                "unit": "none"
+              },
+              "legend": {
+                "customColors": null,
+                "mode": "list",
+                "position": "bottom"
+              },
+              "thresholds": [],
+              "visualization": {
+                "fillSpans": false,
+                "timePreference": "global_time"
+              }
+            }
+          },
+          "queries": [
+            {
+              "kind": "time_series",
+              "spec": {
+                "name": "A",
+                "plugin": {
+                  "kind": "signoz/PromQLQuery",
+                  "spec": {
+                    "disabled": false,
+                    "legend": "{{k8s.node.name}} {{device}}",
+                    "name": "A",
+                    "query": "max by (\"k8s.node.name\", device) (rate({\"system.disk.operations\",\"k8s.node.name\"=~\"gmktec|rpi5\",device=~\"sda|nvme[0-9]+n[0-9]+|mmcblk[0-9]+\",direction=\"write\"}[5m]) or rate({\"system.disk.operations\",\"k8s.node.name\"=~\"beelink|research\",device=~\"sd[ab]|nvme[0-9]+n[0-9]+|mmcblk[0-9]+\",direction=\"write\"}[5m]))",
+                    "stats": false,
+                    "step": 0
+                  }
+                }
+              }
+            }
+          ]
+        }
+      },
+      "disk-read-iops": {
+        "kind": "Panel",
+        "spec": {
+          "display": {
+            "description": "Completed read operations per second at the physical device.",
+            "name": "Read operations/s"
+          },
+          "links": [],
+          "plugin": {
+            "kind": "signoz/TimeSeriesPanel",
+            "spec": {
+              "axes": {
+                "isLogScale": false,
+                "softMin": 0
+              },
+              "chartAppearance": {
+                "fillMode": "none",
+                "lineInterpolation": "linear",
+                "lineStyle": "solid",
+                "showPoints": false,
+                "spanGaps": {
+                  "fillLessThan": "",
+                  "fillOnlyBelow": false
+                }
+              },
+              "formatting": {
+                "decimalPrecision": "2",
+                "unit": "none"
+              },
+              "legend": {
+                "customColors": null,
+                "mode": "list",
+                "position": "bottom"
+              },
+              "thresholds": [],
+              "visualization": {
+                "fillSpans": false,
+                "timePreference": "global_time"
+              }
+            }
+          },
+          "queries": [
+            {
+              "kind": "time_series",
+              "spec": {
+                "name": "A",
+                "plugin": {
+                  "kind": "signoz/PromQLQuery",
+                  "spec": {
+                    "disabled": false,
+                    "legend": "{{k8s.node.name}} {{device}}",
+                    "name": "A",
+                    "query": "max by (\"k8s.node.name\", device) (rate({\"system.disk.operations\",\"k8s.node.name\"=~\"gmktec|rpi5\",device=~\"sda|nvme[0-9]+n[0-9]+|mmcblk[0-9]+\",direction=\"read\"}[5m]) or rate({\"system.disk.operations\",\"k8s.node.name\"=~\"beelink|research\",device=~\"sd[ab]|nvme[0-9]+n[0-9]+|mmcblk[0-9]+\",direction=\"read\"}[5m]))",
                     "stats": false,
                     "step": 0
                   }
