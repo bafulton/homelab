@@ -4,7 +4,7 @@
   "alertType": "METRIC_BASED_ALERT",
   "ruleType": "threshold_rule",
   "disabled": false,
-  "description": "Node temperature is above 85°C",
+  "description": "Node temperature has stayed above 85°C for 5 minutes",
   "labels": {
     "source": "gitops",
     "severity": "warning"
@@ -36,7 +36,7 @@
               {
                 "metricName": "node_hwmon_temp_celsius",
                 "temporality": "",
-                "timeAggregation": "max",
+                "timeAggregation": "avg",
                 "spaceAggregation": "max",
                 "reduceTo": ""
               }
@@ -71,7 +71,7 @@
           "name": "warning",
           "target": 85,
           "op": "above",
-          "matchType": "at_least_once",
+          "matchType": "all_the_times",
           "channels": [
             "Email"
           ]
@@ -80,7 +80,7 @@
     }
   },
   "annotations": {
-    "description": "Node temperature is above 85°C",
+    "description": "Node temperature has stayed above 85°C for 5 minutes",
     "summary": "High temperature detected on $k8s.node.name"
   }
 }

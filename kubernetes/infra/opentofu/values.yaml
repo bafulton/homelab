@@ -395,8 +395,12 @@ bitwarden-secret:
 
 # gotk_resource_info comes from kube-state-metrics (see its values.yaml): one
 # series per Terraform and GitRepository object, labeled with its Ready status.
-# The controller's runs are minutes apart, so a single failed run fires: a
-# failed plan or apply is worth hearing about even if the retry succeeds.
+# A failed run retries a minute later, and a passing retry clears it, so the
+# alert waits for 30 minutes of failure: a registry or API timeout that the
+# retry fixes stays quiet. Each retry briefly reports Ready=Unknown, so the
+# query takes max_over_time over 5 minutes to keep a workspace that keeps
+# failing continuously red. A workspace that stops running at all is
+# OpenTofu Workspace Stale's job.
 # Branch planner objects are left out: PR plans never apply, and a failed one
 # shows as a missing plan comment (see README.md).
 # So is DependencyNotReady: a workspace reports Ready=False while a workspace
@@ -407,14 +411,15 @@ signoz-alerts:
   alerts:
     - name: OpenTofu Workspace Failing
       description: >-
-        An OpenTofu workspace failed to plan or apply, or its git source failed
-        to fetch. `kubectl -n opentofu get terraform,gitrepository` shows the
-        error.
+        An OpenTofu workspace has failed to plan or apply, or its git source
+        has failed to fetch, for 30 minutes of retries. `kubectl -n opentofu
+        get terraform,gitrepository` shows the error.
       severity: warning
       type: promql
-      query: 'max by (customresource_kind, exported_namespace, name) (gotk_resource_info{exported_namespace="opentofu", ready="False", reason!="DependencyNotReady", branch_planner!="true"})'
+      query: 'max by (customresource_kind, exported_namespace, name) (max_over_time(gotk_resource_info{exported_namespace="opentofu", ready="False", reason!="DependencyNotReady", branch_planner!="true"}[5m]))'
       op: ">"
       threshold: 0
+      for: 30m0s
       legend: "{{customresource_kind}} {{name}}"
     # Every workspace succeeds at least hourly. A workspace that stops running
     # at all - controller down, stuck lock, left suspended - never fails, so
