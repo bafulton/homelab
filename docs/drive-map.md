@@ -164,20 +164,3 @@ those files win if this table disagrees with them.
 volume, Betrayal playtest comments, research scratch, and the Garage and Time
 Machine drives themselves.
 
-## Off the cluster
-
-- **Old E: backup (passport drive).** Emilie's backup of the old Windows E:
-  drive (860 EVO), about 1.5 TB. It is set aside as the restore source for her
-  research archive and is not connected to any node. It could later hold an
-  optional monthly cold copy.
-
-## Things to watch
-
-- rpi5's USB drive holds Garage and Longhorn on one 2 TB filesystem. Garage's
-  layout is capped at 1,200 GB.
-- Longhorn keeps two replicas of each volume, preferring the node the workload
-  runs on (`best-effort` locality).
-- beelink's Time Machine drive has a 900 GB quota per Mac. Its USB bridge
-  passes no SMART data.
-- ocifree's Longhorn disk reports 0 GB usable and holds no replicas. Its
-  volumes attach over the WAN to replicas at home.
