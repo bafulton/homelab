@@ -35,9 +35,13 @@ from Drive, not moved to the trash, once the export is unpacked.
 A run lists the Takeout folder in My Drive. Parts are named
 `takeout-<time>-<part>.tgz`, or `takeout-<time>-<batch>-<part>.tgz` when
 Takeout splits a large export into batches. Every part with the same time
-belongs to one export. An export is unpacked once its batches are numbered 1
-to m and each batch's parts 1 to n, none has changed for `settleHours`, and
-the previous daily run listed the same parts. Exports go oldest first.
+belongs to one export. Takeout can file one request under times a few
+seconds apart, such as `archive_browser.html` alone and then the rest, so
+exports within an hour of the previous one are unpacked together as one,
+named for the newest. An export is unpacked once each of its times has
+batches numbered 1 to m and each batch's parts 1 to n, none has changed for
+`settleHours`, and the previous daily run listed the same parts. Exports go
+oldest first.
 
 1. **Download.** Each part streams from Drive through `rclone cat` into
    `.staging` on the share, with no local copy. Every file in it is hashed

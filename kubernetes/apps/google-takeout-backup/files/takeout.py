@@ -43,6 +43,11 @@ ROOT = "Takeout"
 # belongs to one export.
 PART = re.compile(r"^(?P<export>takeout-(?P<time>\d{8}T\d{6}Z))(?:-(?P<batch>\d+))?-(?P<part>\d{3})\.(?P<ext>tgz|zip)$")
 CHUNK = 1 << 20
+# Takeout can file one request under several times a few seconds apart, such
+# as archive_browser.html alone and then the rest. Exports this close to the
+# previous one are unpacked together, under the newest one's name. Scheduled
+# exports are weeks apart.
+REQUEST_WINDOW = datetime.timedelta(hours=1)
 
 
 def log(event, **fields):
@@ -123,8 +128,9 @@ def explain(stderr, what):
 
 
 def list_parts(cfg):
-    """The Takeout folder's files, by export: {export: {part number: entry}}.
-    A missing folder is an empty listing."""
+    """The Takeout folder's files, by request: {export: {part number: entry}},
+    each part numbered (time, batch, part). A missing folder is an empty
+    listing."""
     result = subprocess.run(rclone_args("lsjson", f"google:{cfg['folder']}", "--files-only"),
                             stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, timeout=600)
     if result.returncode != 0:
@@ -138,10 +144,24 @@ def list_parts(cfg):
             other.append(entry["Name"])
             continue
         entry["ext"] = match["ext"]
-        # One export, numbered by batch (0 when unbatched) and part.
-        number = (int(match["batch"] or 0), int(match["part"]))
+        # Numbered by export time, batch (0 when unbatched) and part.
+        number = (match["time"], int(match["batch"] or 0), int(match["part"]))
         exports.setdefault(match["export"], {})[number] = entry
-    return exports, other
+    return requests(exports), other
+
+
+def requests(exports):
+    """Merge exports within REQUEST_WINDOW of the previous one into one
+    request, named for its newest export."""
+    merged, members, last = {}, {}, None
+    for export in sorted(exports, key=exported_at):
+        if last is not None and exported_at(export) - exported_at(last) > REQUEST_WINDOW:
+            merged[last], members = members, {}
+        members.update(exports[export])
+        last = export
+    if last is not None:
+        merged[last] = members
+    return merged
 
 
 def modtime(entry):
@@ -152,19 +172,20 @@ def modtime(entry):
 
 
 def settled(cfg, export, parts, pending, started):
-    """An export is complete once its batches are numbered 1..m and each
-    batch's parts 1..n, none changed for settleHours, and the previous run
-    saw the same parts."""
-    batches = {}
-    for batch, part in parts:
-        batches.setdefault(batch, []).append(part)
-    numbers = sorted(batches)
-    if numbers != [0] and numbers != list(range(1, len(numbers) + 1)):
-        return False, f"batches {numbers} are not numbered 1..{len(numbers)}"
-    for batch, found in sorted(batches.items()):
-        found.sort()
-        if found != list(range(1, len(found) + 1)):
-            return False, f"batch {batch} parts {found} are not numbered 1..{len(found)}"
+    """A request is complete once each of its exports has batches numbered
+    1..m and each batch's parts 1..n, none changed for settleHours, and the
+    previous run saw the same parts."""
+    times = {}
+    for time, batch, part in parts:
+        times.setdefault(time, {}).setdefault(batch, []).append(part)
+    for time, batches in sorted(times.items()):
+        numbers = sorted(batches)
+        if numbers != [0] and numbers != list(range(1, len(numbers) + 1)):
+            return False, f"{time}: batches {numbers} are not numbered 1..{len(numbers)}"
+        for batch, found in sorted(batches.items()):
+            found.sort()
+            if found != list(range(1, len(found) + 1)):
+                return False, f"{time}: batch {batch} parts {found} are not numbered 1..{len(found)}"
     newest = max(modtime(entry) for entry in parts.values())
     if started - newest < datetime.timedelta(hours=cfg["settleHours"]):
         return False, "parts still arriving"
