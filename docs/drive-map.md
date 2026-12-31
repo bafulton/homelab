@@ -163,4 +163,3 @@ those files win if this table disagrees with them.
 **Not backed up:** SigNoz telemetry (ClickHouse, 50 GB), the Minecraft mods
 volume, Betrayal playtest comments, research scratch, and the Garage and Time
 Machine drives themselves.
-
