@@ -436,7 +436,7 @@ slurm:
       # sssd (images/slurm, the controller role).
       image:
         repository: ghcr.io/bafulton/slurm-controller
-        tag: "1.4.4"
+        tag: "1.4.5"
       resources:
         requests:
           cpu: 100m
@@ -463,7 +463,7 @@ slurm:
       # match; keep the tag at slurmctld's.
       initContainers:
         - name: accounts
-          image: ghcr.io/bafulton/slurm-controller:1.4.4
+          image: ghcr.io/bafulton/slurm-controller:1.4.5
           restartPolicy: Always
           command: ["/bin/sh", "-c", "while :; do /opt/homelab/apply-accounts.sh; sleep 30; done"]
           env:
