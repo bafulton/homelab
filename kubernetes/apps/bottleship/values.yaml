@@ -26,7 +26,7 @@ podSecurity:
 # "Updating BottleShip").
 image:
   repository: ghcr.io/ievans/bottleship
-  tag: "0.14.0"
+  tag: "0.16.0"
   pullPolicy: IfNotPresent
 
 # The multiplayer server the app offers by default (added to /deployment.json),
@@ -41,7 +41,7 @@ lanServer: https://games.fultonhuffman.com
 lanRelay:
   image:
     repository: ghcr.io/ievans/bottleship-lan
-    tag: "0.14.0"
+    tag: "0.16.0"
     pullPolicy: IfNotPresent
   # Browsers reach the relay on the games hostnames (a /socket.io/ path rule on
   # each route, behind the same Pocket ID sign-in as the site), so these are the
