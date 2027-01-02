@@ -150,6 +150,7 @@ flowchart LR
 | Google Drive | Google | Family storage Backups / Google Drive | [google-drive-backup](../kubernetes/apps/google-drive-backup/values.yaml), hourly | That drive's snapshot policy |
 | Google Takeout | Google | Family storage Backups / Google Takeout | [google-takeout-backup](../kubernetes/apps/google-takeout-backup/values.yaml), daily | That drive's snapshot policy |
 | Overleaf projects | Overleaf | Family storage Backups / Overleaf | [overleaf-backup](../kubernetes/apps/overleaf-backup/values.yaml), daily | That drive's snapshot policy |
+| Zotero library and attachments | zotero.org | Family storage Backups / Zotero | [zotero-backup](../kubernetes/apps/zotero-backup/values.yaml), daily | That drive's snapshot policy |
 | Macs | Each Mac | beelink TM drive | Time Machine, hourly while home | Until the 900 GB per-Mac quota fills |
 | Family storage: Archive | Both Seagate disks | The other disk, plus each disk's own snapshots | Syncthing two-way; Btrfs snapshots hourly | 72 hours, 90 days, 24 months |
 | Family storage: Clusters (WFU, Personal) | Both Seagate disks | The other disk, plus each disk's own snapshots | Syncthing two-way; Btrfs snapshots daily | 7 days |

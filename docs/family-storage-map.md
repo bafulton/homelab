@@ -57,7 +57,7 @@ the display name can change.
 | `backups-emilie-google-drive-wfu` | `backups/emilie/google-drive-wfu` | Backups / Google Drive - WFU | emilie | emilie `ro`; `googledriveemiliewfubackup` `rw` at home | home → university | `default` |
 | `backups-emilie-google-takeout` | `backups/emilie/google-takeout` | Backups / Google Takeout | emilie | emilie `ro`; `googletakeoutemiliebackup` `rw` at home | home → university | `backups` |
 | `backups-emilie-overleaf` | `backups/emilie/overleaf` | Backups / Overleaf | emilie | emilie `ro`; `overleafemiliebackup` `rw` at home | home → university | `backups` |
-| `backups-emilie-zotero` | `backups/emilie/zotero` | Backups / Zotero | emilie | emilie `ro` | home → university | `backups` |
+| `backups-emilie-zotero` | `backups/emilie/zotero` | Backups / Zotero | emilie | emilie `ro`; `zoteroemiliebackup` `rw` at home | home → university | `backups` |
 | `backups-ben-github` | `backups/ben/github` | Backups / GitHub | ben | ben `ro` | home → university | `backups` |
 | `backups-ben-google-drive` | `backups/ben/google-drive` | Backups / Google Drive | ben | ben `ro`; `googledrivebenbackup` `rw` at home | home → university | `default` |
 | `backups-ben-google-takeout` | `backups/ben/google-takeout` | Backups / Google Takeout | ben | ben `ro`; `googletakeoutbenbackup` `rw` at home | home → university | `backups` |

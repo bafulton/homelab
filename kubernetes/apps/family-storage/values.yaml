@@ -119,6 +119,7 @@ drives:
     owners: [emilie]
     users: { emilie: ro }
     services:
+      - { site: home, login: zoteroemiliebackup, uid: 3025, access: rw }
       - { site: home, login: ncemiliezotero, uid: 3018, access: ro, client: nextcloud }
     writer: home
     policy: backups

@@ -1,0 +1,14 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ .Release.Name }}
+  labels:
+    app.kubernetes.io/name: zotero-backup
+    app.kubernetes.io/instance: {{ .Release.Name }}
+data:
+  zotero.py: |
+    {{- .Files.Get "files/zotero.py" | nindent 4 }}
+  {{- range .Values.accounts }}
+  {{ required "zotero-backup: every account needs a name" .name }}.json: |
+    {{- include "zotero-backup.config" (dict "root" $ "account" .) | nindent 4 }}
+  {{- end }}
