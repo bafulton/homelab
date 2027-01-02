@@ -7,8 +7,9 @@ drive's service share, mounted at /storage. Only files whose contents
 changed are kept there. Once every part is in, the export replaces the
 previous one in Takeout/: changed files move into place and files it no
 longer has are deleted. Its parts are then deleted from Drive. A failed run
-leaves Takeout/ as it was, and the next run resumes at the part it stopped
-in. See kubernetes/apps/google-takeout-backup/README.md.
+leaves Takeout/ as it was, and the next run resumes where it stopped,
+skipping the files already staged. See
+kubernetes/apps/google-takeout-backup/README.md.
 """
 
 import csv
@@ -22,6 +23,7 @@ import shutil
 import subprocess
 import sys
 import tarfile
+import time
 import zlib
 
 CONFIG = os.environ.get("COLLECTOR_CONFIG", "/config/config.json")
@@ -48,6 +50,9 @@ CHUNK = 1 << 20
 # previous one are unpacked together, under the newest one's name. Scheduled
 # exports are weeks apart.
 REQUEST_WINDOW = datetime.timedelta(hours=1)
+# How often a part being unpacked records how far it has got, so a run
+# stopped inside one resumes there rather than at its start.
+CHECKPOINT_SECONDS = 300
 
 
 def log(event, **fields):
@@ -251,7 +256,9 @@ def store(tar, member, path, manifest, staged):
 
 
 def apply_part(cfg, export, entry, manifest, progress):
-    """Stream one part from Drive into staging."""
+    """Stream one part from Drive into staging. A part a stopped run was
+    unpacking is read again from its start, skipping the members that run
+    had already staged."""
     os.makedirs(STAGED, exist_ok=True)
     proc = subprocess.Popen(rclone_args("cat", f"google:{cfg['folder']}/{entry['Name']}"),
                             stdout=subprocess.PIPE, stderr=subprocess.PIPE)
@@ -259,10 +266,20 @@ def apply_part(cfg, export, entry, manifest, progress):
     written = unchanged = 0
     seen = set(progress["seen"])
     staged = dict(progress["staged"])
+    resumed = progress.get("part", {})
+    skip = resumed.get("members", 0) if resumed.get("name") == entry["Name"] else 0
+    if skip:
+        written, unchanged = resumed["written"], resumed["unchanged"]
+        log("part_resume", export=export, part=entry["Name"], members=skip)
+    members = 0
+    checkpoint = time.monotonic()
     damaged = None
     try:
         with tarfile.open(fileobj=io.BufferedReader(counted, CHUNK), mode="r|gz") as tar:
             for member in tar:
+                members += 1
+                if members <= skip:
+                    continue
                 path = member_path(member.name)
                 if path is None or not (member.isfile() or member.isdir()):
                     log("member_skipped", export=export, part=entry["Name"], member=member.name[:200])
@@ -276,6 +293,12 @@ def apply_part(cfg, export, entry, manifest, progress):
                     written += 1
                 else:
                     unchanged += 1
+                if time.monotonic() - checkpoint >= CHECKPOINT_SECONDS:
+                    progress.update(seen=sorted(seen), staged=staged,
+                                    part={"name": entry["Name"], "members": members,
+                                          "written": written, "unchanged": unchanged})
+                    save_json(control("progress.json"), progress)
+                    checkpoint = time.monotonic()
         # Drain whatever follows the tar's end so the byte count is complete.
         while counted.read(CHUNK):
             pass
@@ -298,6 +321,7 @@ def apply_part(cfg, export, entry, manifest, progress):
         raise RuntimeError(f"{entry['Name']}: read {counted.count} bytes of {entry['Size']}")
     progress["seen"] = sorted(seen)
     progress["staged"] = staged
+    progress.pop("part", None)
     return written, unchanged
 
 
@@ -366,8 +390,8 @@ def exported_at(export):
 
 
 def process(cfg, export, parts, state, manifest):
-    """Download one complete export into staging, resuming at the part a
-    failed run stopped in, replace the stored export with it, then delete it
+    """Download one complete export into staging, resuming where a failed
+    run stopped, replace the stored export with it, then delete it
     from Drive."""
     applied = state.setdefault("applied", {})
     if export not in applied:

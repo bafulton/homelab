@@ -56,15 +56,19 @@ oldest first.
    parts are deleted from Drive.
 
 A failed run loses nothing. `Takeout/` keeps the previous export until the
-new one is fully downloaded, and the next run resumes at the part it
-stopped in. `.collector/status.json` names the export in place (`current`),
-and `.collector/progress.json` exists only while one is partly downloaded.
+new one is fully downloaded, and the next run resumes where it stopped.
+A part being unpacked records how far it has got every five minutes. The
+next run reads that part again from its start and skips the files already
+staged, without writing them again. `.collector/status.json` names the
+export in place (`current`), and `.collector/progress.json` exists only
+while one is partly downloaded.
 The drive's snapshots (the `backups` policy: daily for 14 days, monthly for
 a year, yearly for 5) keep earlier exports' files.
 
-The JSON log lines (`export_waiting`, `part_start`, `part_done` with files
-changed and unchanged, `export_done`, `export_removed_from_drive`,
-`export_error`, `run_done`) say what each run did.
+The JSON log lines (`export_waiting`, `part_start`, `part_resume` with the
+archive members skipped, `part_done` with files changed and unchanged,
+`export_done`, `export_removed_from_drive`, `export_error`, `run_done`) say
+what each run did.
 
 | Situation | What happens |
 |--|--|
@@ -74,7 +78,7 @@ changed and unchanged, `export_done`, `export_removed_from_drive`,
 | Parts still arriving, or a part missing | The export waits |
 | An export older than the one unpacked | Runs fail until it is removed from Drive by hand |
 | Token expired or revoked | The run fails with "the token was refused". It needs a person |
-| A run is stopped (timeout, node restart) | Every part finished stays; the next run resumes |
+| A run is stopped (timeout, node restart) | Staged files stay; the next run resumes where it stopped |
 
 The Google Takeout Backup Stale alert fires for an account with no
 successful run in 50 hours.
